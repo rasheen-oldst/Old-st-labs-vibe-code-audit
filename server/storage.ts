@@ -5,6 +5,7 @@ import session from "express-session";
 import createMemoryStore from "memorystore";
 import connectPg from "connect-pg-simple";
 import pg from "pg";
+import crypto from "crypto";
 const { Pool } = pg;
 
 const MemoryStore = createMemoryStore(session);
@@ -12,6 +13,22 @@ const PostgresSessionStore = connectPg(session);
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
+
+// Utility function to generate unique 8-digit alphanumeric ID
+export function generateUniqueId(): string {
+  const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const length = 8;
+  let result = '';
+  
+  const randomValues = crypto.randomBytes(length);
+  
+  for (let i = 0; i < length; i++) {
+    const randomIndex = randomValues[i] % characters.length;
+    result += characters.charAt(randomIndex);
+  }
+  
+  return result;
+}
 
 // Storage interface with all required CRUD methods
 export interface IStorage {
@@ -337,6 +354,14 @@ export class DatabaseStorage implements IStorage {
   }
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
+    // Add uniqueId if not provided
+    if (!insertCompany.uniqueId) {
+      insertCompany = {
+        ...insertCompany,
+        uniqueId: generateUniqueId()
+      };
+    }
+    
     const [company] = await db.insert(companies).values(insertCompany).returning();
     return company;
   }

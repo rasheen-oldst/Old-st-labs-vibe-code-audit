@@ -54,6 +54,7 @@ export default function CompanyProfile() {
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
     defaultValues: {
+      uniqueId: "",
       name: "",
       organizationType: null,
       description: "",
@@ -78,6 +79,7 @@ export default function CompanyProfile() {
   useEffect(() => {
     if (company) {
       form.reset({
+        uniqueId: company.uniqueId || "",
         name: company.name || "",
         organizationType: company.organizationType,
         description: company.description || "",
@@ -176,6 +178,40 @@ export default function CompanyProfile() {
         <h2 className="text-xl font-semibold text-neutral-800 mb-1">Company Profile</h2>
         <p className="text-neutral-500">View and manage your company details</p>
       </div>
+      
+      {/* Company Information Display Table */}
+      {company && (
+        <Card className="mb-6">
+          <CardContent className="pt-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Company ID</span>
+                <span className="font-mono font-medium">{company.uniqueId}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Name</span>
+                <span>{company.name}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Organization Type</span>
+                <span>{company.organizationType || "—"}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Industry</span>
+                <span>{company.industry || "—"}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Website</span>
+                <span>{company.website || "—"}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-neutral-500">Phone</span>
+                <span>{company.phone || "—"}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Company Information Card */}

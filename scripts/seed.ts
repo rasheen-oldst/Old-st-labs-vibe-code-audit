@@ -2,6 +2,7 @@ import { db } from '../server/db';
 import { users, companies } from '../shared/schema';
 import { scrypt, randomBytes } from 'crypto';
 import { promisify } from 'util';
+import { generateUniqueId } from '../server/storage';
 
 const scryptAsync = promisify(scrypt);
 
@@ -14,9 +15,10 @@ async function hashPassword(password: string) {
 async function seed() {
   console.log('🌱 Seeding database...');
   
-  // Create default company
+  // Create default company with unique ID
   const [defaultCompany] = await db.insert(companies)
     .values({
+      uniqueId: generateUniqueId(),
       name: "Demo Company",
       description: "A demo company for Buybill",
       industry: "Technology",

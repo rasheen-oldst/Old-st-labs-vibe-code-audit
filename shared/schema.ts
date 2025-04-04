@@ -27,6 +27,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
 // Company model
 export const companies = pgTable("companies", {
   id: serial("id").primaryKey(),
+  uniqueId: text("unique_id").notNull().unique(), // 8-digit alphanumeric identifier
   name: text("name").notNull(),
   organizationType: text("organization_type", { 
     enum: ["Sole trader", "Limited Company", "Charity", "Community Interest Company", 
@@ -51,6 +52,7 @@ export const companies = pgTable("companies", {
 });
 
 export const insertCompanySchema = createInsertSchema(companies).pick({
+  uniqueId: true,
   name: true,
   organizationType: true,
   description: true,
