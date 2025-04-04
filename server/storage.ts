@@ -1,8 +1,17 @@
 import { users, type User, type InsertUser, companies, type Company, type InsertCompany, documents, type Document, type InsertDocument, vendors, type Vendor, type InsertVendor, activities, type Activity, type InsertActivity } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, desc, sql } from "drizzle-orm";
 import session from "express-session";
 import createMemoryStore from "memorystore";
+import connectPg from "connect-pg-simple";
+import pg from "pg";
+const { Pool } = pg;
 
 const MemoryStore = createMemoryStore(session);
+const PostgresSessionStore = connectPg(session);
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL
+});
 
 // Storage interface with all required CRUD methods
 export interface IStorage {
@@ -41,7 +50,7 @@ export interface IStorage {
   createActivity(activity: InsertActivity): Promise<Activity>;
   
   // Session store
-  sessionStore: session.SessionStore;
+  sessionStore: any; // Using any for session store type
 }
 
 export class MemStorage implements IStorage {
@@ -51,7 +60,7 @@ export class MemStorage implements IStorage {
   private vendors: Map<number, Vendor>;
   private activities: Map<number, Activity>;
   
-  sessionStore: session.SessionStore;
+  sessionStore: any; // Using any for session store type
   
   userCurrentId: number;
   companyCurrentId: number;
@@ -273,4 +282,173 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database implementation
+export class DatabaseStorage implements IStorage {
+  sessionStore: any;
+
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true
+    });
+  }
+
+  // User methods
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+  
+  async getUsersByCompany(companyId: number): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.companyId, companyId));
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+  
+  async updateUser(id: number, userData: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set(userData)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+  
+  async deleteUser(id: number): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id));
+    return !!result;
+  }
+  
+  // Company methods
+  async getCompany(id: number): Promise<Company | undefined> {
+    const [company] = await db.select().from(companies).where(eq(companies.id, id));
+    return company || undefined;
+  }
+  
+  async getCompanies(): Promise<Company[]> {
+    return await db.select().from(companies);
+  }
+  
+  async createCompany(insertCompany: InsertCompany): Promise<Company> {
+    const [company] = await db.insert(companies).values(insertCompany).returning();
+    return company;
+  }
+  
+  async updateCompany(id: number, companyData: Partial<InsertCompany>): Promise<Company | undefined> {
+    const [company] = await db.update(companies)
+      .set(companyData)
+      .where(eq(companies.id, id))
+      .returning();
+    return company || undefined;
+  }
+  
+  // Document methods
+  async getDocument(id: number): Promise<Document | undefined> {
+    const [document] = await db.select().from(documents).where(eq(documents.id, id));
+    return document || undefined;
+  }
+  
+  async getDocumentsByCompany(companyId: number): Promise<Document[]> {
+    return await db.select().from(documents).where(eq(documents.companyId, companyId));
+  }
+  
+  async getDocumentsByVendor(vendorId: number): Promise<Document[]> {
+    return await db.select().from(documents).where(eq(documents.vendorId, vendorId));
+  }
+  
+  async createDocument(insertDocument: InsertDocument): Promise<Document> {
+    const [document] = await db.insert(documents)
+      .values({
+        ...insertDocument,
+        createdAt: new Date()
+      })
+      .returning();
+    return document;
+  }
+  
+  async updateDocument(id: number, documentData: Partial<InsertDocument>): Promise<Document | undefined> {
+    const [document] = await db.update(documents)
+      .set(documentData)
+      .where(eq(documents.id, id))
+      .returning();
+    return document || undefined;
+  }
+  
+  async deleteDocument(id: number): Promise<boolean> {
+    const result = await db.delete(documents).where(eq(documents.id, id));
+    return !!result;
+  }
+  
+  // Vendor methods
+  async getVendor(id: number): Promise<Vendor | undefined> {
+    const [vendor] = await db.select().from(vendors).where(eq(vendors.id, id));
+    return vendor || undefined;
+  }
+  
+  async getVendorsByCompany(companyId: number): Promise<Vendor[]> {
+    return await db.select().from(vendors).where(eq(vendors.companyId, companyId));
+  }
+  
+  async createVendor(insertVendor: InsertVendor): Promise<Vendor> {
+    const [vendor] = await db.insert(vendors)
+      .values({
+        ...insertVendor,
+        invitedAt: new Date()
+      })
+      .returning();
+    return vendor;
+  }
+  
+  async updateVendor(id: number, vendorData: Partial<InsertVendor>): Promise<Vendor | undefined> {
+    const [vendor] = await db.update(vendors)
+      .set(vendorData)
+      .where(eq(vendors.id, id))
+      .returning();
+    return vendor || undefined;
+  }
+  
+  async deleteVendor(id: number): Promise<boolean> {
+    const result = await db.delete(vendors).where(eq(vendors.id, id));
+    return !!result;
+  }
+  
+  // Activity methods
+  async getActivitiesByCompany(companyId: number): Promise<Activity[]> {
+    const companyUsers = await this.getUsersByCompany(companyId);
+    const userIds = companyUsers.map(user => user.id);
+    
+    if (userIds.length === 0) return [];
+    
+    return await db.select()
+      .from(activities)
+      .where(sql`${activities.userId} IN (${userIds.join(',')})`)
+      .orderBy(desc(activities.createdAt));
+  }
+  
+  async getActivitiesByUser(userId: number): Promise<Activity[]> {
+    return await db.select()
+      .from(activities)
+      .where(eq(activities.userId, userId))
+      .orderBy(desc(activities.createdAt));
+  }
+  
+  async createActivity(insertActivity: InsertActivity): Promise<Activity> {
+    const [activity] = await db.insert(activities)
+      .values({
+        ...insertActivity,
+        createdAt: new Date()
+      })
+      .returning();
+    return activity;
+  }
+}
+
+// Initialize storage with database implementation
+export const storage = new DatabaseStorage();
