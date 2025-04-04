@@ -97,7 +97,7 @@ export class MemStorage implements IStorage {
     const adminUser: User = {
       id: this.userCurrentId++,
       username: "admin",
-      password: "$2b$10$J7J9yRXxKRp1IsgyN8t5leG8SIdtc6kDiU8eFXHAwrKd9DhpW2uF.", // password: "password"
+      password: "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8.7a0a2153ad184ae4877cd72adc8e85d7", // adminpass
       firstName: "John",
       lastName: "Doe",
       email: "admin@demo-company.com",
