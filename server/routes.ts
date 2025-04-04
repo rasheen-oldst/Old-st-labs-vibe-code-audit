@@ -86,9 +86,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put("/api/companies/:id", isAdmin, async (req, res) => {
+  app.put("/api/companies/:id", isUser, async (req, res) => {
     try {
       const companyId = parseInt(req.params.id);
+      
+      // Check if this is the user's company
+      if (companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only update your own company" });
+      }
+      
       const companyData = insertCompanySchema.partial().parse(req.body);
       
       const updatedCompany = await storage.updateCompany(companyId, companyData);
@@ -101,7 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.createActivity({
         userId: req.user.id,
         action: "updated",
-        details: `Updated company: ${updatedCompany.name}`,
+        details: `Updated organization details: ${updatedCompany.name}`,
         entityType: "company",
         entityId: updatedCompany.id
       });

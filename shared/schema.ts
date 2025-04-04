@@ -28,6 +28,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export const companies = pgTable("companies", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
+  organizationType: text("organization_type", { 
+    enum: ["Sole trader", "Limited Company", "Charity", "Community Interest Company", 
+           "Housing Association", "NHS Trust", "Local Authority", "School", "Academy", "University"] 
+  }),
   description: text("description"),
   industry: text("industry"),
   website: text("website"),
@@ -42,6 +46,7 @@ export const companies = pgTable("companies", {
 
 export const insertCompanySchema = createInsertSchema(companies).pick({
   name: true,
+  organizationType: true,
   description: true,
   industry: true,
   website: true,

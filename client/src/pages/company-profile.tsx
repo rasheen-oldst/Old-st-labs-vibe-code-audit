@@ -2,6 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertCompanySchema, Company } from "@shared/schema";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Building2, Globe, Phone, MapPin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Create a form schema
 const companyFormSchema = insertCompanySchema.extend({}).partial();
@@ -33,6 +35,7 @@ export default function CompanyProfile() {
     resolver: zodResolver(companyFormSchema),
     defaultValues: {
       name: "",
+      organizationType: null,
       description: "",
       industry: "",
       website: "",
@@ -50,6 +53,7 @@ export default function CompanyProfile() {
     if (company) {
       form.reset({
         name: company.name || "",
+        organizationType: company.organizationType,
         description: company.description || "",
         industry: company.industry || "",
         website: company.website || "",
@@ -133,10 +137,44 @@ export default function CompanyProfile() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Company Name</FormLabel>
+                      <FormLabel>Organization Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter company name" {...field} disabled={!canEdit} />
+                        <Input placeholder="Enter organization name" {...field} disabled={!canEdit} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="organizationType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Organization Type</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        disabled={!canEdit}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select organization type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="Sole trader">Sole trader</SelectItem>
+                          <SelectItem value="Limited Company">Limited Company</SelectItem>
+                          <SelectItem value="Charity">Charity</SelectItem>
+                          <SelectItem value="Community Interest Company">Community Interest Company</SelectItem>
+                          <SelectItem value="Housing Association">Housing Association</SelectItem>
+                          <SelectItem value="NHS Trust">NHS Trust</SelectItem>
+                          <SelectItem value="Local Authority">Local Authority</SelectItem>
+                          <SelectItem value="School">School</SelectItem>
+                          <SelectItem value="Academy">Academy</SelectItem>
+                          <SelectItem value="University">University</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -149,7 +187,7 @@ export default function CompanyProfile() {
                     <FormItem>
                       <FormLabel>Description</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Brief description of your company" {...field} disabled={!canEdit} />
+                        <Textarea placeholder="Brief description of your organization" {...field} disabled={!canEdit} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
