@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertCompanySchema, Company } from "@shared/schema";
@@ -11,13 +11,30 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Loader2, Building2, Globe, Phone, MapPin } from "lucide-react";
+import { Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, Facebook, Instagram } from "lucide-react";
+import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 // Create a form schema
-const companyFormSchema = insertCompanySchema.extend({}).partial();
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+
+const companyFormSchema = insertCompanySchema.extend({
+  logoFile: z
+    .instanceof(File)
+    .refine((file) => file.size <= MAX_FILE_SIZE, {
+      message: `File size must be less than 5MB`,
+    })
+    .refine((file) => ACCEPTED_IMAGE_TYPES.includes(file.type), {
+      message: "Only .jpg, .jpeg, .png and .webp files are accepted",
+    })
+    .optional()
+    .nullable(),
+}).partial();
+
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
 export default function CompanyProfile() {
@@ -29,6 +46,9 @@ export default function CompanyProfile() {
     queryKey: ["/api/companies", user?.companyId],
     enabled: !!user?.companyId,
   });
+  
+  // Logo preview state
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   
   // Set up form
   const form = useForm<CompanyFormValues>({
@@ -45,6 +65,12 @@ export default function CompanyProfile() {
       state: "",
       zipCode: "",
       country: "",
+      linkedin: "",
+      facebook: "",
+      instagram: "",
+      tiktok: "",
+      logo: "",
+      logoFile: null,
     },
   });
   
@@ -63,6 +89,12 @@ export default function CompanyProfile() {
         state: company.state || "",
         zipCode: company.zipCode || "",
         country: company.country || "",
+        // Social media fields
+        linkedin: company.linkedin || "",
+        facebook: company.facebook || "",
+        instagram: company.instagram || "",
+        tiktok: company.tiktok || "",
+        logo: company.logo || "",
       });
     }
   }, [company, form]);
@@ -70,7 +102,20 @@ export default function CompanyProfile() {
   // Update company mutation
   const updateCompany = useMutation({
     mutationFn: async (data: CompanyFormValues) => {
-      const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, data);
+      // If a logo file is included, convert it to a data URL
+      if (data.logoFile) {
+        const reader = new FileReader();
+        const logoDataUrl = await new Promise<string>((resolve) => {
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(data.logoFile);
+        });
+        data.logo = logoDataUrl;
+      }
+      
+      // Remove the file object before sending to API
+      const { logoFile, ...dataToSend } = data;
+      
+      const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, dataToSend);
       return await res.json();
     },
     onSuccess: () => {
@@ -88,6 +133,21 @@ export default function CompanyProfile() {
       });
     },
   });
+  
+  // Handle logo file change
+  const handleLogoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    form.setValue("logoFile", file);
+    
+    // Create a preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setLogoPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
   
   // Form submission handler
   function onSubmit(data: CompanyFormValues) {
@@ -132,6 +192,37 @@ export default function CompanyProfile() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                {/* Company Logo */}
+                <div className="flex flex-col items-center mb-4">
+                  <div className="mb-2">
+                    <Avatar className="h-24 w-24">
+                      <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Company Logo"} />
+                      <AvatarFallback className="text-lg">
+                        {company?.name?.substring(0, 2).toUpperCase() || "CO"}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                  
+                  {canEdit && (
+                    <div>
+                      <label htmlFor="logo-upload" className="cursor-pointer">
+                        <div className="flex items-center gap-1 text-sm text-primary hover:underline">
+                          <Upload className="h-3 w-3" />
+                          <span>Upload Logo</span>
+                        </div>
+                        <input
+                          id="logo-upload"
+                          type="file"
+                          className="hidden"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleLogoChange}
+                          disabled={!canEdit}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+
                 <FormField
                   control={form.control}
                   name="name"
@@ -240,6 +331,75 @@ export default function CompanyProfile() {
                       </FormItem>
                     )}
                   />
+                </div>
+                
+                {/* Social Media Handles */}
+                <div className="space-y-3 mt-2">
+                  <h3 className="text-sm font-medium">Social Media Handles</h3>
+                  
+                  <div className="flex items-center gap-2">
+                    <Linkedin className="h-4 w-4 text-neutral-500" />
+                    <FormField
+                      control={form.control}
+                      name="linkedin"
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="LinkedIn URL" {...field} disabled={!canEdit} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <Facebook className="h-4 w-4 text-neutral-500" />
+                    <FormField
+                      control={form.control}
+                      name="facebook"
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="Facebook URL" {...field} disabled={!canEdit} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <Instagram className="h-4 w-4 text-neutral-500" />
+                    <FormField
+                      control={form.control}
+                      name="instagram"
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="Instagram URL" {...field} disabled={!canEdit} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <SiTiktok className="h-4 w-4 text-neutral-500" />
+                    <FormField
+                      control={form.control}
+                      name="tiktok"
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="TikTok URL" {...field} disabled={!canEdit} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </div>
                 
                 {canEdit && (

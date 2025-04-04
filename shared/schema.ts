@@ -41,6 +41,12 @@ export const companies = pgTable("companies", {
   state: text("state"),
   zipCode: text("zip_code"),
   country: text("country"),
+  // Social media handles
+  linkedin: text("linkedin"),
+  facebook: text("facebook"),
+  instagram: text("instagram"),
+  tiktok: text("tiktok"),
+  // Logo and images
   logo: text("logo")
 });
 
@@ -56,6 +62,12 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   state: true,
   zipCode: true,
   country: true,
+  // Social media handles
+  linkedin: true,
+  facebook: true,
+  instagram: true,
+  tiktok: true,
+  // Logo
   logo: true,
 });
 
