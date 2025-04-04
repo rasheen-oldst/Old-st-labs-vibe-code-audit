@@ -114,8 +114,8 @@ export default function CompanyProfile() {
         data.logo = logoDataUrl;
       }
       
-      // Remove the file object before sending to API
-      const { logoFile, ...dataToSend } = data;
+      // Remove the file object and uniqueId before sending to API
+      const { logoFile, uniqueId, ...dataToSend } = data;
       
       const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, dataToSend);
       return await res.json();

@@ -95,7 +95,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Forbidden: You can only update your own company" });
       }
       
-      const companyData = insertCompanySchema.partial().parse(req.body);
+      // Parse request body but exclude uniqueId to prevent it from being overwritten
+      const requestData = insertCompanySchema.partial().parse(req.body);
+      
+      // Remove uniqueId from the data to be updated
+      const { uniqueId, ...companyData } = requestData;
       
       const updatedCompany = await storage.updateCompany(companyId, companyData);
       
