@@ -42,9 +42,11 @@ export default function CompanyProfile() {
   const { toast } = useToast();
   
   // Fetch company details
-  const { data: company, isLoading } = useQuery<Company>({
-    queryKey: ["/api/companies", user?.companyId],
+  const companyQuery = `/api/companies/${user?.companyId}`;
+  const { data: company, isLoading, refetch } = useQuery<Company>({
+    queryKey: [companyQuery],
     enabled: !!user?.companyId,
+    staleTime: 0, // Always treat data as stale to ensure fresh data
   });
   
   // Logo preview state
@@ -120,8 +122,13 @@ export default function CompanyProfile() {
       const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, dataToSend);
       return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/companies", user?.companyId] });
+    onSuccess: (updatedData) => {
+      // Invalidate the cache using the same query key format as the company query
+      queryClient.invalidateQueries({ queryKey: [companyQuery] });
+      
+      // Explicitly refetch to ensure we have the latest data
+      refetch();
+      
       toast({
         title: "Company profile updated",
         description: "Your company information has been successfully updated.",
