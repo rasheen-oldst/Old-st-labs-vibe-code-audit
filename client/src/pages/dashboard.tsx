@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import StatsCard from "@/components/dashboard/stats-card";
+import ActionItems from "@/components/dashboard/action-items";
+import RecentActivity from "@/components/dashboard/recent-activity";
+import DocumentStatus from "@/components/dashboard/document-status";
+import VendorRequests from "@/components/dashboard/vendor-requests";
+import { Skeleton } from "@/components/ui/skeleton";
+import InviteVendorModal from "@/components/modals/invite-vendor-modal";
+import UploadDocumentModal from "@/components/modals/upload-document-modal";
+import { Document, Vendor, Activity } from "@shared/schema";
+
+export default function Dashboard() {
+  const { user } = useAuth();
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  
+  // Fetch documents
+  const { 
+    data: documents, 
+    isLoading: documentsLoading 
+  } = useQuery<Document[]>({
+    queryKey: ["/api/documents"],
+  });
+  
+  // Fetch vendors
+  const { 
+    data: vendors, 
+    isLoading: vendorsLoading 
+  } = useQuery<Vendor[]>({
+    queryKey: ["/api/vendors"],
+  });
+  
+  // Fetch activities
+  const { 
+    data: activities, 
+    isLoading: activitiesLoading 
+  } = useQuery<Activity[]>({
+    queryKey: ["/api/activities"],
+  });
+  
+  // Filter data for dashboard stats
+  const pendingVendors = vendors?.filter(vendor => vendor.status === "pending") || [];
+  const expiringDocuments = documents?.filter(doc => {
+    if (!doc.expirationDate) return false;
+    const expiryDate = new Date(doc.expirationDate);
+    const today = new Date();
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    return expiryDate <= thirtyDaysFromNow && expiryDate >= today;
+  }) || [];
+
+  return (
+    <div>
+      <div className="mb-6">
+        <h2 className="text-xl font-semibold text-neutral-800 mb-1">Welcome back, {user?.firstName}</h2>
+        <p className="text-neutral-500">Here's what's happening with your business operations today.</p>
+      </div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {documentsLoading || vendorsLoading ? (
+          <>
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </>
+        ) : (
+          <>
+            <StatsCard
+              title="Active Vendors"
+              value={vendors?.filter(v => v.status === "approved").length || 0}
+              icon="team"
+              change={{ value: 12, label: "from last month" }}
+              color="primary"
+            />
+            <StatsCard
+              title="Pending Approvals"
+              value={pendingVendors.length}
+              icon="time"
+              label="Needs attention"
+              color="yellow"
+            />
+            <StatsCard
+              title="Expiring Documents"
+              value={expiringDocuments.length}
+              icon="file-warning"
+              label="Within 30 days"
+              color="red"
+            />
+            <StatsCard
+              title="Total Documents"
+              value={documents?.length || 0}
+              icon="file-list"
+              change={{ value: 5, label: "from last month" }}
+              color="blue"
+            />
+          </>
+        )}
+      </div>
+
+      {/* Action Items and Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-7 gap-6 mb-6">
+        {/* Action Items */}
+        <div className="lg:col-span-4">
+          <ActionItems 
+            expiringDocuments={expiringDocuments}
+            pendingVendors={pendingVendors}
+            isLoading={documentsLoading || vendorsLoading}
+            onOpenUploadModal={() => setIsUploadModalOpen(true)}
+            onOpenInviteModal={() => setIsInviteModalOpen(true)}
+          />
+        </div>
+
+        {/* Recent Activity */}
+        <div className="lg:col-span-3">
+          <RecentActivity 
+            activities={activities?.slice(0, 5)} 
+            isLoading={activitiesLoading}
+          />
+        </div>
+      </div>
+
+      {/* Document Status */}
+      <div className="mb-6">
+        <DocumentStatus 
+          documents={documents} 
+          isLoading={documentsLoading} 
+          onUploadDocument={() => setIsUploadModalOpen(true)}
+        />
+      </div>
+
+      {/* Vendor Approval Requests */}
+      <div>
+        <VendorRequests 
+          vendorRequests={pendingVendors} 
+          isLoading={vendorsLoading}
+          onInviteVendor={() => setIsInviteModalOpen(true)}
+        />
+      </div>
+
+      {/* Modals */}
+      <InviteVendorModal 
+        isOpen={isInviteModalOpen} 
+        onClose={() => setIsInviteModalOpen(false)} 
+      />
+      
+      <UploadDocumentModal 
+        isOpen={isUploadModalOpen} 
+        onClose={() => setIsUploadModalOpen(false)} 
+      />
+    </div>
+  );
+}

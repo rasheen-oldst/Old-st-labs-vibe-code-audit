@@ -1,0 +1,261 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { insertDocumentSchema } from "@shared/schema";
+import { useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { X, Loader2, UploadCloud } from "lucide-react";
+
+// Define file upload schema
+const uploadDocumentSchema = insertDocumentSchema.omit({
+  uploadedBy: true,
+  companyId: true,
+  vendorId: true,
+}).extend({
+  file: z.instanceof(File).optional(),
+});
+
+type UploadDocumentFormValues = z.infer<typeof uploadDocumentSchema>;
+
+interface UploadDocumentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentModalProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  
+  // Define form with validation
+  const form = useForm<UploadDocumentFormValues>({
+    resolver: zodResolver(uploadDocumentSchema),
+    defaultValues: {
+      name: "",
+      type: "insurance",
+      status: "active",
+      expirationDate: undefined,
+      filePath: "",
+    },
+  });
+
+  // Define mutation for uploading document
+  const uploadDocument = useMutation({
+    mutationFn: async (data: UploadDocumentFormValues) => {
+      // In a real app, we would upload the file to a storage service first
+      // and then save the document with the file path
+      // For this MVP, we'll just simulate the file path
+      const formData = {
+        ...data,
+        filePath: selectedFile ? `/uploads/${selectedFile.name}` : "/uploads/placeholder.pdf",
+      };
+      
+      const res = await apiRequest("POST", "/api/documents", formData);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      toast({
+        title: "Document uploaded successfully",
+        description: "The document has been added to your library.",
+      });
+      handleClose();
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file selection
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      setSelectedFile(files[0]);
+    }
+  };
+
+  // Trigger file input click
+  const triggerFileInput = () => {
+    document.getElementById("file-upload")?.click();
+  };
+
+  // Handle form submission
+  const onSubmit = (data: UploadDocumentFormValues) => {
+    if (!user) return;
+    if (!selectedFile) {
+      toast({
+        title: "File required",
+        description: "Please select a file to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    uploadDocument.mutate(data);
+  };
+
+  // Reset form and close modal
+  const handleClose = () => {
+    form.reset();
+    setSelectedFile(null);
+    onClose();
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-semibold text-neutral-800">Upload Document</DialogTitle>
+          <DialogDescription className="text-neutral-500">
+            Add a document to your company's library
+          </DialogDescription>
+          <Button
+            className="absolute top-3 right-3 h-7 w-7 p-0"
+            variant="ghost"
+            onClick={handleClose}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </DialogHeader>
+        
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Document Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter document name" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Document Type</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select document type" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="insurance">Insurance</SelectItem>
+                      <SelectItem value="certification">Certification</SelectItem>
+                      <SelectItem value="contract">Contract</SelectItem>
+                      <SelectItem value="license">License</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="expirationDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Expiration Date</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="date"
+                      {...field}
+                      value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <div className="border-2 border-dashed border-neutral-300 rounded-md p-6 flex flex-col items-center justify-center bg-neutral-50 cursor-pointer" onClick={triggerFileInput}>
+              <input
+                type="file"
+                id="file-upload"
+                className="hidden"
+                onChange={handleFileChange}
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              />
+              <UploadCloud className="h-8 w-8 text-neutral-400 mb-2" />
+              {selectedFile ? (
+                <div className="text-center">
+                  <p className="text-sm font-medium text-primary">{selectedFile.name}</p>
+                  <p className="text-xs text-neutral-500 mt-1">
+                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                  <Button
+                    variant="link"
+                    type="button"
+                    className="text-xs h-auto p-0 mt-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedFile(null);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-neutral-600 mb-1">
+                    Drag and drop your file here or
+                  </p>
+                  <Button variant="link" type="button" className="h-auto p-0">
+                    browse files
+                  </Button>
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Max file size: 10MB. Accepted formats: PDF, DOC, JPG, PNG
+                  </p>
+                </>
+              )}
+            </div>
+            
+            <div className="flex justify-end space-x-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClose}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={uploadDocument.isPending}
+              >
+                {uploadDocument.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  "Upload Document"
+                )}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

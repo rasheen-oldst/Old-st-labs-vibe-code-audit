@@ -1,0 +1,138 @@
+import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// User model with role-based access control
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull().unique(),
+  role: text("role", { enum: ["administrator", "user", "viewer"] }).notNull().default("viewer"),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" })
+});
+
+export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
+  password: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  role: true,
+  companyId: true,
+});
+
+// Company model
+export const companies = pgTable("companies", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  industry: text("industry"),
+  website: text("website"),
+  phone: text("phone"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  zipCode: text("zip_code"),
+  country: text("country"),
+  logo: text("logo")
+});
+
+export const insertCompanySchema = createInsertSchema(companies).pick({
+  name: true,
+  description: true,
+  industry: true,
+  website: true,
+  phone: true,
+  address: true,
+  city: true,
+  state: true,
+  zipCode: true,
+  country: true,
+  logo: true,
+});
+
+// Document model
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  type: text("type", { enum: ["insurance", "certification", "contract", "license", "other"] }).notNull(),
+  status: text("status", { enum: ["active", "expired", "expiring_soon", "for_review"] }).notNull().default("active"),
+  expirationDate: timestamp("expiration_date", { mode: "date" }),
+  filePath: text("file_path").notNull(),
+  uploadedBy: integer("uploaded_by").references(() => users.id),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  vendorId: integer("vendor_id").references(() => vendors.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow()
+});
+
+export const insertDocumentSchema = createInsertSchema(documents).pick({
+  name: true,
+  type: true,
+  status: true,
+  expirationDate: true,
+  filePath: true,
+  uploadedBy: true,
+  companyId: true,
+  vendorId: true,
+});
+
+// Vendor model
+export const vendors = pgTable("vendors", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  contactName: text("contact_name").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone"),
+  type: text("type", { enum: ["supplier", "contractor", "service", "distributor", "other"] }).notNull(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  invitedBy: integer("invited_by").references(() => users.id),
+  invitedAt: timestamp("invited_at", { mode: "date" }).defaultNow()
+});
+
+export const insertVendorSchema = createInsertSchema(vendors).pick({
+  name: true,
+  description: true,
+  status: true,
+  contactName: true,
+  contactEmail: true,
+  contactPhone: true,
+  type: true,
+  companyId: true,
+  invitedBy: true,
+});
+
+// Activity model to track user actions
+export const activities = pgTable("activities", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  action: text("action").notNull(),
+  details: text("details"),
+  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user"] }).notNull(),
+  entityId: integer("entity_id"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow()
+});
+
+export const insertActivitySchema = createInsertSchema(activities).pick({
+  userId: true,
+  action: true,
+  details: true,
+  entityType: true,
+  entityId: true,
+});
+
+// Type definitions
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Company = typeof companies.$inferSelect;
+export type InsertCompany = z.infer<typeof insertCompanySchema>;
+export type Document = typeof documents.$inferSelect;
+export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+export type Vendor = typeof vendors.$inferSelect;
+export type InsertVendor = z.infer<typeof insertVendorSchema>;
+export type Activity = typeof activities.$inferSelect;
+export type InsertActivity = z.infer<typeof insertActivitySchema>;
