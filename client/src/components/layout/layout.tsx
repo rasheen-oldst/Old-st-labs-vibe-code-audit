@@ -1,9 +1,11 @@
 import { useState } from "react";
 import Sidebar from "./sidebar";
 import Header from "./header";
+import { useMediaQuery } from "@/hooks/use-mobile";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 768px)");
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -15,16 +17,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Sidebar */}
+      {/* Sidebar - fixed for desktop, hidden for mobile unless toggled */}
       <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={closeMobileMenu} />
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      {/* Main Content - with left margin to make room for the fixed sidebar on desktop */}
+      <div 
+        className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ${!isMobile ? "ml-64" : "ml-0"}`}
+      >
         {/* Header */}
         <Header onMenuToggle={toggleMobileMenu} />
 
         {/* Main content area */}
-        <main className="flex-1 overflow-auto p-4 md:p-6 bg-neutral-50">
+        <main className="flex-1 overflow-auto p-4 md:p-6 bg-neutral-50 w-full">
           {children}
         </main>
       </div>

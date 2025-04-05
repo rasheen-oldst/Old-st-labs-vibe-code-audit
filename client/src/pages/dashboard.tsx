@@ -82,14 +82,14 @@ export default function Dashboard() {
   ];
 
   return (
-    <div>
+    <div className="w-full max-w-full">
       <div className="mb-6">
         <h2 className="text-xl font-semibold text-neutral-800 mb-1">Welcome back, {user?.firstName}</h2>
         <p className="text-neutral-500">Here's what's happening with your business operations today.</p>
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {documentsLoading || vendorsLoading ? (
           <>
             <Skeleton className="h-32 w-full" />
@@ -132,9 +132,9 @@ export default function Dashboard() {
       </div>
 
       {/* Action Items and Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-7 gap-6 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Action Items */}
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-2">
           <ActionItems 
             expiringDocuments={expiringDocuments}
             pendingVendors={pendingVendors}
@@ -146,7 +146,7 @@ export default function Dashboard() {
         </div>
 
         {/* Recent Activity */}
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-1">
           <RecentActivity 
             activities={activities?.slice(0, 5)} 
             isLoading={activitiesLoading}
@@ -155,7 +155,7 @@ export default function Dashboard() {
       </div>
 
       {/* Document Status */}
-      <div className="mb-6">
+      <div className="mb-8">
         <DocumentStatus 
           documents={documents} 
           insurances={insurances}
@@ -166,7 +166,7 @@ export default function Dashboard() {
       </div>
 
       {/* Vendor Approval Requests */}
-      <div>
+      <div className="mb-8">
         <VendorRequests 
           vendorRequests={pendingVendors} 
           isLoading={vendorsLoading}
