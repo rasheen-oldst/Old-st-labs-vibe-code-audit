@@ -178,8 +178,11 @@ export default function Settings() {
       
       // If the current user is not an admin, remove the role field to prevent unauthorized changes
       const updateData = {...data};
-      if (user?.role !== "administrator" && 'role' in updateData) {
-        delete updateData.role;
+      if (user?.role !== "administrator") {
+        // Use object destructuring to create a new object without the role property
+        const { role, ...filteredData } = updateData;
+        const res = await apiRequest("PATCH", `/api/users/${selectedUser.id}`, filteredData);
+        return res.json();
       }
       
       const res = await apiRequest("PATCH", `/api/users/${selectedUser.id}`, updateData);
@@ -484,6 +487,7 @@ export default function Settings() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>User</TableHead>
+                        <TableHead>Job Title</TableHead>
                         <TableHead>Role</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
@@ -499,9 +503,11 @@ export default function Settings() {
                               </div>
                               <div>
                                 <div className="font-medium">{user.firstName} {user.lastName}</div>
-                                {user.jobTitle && <div className="text-xs text-muted-foreground">{user.jobTitle}</div>}
                                 <div className="text-sm text-muted-foreground">{user.email}</div>
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              {user.jobTitle || <span className="text-muted-foreground text-sm italic">Not specified</span>}
                             </TableCell>
                             <TableCell>
                               <RoleBadge role={user.role} />
@@ -544,7 +550,7 @@ export default function Settings() {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                             No users found. Add users to get started.
                           </TableCell>
                         </TableRow>
