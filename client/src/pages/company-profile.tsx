@@ -59,6 +59,32 @@ export default function CompanyProfile() {
     staleTime: 0, // Always treat data as stale to ensure fresh data
   });
   
+  // Mutation to update company if uniqueId is missing
+  const updateCompanyIdMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, { name: company?.name });
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [companyQuery] });
+      refetch();
+      toast({
+        title: "Company ID Updated",
+        description: "Your company's unique identifier has been generated.",
+      });
+    },
+    onError: (error: any) => {
+      console.error("Failed to update company ID:", error);
+    }
+  });
+  
+  // Check if company has uniqueId, if not, generate one
+  useEffect(() => {
+    if (company && (!company.uniqueId || company.uniqueId.trim() === '') && !updateCompanyIdMutation.isPending) {
+      updateCompanyIdMutation.mutate();
+    }
+  }, [company]);
+  
   // Logo preview state
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   
@@ -289,7 +315,7 @@ export default function CompanyProfile() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-neutral-500">Company ID</span>
-                <span className="font-mono font-medium">{company.uniqueId}</span>
+                <span className="font-mono font-medium bg-slate-100 p-1 rounded inline-block text-primary border border-primary/20 text-base">{company.uniqueId || 'Loading...'}</span>
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-neutral-500">Name</span>

@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, generateUniqueId } from "./storage";
 import { setupAuth } from "./auth";
 import { z } from "zod";
 import { randomBytes } from "crypto";
@@ -106,11 +106,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Remove uniqueId from the data to be updated
       const { uniqueId, ...companyData } = requestData;
       
-      const updatedCompany = await storage.updateCompany(companyId, companyData);
+      // Get the existing company to check if uniqueId is empty
+      const existingCompany = await storage.getCompany(companyId);
       
-      if (!updatedCompany) {
+      if (!existingCompany) {
         return res.status(404).json({ message: "Company not found" });
       }
+      
+      // If uniqueId is empty, generate a new one
+      if (!existingCompany.uniqueId || existingCompany.uniqueId.trim() === '') {
+        companyData.uniqueId = generateUniqueId();
+      }
+      
+      const updatedCompany = await storage.updateCompany(companyId, companyData);
       
       // Log activity
       await storage.createActivity({
