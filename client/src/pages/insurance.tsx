@@ -122,6 +122,12 @@ export default function InsurancePage() {
   // Insurance list query
   const { data: insurances, isLoading, refetch } = useQuery<InsuranceType[]>({
     queryKey: ["/api/insurances"],
+    onSuccess: (data) => {
+      console.log("Received insurances:", data);
+    },
+    onError: (error) => {
+      console.error("Failed to fetch insurances:", error);
+    }
   });
   
   // Set up form
