@@ -398,8 +398,22 @@ export default function InsurancePage() {
   
   // Handle certificate view
   const handleViewCertificate = (certificate: string) => {
+    // Ensure we have a valid certificate URL or data
+    if (!certificate) {
+      toast({
+        title: "Certificate Error",
+        description: "No valid certificate found to display.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Set the certificate and open the viewer
     setCurrentCertificate(certificate);
     setIsCertificateViewerOpen(true);
+    
+    // Log for debugging
+    console.log("Opening certificate:", certificate.substring(0, 100) + "...");
   };
   
   // Check if user has permission to edit
@@ -916,7 +930,7 @@ export default function InsurancePage() {
           <div className="mt-2 flex flex-col items-center">
             {currentCertificate && (
               <>
-                {currentCertificate.startsWith('data:image') ? (
+                {(currentCertificate && currentCertificate.startsWith('data:image')) ? (
                   <div className="w-full flex flex-col items-center">
                     <img 
                       src={currentCertificate} 
@@ -925,12 +939,16 @@ export default function InsurancePage() {
                     />
                   </div>
                 ) : (
-                  <div className="w-full h-[70vh] flex flex-col items-center">
+                  <div className="w-full h-[70vh] overflow-auto flex flex-col items-center border rounded bg-white">
                     <iframe 
-                      src={currentCertificate} 
-                      title="PDF Viewer" 
-                      className="w-full h-full border rounded"
+                      src={currentCertificate || ''}
+                      title="PDF Certificate Viewer"
+                      className="w-full h-full border-0"
+                      style={{ minHeight: '70vh' }}
                     />
+                    <div className="mt-2 text-center text-sm text-neutral-500">
+                      Note: If the certificate doesn't display correctly, use the download button below
+                    </div>
                   </div>
                 )}
                 
