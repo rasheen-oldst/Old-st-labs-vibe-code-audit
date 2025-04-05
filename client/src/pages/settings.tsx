@@ -79,15 +79,19 @@ const addUserSchema = z.object({
   }),
 });
 
-// Form validation schema for updating a user's role
-const updateUserRoleSchema = z.object({
+// Form validation schema for updating a user's information
+const updateUserSchema = z.object({
+  firstName: z.string().min(2, "First name must be at least 2 characters"),
+  lastName: z.string().min(2, "Last name must be at least 2 characters"),
+  email: z.string().email("Please enter a valid email address"),
+  jobTitle: z.string().optional(),
   role: z.enum(["administrator", "user", "viewer"], {
     required_error: "Please select a role for the user",
   }),
 });
 
 type AddUserFormValues = z.infer<typeof addUserSchema>;
-type UpdateUserRoleFormValues = z.infer<typeof updateUserRoleSchema>;
+type UpdateUserFormValues = z.infer<typeof updateUserSchema>;
 
 export default function Settings() {
   const { user } = useAuth();
@@ -118,10 +122,14 @@ export default function Settings() {
     },
   });
 
-  // Form for updating a user's role
-  const updateUserRoleForm = useForm<UpdateUserRoleFormValues>({
-    resolver: zodResolver(updateUserRoleSchema),
+  // Form for updating user information
+  const updateUserForm = useForm<UpdateUserFormValues>({
+    resolver: zodResolver(updateUserSchema),
     defaultValues: {
+      firstName: "",
+      lastName: "",
+      email: "",
+      jobTitle: "",
       role: "user",
     },
   });
@@ -129,7 +137,13 @@ export default function Settings() {
   // Initialize the edit user form with selected user data
   const handleEditUser = (user: User) => {
     setSelectedUser(user);
-    updateUserRoleForm.reset({ role: user.role as "administrator" | "user" | "viewer" });
+    updateUserForm.reset({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      jobTitle: user.jobTitle || "",
+      role: user.role as "administrator" | "user" | "viewer",
+    });
     setEditUserOpen(true);
   };
 
@@ -157,23 +171,38 @@ export default function Settings() {
     },
   });
 
-  // Mutation for updating a user's role
-  const updateUserRoleMutation = useMutation({
-    mutationFn: async ({ userId, role }: { userId: number; role: string }) => {
-      const res = await apiRequest("PATCH", `/api/users/${userId}`, { role });
+  // Mutation for updating a user's information
+  const updateUserMutation = useMutation({
+    mutationFn: async (data: UpdateUserFormValues) => {
+      if (!selectedUser) return null;
+      
+      // If the current user is not an admin, remove the role field to prevent unauthorized changes
+      const updateData = {...data};
+      if (user?.role !== "administrator" && 'role' in updateData) {
+        delete updateData.role;
+      }
+      
+      const res = await apiRequest("PATCH", `/api/users/${selectedUser.id}`, updateData);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (updatedUser) => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      
+      // If current user updated their own profile, refresh user data
+      if (user?.id === selectedUser?.id) {
+        queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      }
+      
       toast({
-        title: "User role updated",
-        description: "The user's permissions have been updated successfully",
+        title: "User updated",
+        description: `User information has been updated successfully`,
       });
+      
       setEditUserOpen(false);
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to update user role",
+        title: "Failed to update user",
         description: error.message,
         variant: "destructive",
       });
@@ -206,8 +235,8 @@ export default function Settings() {
     addUserMutation.mutate(data);
   };
 
-  // Handle update user role form submission
-  const onUpdateUserRoleSubmit = (data: UpdateUserRoleFormValues) => {
+  // Handle update user form submission
+  const onUpdateUserSubmit = (data: UpdateUserFormValues) => {
     if (!selectedUser) return;
     
     // Check if this would remove the last administrator
@@ -225,7 +254,7 @@ export default function Settings() {
       return;
     }
     
-    updateUserRoleMutation.mutate({ userId: selectedUser.id, role: data.role });
+    updateUserMutation.mutate(data);
   };
 
   // Handle user deletion
@@ -534,59 +563,116 @@ export default function Settings() {
         </TabsContent>
       </Tabs>
 
-      {/* Edit User Role Dialog */}
+      {/* Edit User Dialog */}
       <Dialog open={editUserOpen} onOpenChange={setEditUserOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit User Role</DialogTitle>
+            <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
-              Change the permission level for {selectedUser?.firstName} {selectedUser?.lastName}
+              Update information for {selectedUser?.firstName} {selectedUser?.lastName}
             </DialogDescription>
           </DialogHeader>
-          <Form {...updateUserRoleForm}>
-            <form onSubmit={updateUserRoleForm.handleSubmit(onUpdateUserRoleSubmit)} className="space-y-4">
+          <Form {...updateUserForm}>
+            <form onSubmit={updateUserForm.handleSubmit(onUpdateUserSubmit)} className="space-y-4">
               <FormField
-                control={updateUserRoleForm.control}
-                name="role"
+                control={updateUserForm.control}
+                name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Role</FormLabel>
+                    <FormLabel>First Name</FormLabel>
                     <FormControl>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="administrator">Administrator</SelectItem>
-                          <SelectItem value="user">User</SelectItem>
-                          <SelectItem value="viewer">Viewer</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <div className="space-y-2">
-                <h4 className="font-medium text-sm">Role permissions:</h4>
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Badge className="bg-blue-100 text-blue-800">Administrator</Badge>
-                    <span>Can add, edit, delete all data and manage users</span>
+              <FormField
+                control={updateUserForm.control}
+                name="lastName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Last Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={updateUserForm.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="email" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={updateUserForm.control}
+                name="jobTitle"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Job Title</FormLabel>
+                    <FormControl>
+                      <Input {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {/* Only show role field for administrators */}
+              {user?.role === "administrator" && (
+                <>
+                  <FormField
+                    control={updateUserForm.control}
+                    name="role"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Role</FormLabel>
+                        <FormControl>
+                          <Select
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="administrator">Administrator</SelectItem>
+                              <SelectItem value="user">User</SelectItem>
+                              <SelectItem value="viewer">Viewer</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-sm">Role permissions:</h4>
+                    <div className="grid gap-2">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Badge className="bg-blue-100 text-blue-800">Administrator</Badge>
+                        <span>Can add, edit, delete all data and manage users</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm">
+                        <Badge className="bg-green-100 text-green-800">User</Badge>
+                        <span>Can view and edit data but cannot manage users</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm">
+                        <Badge className="bg-purple-100 text-purple-800">Viewer</Badge>
+                        <span>Can only view data, cannot make changes</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Badge className="bg-green-100 text-green-800">User</Badge>
-                    <span>Can view and edit data but cannot manage users</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Badge className="bg-purple-100 text-purple-800">Viewer</Badge>
-                    <span>Can only view data, cannot make changes</span>
-                  </div>
-                </div>
-              </div>
+                </>
+              )}
               <DialogFooter>
                 <Button 
                   variant="outline" 
@@ -597,9 +683,9 @@ export default function Settings() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={updateUserRoleMutation.isPending}
+                  disabled={updateUserMutation.isPending}
                 >
-                  {updateUserRoleMutation.isPending ? "Updating..." : "Update Role"}
+                  {updateUserMutation.isPending ? "Updating..." : "Update User"}
                 </Button>
               </DialogFooter>
             </form>
