@@ -34,10 +34,10 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
 
 const insuranceFormSchema = z.object({
-  type: z.string().min(2, { message: "Type must be at least 2 characters" }),
-  issuer: z.string().min(2, { message: "Issuer must be at least 2 characters" }),
+  type: z.string().min(2, { message: "Type is required and must be at least 2 characters" }),
+  issuer: z.string().min(2, { message: "Issuer is required and must be at least 2 characters" }),
   policyNumber: z.string().optional(),
-  value: z.string().optional(),
+  value: z.string().min(1, { message: "Coverage amount is required" }),
   expiryDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: "Please enter a valid date",
   }),
@@ -373,6 +373,61 @@ export default function InsurancePage() {
   
   // Form submission handler
   function onSubmit(data: InsuranceFormValues) {
+    // Validate the value field (coverage amount) is provided
+    if (!data.value || data.value.trim() === '') {
+      toast({
+        title: "Validation Error",
+        description: "Coverage amount is required",
+        variant: "destructive",
+      });
+      form.setError('value', { 
+        type: 'manual', 
+        message: 'Coverage amount is required' 
+      });
+      return;
+    }
+    
+    // Validate other required fields
+    if (!data.type || data.type.trim() === '') {
+      toast({
+        title: "Validation Error",
+        description: "Insurance type is required",
+        variant: "destructive",
+      });
+      form.setError('type', { 
+        type: 'manual',
+        message: 'Insurance type is required' 
+      });
+      return;
+    }
+    
+    if (!data.issuer || data.issuer.trim() === '') {
+      toast({
+        title: "Validation Error",
+        description: "Issuer is required",
+        variant: "destructive",
+      });
+      form.setError('issuer', { 
+        type: 'manual',
+        message: 'Issuer is required' 
+      });
+      return;
+    }
+    
+    if (!data.expiryDate || data.expiryDate.trim() === '') {
+      toast({
+        title: "Validation Error",
+        description: "Expiry date is required",
+        variant: "destructive",
+      });
+      form.setError('expiryDate', { 
+        type: 'manual',
+        message: 'Expiry date is required' 
+      });
+      return;
+    }
+
+    // All validation passed, submit the form
     if (editingInsurance) {
       updateInsurance.mutate({ id: editingInsurance.id, data });
     } else {
@@ -693,7 +748,7 @@ export default function InsurancePage() {
                   <FormItem>
                     <FormLabel>Value</FormLabel>
                     <FormControl>
-                      <Input placeholder="Coverage amount (optional)" {...field} />
+                      <Input placeholder="Coverage amount" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -854,7 +909,7 @@ export default function InsurancePage() {
                   <FormItem>
                     <FormLabel>Value</FormLabel>
                     <FormControl>
-                      <Input placeholder="Coverage amount (optional)" {...field} disabled={!canEdit} />
+                      <Input placeholder="Coverage amount" {...field} disabled={!canEdit} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
