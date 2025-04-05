@@ -625,7 +625,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: z.string().email(),
         firstName: z.string().min(2),
         lastName: z.string().min(2),
-        role: z.enum(["administrator", "user", "viewer"])
+        role: z.enum(["administrator", "user", "viewer"]),
+        jobTitle: z.string().optional()
       }).parse(req.body);
       
       // Check if email is already in use
@@ -649,7 +650,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: userData.email,
         role: userData.role,
         companyId: req.user!.companyId,
+        jobTitle: userData.jobTitle || null,
         resetToken,
+        resetTokenExpiry: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
         failedLoginAttempts: null,
         lastLogin: null,
         lastActive: null,
@@ -669,22 +672,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         entityId: newUser.id
       });
       
-      // Get company info for the email
-      const company = await storage.getCompany(req.user!.companyId!);
+      let emailSent = false;
       
       // Send invitation email
       if (process.env.SENDGRID_API_KEY) {
-        await sendInvitationEmail(
-          userData.email,
-          userData.firstName,
-          `${req.user!.firstName} ${req.user!.lastName}`,
-          company?.name || "your company",
-          userData.role,
-          resetToken
-        );
+        // Get company info for the email
+        const company = await storage.getCompany(req.user!.companyId!);
+        
+        if (!company) {
+          console.error("Failed to find organization for invitation email");
+        } else {
+          // Send invitation email via SendGrid
+          emailSent = await sendInvitationEmail(
+            userData.email,
+            userData.firstName,
+            `${req.user!.firstName} ${req.user!.lastName}`,
+            company.name || "your organization",
+            userData.role,
+            resetToken
+          );
+          
+          if (emailSent) {
+            // Log email sent activity
+            await storage.createActivity({
+              userId: req.user!.id,
+              action: "sent invitation",
+              details: `Sent invitation email to ${userData.email}`,
+              entityType: "user",
+              entityId: newUser.id
+            });
+            
+            console.log(`Invitation email sent to ${userData.email}`);
+          } else {
+            console.error(`Failed to send invitation email to ${userData.email}`);
+          }
+        }
+      } else {
+        console.warn("SENDGRID_API_KEY not set, skipping invitation email");
       }
       
-      res.status(201).json(userWithoutPassword);
+      res.status(201).json({
+        ...userWithoutPassword,
+        invitationSent: emailSent
+      });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation failed", errors: error.errors });

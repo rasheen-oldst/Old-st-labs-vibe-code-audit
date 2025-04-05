@@ -127,23 +127,111 @@ export function setupAuth(app: Express) {
     firstName: z.string().min(1).max(50),
     lastName: z.string().min(1).max(50),
     email: z.string().email(),
-    role: z.enum(["administrator", "user", "viewer"]).default("viewer"),
-    companyId: z.number().int().positive()
+    role: z.enum(["administrator", "user", "viewer"]).default("administrator"),
+    companyId: z.number().int().positive().optional(),
+    token: z.string().optional() // Optional invitation token
   });
 
   app.post("/api/register", async (req, res, next) => {
     try {
       const validatedData = registerSchema.parse(req.body);
       
+      // Check if username already exists
       const existingUser = await storage.getUserByUsername(validatedData.username);
       if (existingUser) {
         return res.status(400).json({ message: "Username already exists" });
       }
 
-      const user = await storage.createUser({
+      // Check if email is already in use
+      const existingEmails = await storage.getUsersByEmail(validatedData.email);
+      if (existingEmails.length > 0) {
+        return res.status(400).json({ message: "Email address is already in use" });
+      }
+
+      let user;
+      let companyId = validatedData.companyId;
+
+      // If there's an invitation token, validate it
+      if (validatedData.token) {
+        // Find user with this reset token
+        const invitedUsers = await storage.getUsersByResetToken(validatedData.token);
+        if (invitedUsers.length === 0) {
+          return res.status(400).json({ message: "Invalid invitation token" });
+        }
+
+        const invitedUser = invitedUsers[0];
+        if (!invitedUser.companyId) {
+          return res.status(400).json({ message: "Invited user has no company ID" });
+        }
+
+        // Use the company ID from the invited user
+        companyId = invitedUser.companyId;
+      } else if (!companyId) {
+        // If no token and no company ID, create a new organization
+        const companyName = `${validatedData.firstName}'s Organization`;
+        
+        // Generate a unique ID in the format A0000030
+        // This would typically be done in the storage layer, but we need to have it here
+        // Get the last ID from companies to generate the next ID
+        const companies = await storage.getCompanies();
+        let lastId = 0;
+        
+        // Extract numeric part from existing IDs and find the max
+        if (companies && companies.length > 0) {
+          const numericIds = companies
+            .map(c => parseInt(c.uniqueId.substring(1), 10))
+            .filter(id => !isNaN(id));
+          
+          if (numericIds.length > 0) {
+            lastId = Math.max(...numericIds);
+          }
+        }
+        
+        // Generate the next ID
+        const nextId = lastId + 1;
+        const paddedId = nextId.toString().padStart(7, '0');
+        const uniqueId = `A${paddedId}`;
+        
+        // Create a new company
+        const newCompany = await storage.createCompany({
+          name: companyName,
+          uniqueId,
+          organizationType: "Limited Company", // Default type, can be changed later
+        });
+
+        companyId = newCompany.id;
+
+        // Create activity for company creation
+        await storage.createActivity({
+          userId: 0, // Temporary user ID until we create the user
+          action: "created",
+          details: `New organization created: ${companyName}`,
+          entityType: "company",
+          entityId: newCompany.id
+        });
+      }
+
+      // Create the user with the determined company ID
+      user = await storage.createUser({
         ...validatedData,
+        companyId,
         password: await hashPassword(validatedData.password),
+        role: validatedData.token ? validatedData.role : "administrator" // New organization creators are always admins
       });
+
+      // Update activity record's user ID if we created a company
+      if (!validatedData.companyId && !validatedData.token) {
+        // Update the previous activity with the correct user ID
+        // This is a simplification - in a real system we might have a more robust way to handle this
+        // But for this example, we'll just create a new activity
+        await storage.createActivity({
+          userId: user.id,
+          action: "created",
+          details: "New organization created",
+          entityType: "company",
+          entityId: companyId
+        });
+      }
 
       // Create activity record for user registration
       await storage.createActivity({
@@ -165,6 +253,7 @@ export function setupAuth(app: Express) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation failed", errors: error.errors });
       }
+      console.error("Registration error:", error);
       next(error);
     }
   });

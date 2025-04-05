@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useEffect, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { insertUserSchema } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Info } from "lucide-react";
 
 const loginSchema = z.object({
   username: z.string().min(3, {
@@ -28,6 +30,7 @@ const loginSchema = z.object({
   }),
 });
 
+// Enhanced register schema with optional token
 const registerSchema = insertUserSchema.pick({
   username: true,
   password: true,
@@ -35,9 +38,10 @@ const registerSchema = insertUserSchema.pick({
   lastName: true,
   email: true,
   role: true,
-  companyId: true,
 }).extend({
   confirmPassword: z.string(),
+  token: z.string().optional(), // For invitation flow
+  companyId: z.number().optional(), // Make companyId optional
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],
@@ -49,7 +53,22 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [activeTab, setActiveTab] = useState<string>("login");
+  const [invitationMode, setInvitationMode] = useState<boolean>(false);
+  const [invitationToken, setInvitationToken] = useState<string | null>(null);
+
+  // Parse the URL search params to extract token if present
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const token = params.get("token");
+    
+    if (token) {
+      setInvitationToken(token);
+      setInvitationMode(true);
+      setActiveTab("register"); // Automatically switch to register tab if token is present
+    }
+  }, [search]);
 
   // Redirect if already logged in
   useEffect(() => {
@@ -78,9 +97,16 @@ export default function AuthPage() {
       lastName: "",
       email: "",
       role: "user",
-      companyId: 1, // Default company ID
+      token: invitationToken || undefined,
     },
   });
+
+  // Update the form when invitation token changes
+  useEffect(() => {
+    if (invitationToken) {
+      registerForm.setValue("token", invitationToken);
+    }
+  }, [invitationToken, registerForm]);
 
   // Form submission handlers
   function onLoginSubmit(data: LoginFormValues) {
@@ -89,6 +115,12 @@ export default function AuthPage() {
 
   function onRegisterSubmit(data: RegisterFormValues) {
     const { confirmPassword, ...userData } = data;
+    
+    // Include the token in the request if available
+    if (invitationToken) {
+      userData.token = invitationToken;
+    }
+    
     registerMutation.mutate(userData);
   }
 
@@ -180,10 +212,25 @@ export default function AuthPage() {
             <TabsContent value="register">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-xl">Create an account</CardTitle>
+                  <CardTitle className="text-xl">
+                    {invitationMode ? "Accept Invitation" : "Create an account"}
+                  </CardTitle>
                   <CardDescription>
-                    Join Buybill to manage your business operations
+                    {invitationMode 
+                      ? "Complete your account setup to join your organization"
+                      : "Join Buybill to manage your business operations"
+                    }
                   </CardDescription>
+                  
+                  {invitationMode && (
+                    <Alert className="mt-4 bg-blue-50 border-blue-200">
+                      <Info className="h-4 w-4 text-blue-600" />
+                      <AlertTitle className="text-blue-700">Invitation Detected</AlertTitle>
+                      <AlertDescription className="text-blue-600">
+                        You're creating an account from an invitation. Your account will be automatically connected to your organization.
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </CardHeader>
                 <CardContent>
                   <Form {...registerForm}>
