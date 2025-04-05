@@ -1,6 +1,6 @@
-import { users, type User, type InsertUser, companies, type Company, type InsertCompany, documents, type Document, type InsertDocument, vendors, type Vendor, type InsertVendor, activities, type Activity, type InsertActivity } from "@shared/schema";
+import { users, type User, type InsertUser, companies, type Company, type InsertCompany, documents, type Document, type InsertDocument, vendors, type Vendor, type InsertVendor, activities, type Activity, type InsertActivity, sessions, type Session, type InsertSession } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 import connectPg from "connect-pg-simple";
@@ -36,8 +36,10 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUsersByCompany(companyId: number): Promise<User[]>;
+  getUsersByEmail(email: string): Promise<User[]>;
+  getUsersByResetToken(token: string): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
-  updateUser(id: number, user: Partial<InsertUser>): Promise<User | undefined>;
+  updateUser(id: number, user: Partial<User>): Promise<User | undefined>;
   deleteUser(id: number): Promise<boolean>;
   
   // Company methods
@@ -61,6 +63,14 @@ export interface IStorage {
   updateVendor(id: number, vendor: Partial<InsertVendor>): Promise<Vendor | undefined>;
   deleteVendor(id: number): Promise<boolean>;
   
+  // Session methods
+  createSession(session: InsertSession): Promise<Session>;
+  getSession(id: number): Promise<Session | undefined>;
+  getSessionByToken(token: string): Promise<Session | undefined>;
+  getActiveSessionsByUserId(userId: number): Promise<Session[]>;
+  updateSession(id: number, session: Partial<Session>): Promise<Session | undefined>;
+  deleteSession(id: number): Promise<boolean>;
+  
   // Activity methods
   getActivitiesByCompany(companyId: number): Promise<Activity[]>;
   getActivitiesByUser(userId: number): Promise<Activity[]>;
@@ -76,6 +86,7 @@ export class MemStorage implements IStorage {
   private documents: Map<number, Document>;
   private vendors: Map<number, Vendor>;
   private activities: Map<number, Activity>;
+  private sessions: Map<number, Session>;
   
   sessionStore: any; // Using any for session store type
   
@@ -84,6 +95,7 @@ export class MemStorage implements IStorage {
   documentCurrentId: number;
   vendorCurrentId: number;
   activityCurrentId: number;
+  sessionCurrentId: number;
 
   constructor() {
     this.users = new Map();
@@ -91,12 +103,14 @@ export class MemStorage implements IStorage {
     this.documents = new Map();
     this.vendors = new Map();
     this.activities = new Map();
+    this.sessions = new Map();
     
     this.userCurrentId = 1;
     this.companyCurrentId = 1;
     this.documentCurrentId = 1;
     this.vendorCurrentId = 1;
     this.activityCurrentId = 1;
+    this.sessionCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -105,6 +119,7 @@ export class MemStorage implements IStorage {
     // Initialize with a default company
     const defaultCompany: Company = {
       id: this.companyCurrentId++,
+      uniqueId: generateUniqueId(),
       name: "Demo Company",
       description: "A demo company for Buybill",
       industry: "Technology",
@@ -115,6 +130,11 @@ export class MemStorage implements IStorage {
       state: "CA",
       zipCode: "94105",
       country: "USA",
+      organizationType: "Limited Company",
+      linkedin: null,
+      facebook: null,
+      instagram: null,
+      tiktok: null,
       logo: null
     };
     this.companies.set(defaultCompany.id, defaultCompany);
@@ -128,7 +148,14 @@ export class MemStorage implements IStorage {
       lastName: "Doe",
       email: "admin@demo-company.com",
       role: "administrator",
-      companyId: defaultCompany.id
+      companyId: defaultCompany.id,
+      resetToken: null,
+      resetTokenExpiry: null,
+      lastLogin: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastActive: null,
+      createdAt: new Date()
     };
     this.users.set(adminUser.id, adminUser);
   }
@@ -152,7 +179,19 @@ export class MemStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userCurrentId++;
-    const user: User = { ...insertUser, id };
+    const user: User = { 
+      ...insertUser, 
+      id,
+      role: insertUser.role || "user", // Ensure role is set
+      companyId: insertUser.companyId || null, // Ensure companyId is set
+      resetToken: null,
+      resetTokenExpiry: null,
+      lastLogin: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastActive: null,
+      createdAt: new Date()
+    };
     this.users.set(id, user);
     return user;
   }
@@ -181,7 +220,37 @@ export class MemStorage implements IStorage {
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
     const id = this.companyCurrentId++;
-    const company: Company = { ...insertCompany, id };
+    
+    // Ensure uniqueId if not provided
+    if (!insertCompany.uniqueId) {
+      insertCompany = {
+        ...insertCompany,
+        uniqueId: generateUniqueId()
+      };
+    }
+    
+    // Fill in all required fields
+    const company: Company = { 
+      ...insertCompany, 
+      id,
+      // Set all nullable fields to null if they are undefined
+      organizationType: insertCompany.organizationType || null,
+      description: insertCompany.description || null,
+      industry: insertCompany.industry || null,
+      website: insertCompany.website || null,
+      phone: insertCompany.phone || null,
+      address: insertCompany.address || null,
+      city: insertCompany.city || null,
+      state: insertCompany.state || null,
+      zipCode: insertCompany.zipCode || null,
+      country: insertCompany.country || null,
+      linkedin: insertCompany.linkedin || null,
+      facebook: insertCompany.facebook || null,
+      instagram: insertCompany.instagram || null,
+      tiktok: insertCompany.tiktok || null,
+      logo: insertCompany.logo || null
+    };
+    
     this.companies.set(id, company);
     return company;
   }
@@ -217,7 +286,12 @@ export class MemStorage implements IStorage {
     const document: Document = { 
       ...insertDocument, 
       id,
-      createdAt: new Date() 
+      createdAt: new Date(),
+      // Ensure required fields are set
+      status: insertDocument.status || "active",
+      expirationDate: insertDocument.expirationDate || null,
+      uploadedBy: insertDocument.uploadedBy || null,
+      vendorId: insertDocument.vendorId || null
     };
     this.documents.set(id, document);
     return document;
@@ -252,7 +326,12 @@ export class MemStorage implements IStorage {
     const vendor: Vendor = { 
       ...insertVendor, 
       id,
-      invitedAt: new Date() 
+      invitedAt: new Date(),
+      // Ensure required fields are set
+      description: insertVendor.description || null,
+      status: insertVendor.status || "pending",
+      contactPhone: insertVendor.contactPhone || null,
+      invitedBy: insertVendor.invitedBy || null
     };
     this.vendors.set(id, vendor);
     return vendor;
@@ -292,10 +371,80 @@ export class MemStorage implements IStorage {
     const activity: Activity = { 
       ...insertActivity, 
       id,
-      createdAt: new Date() 
+      createdAt: new Date(),
+      // Ensure all required fields are set
+      ipAddress: insertActivity.ipAddress || null,
+      userAgent: insertActivity.userAgent || null,
+      details: insertActivity.details || null,
+      entityId: insertActivity.entityId || null,
+      sessionId: insertActivity.sessionId || null
     };
     this.activities.set(id, activity);
     return activity;
+  }
+  
+  // Additional user methods for security features
+  async getUsersByEmail(email: string): Promise<User[]> {
+    return Array.from(this.users.values()).filter(
+      (user) => user.email === email
+    );
+  }
+  
+  async getUsersByResetToken(token: string): Promise<User[]> {
+    return Array.from(this.users.values()).filter(
+      (user) => user.resetToken === token && 
+                user.resetTokenExpiry && 
+                user.resetTokenExpiry > new Date()
+    );
+  }
+  
+  // Session methods
+  async createSession(sessionData: InsertSession): Promise<Session> {
+    const id = this.sessionCurrentId++;
+    const session: Session = {
+      ...sessionData,
+      id,
+      createdAt: new Date(),
+      lastActive: new Date(),
+      ipAddress: sessionData.ipAddress || null,
+      userAgent: sessionData.userAgent || null,
+      isActive: true
+    };
+    this.sessions.set(id, session);
+    return session;
+  }
+  
+  async getSession(id: number): Promise<Session | undefined> {
+    return this.sessions.get(id);
+  }
+  
+  async getSessionByToken(token: string): Promise<Session | undefined> {
+    return Array.from(this.sessions.values()).find(
+      (session) => session.sessionToken === token
+    );
+  }
+  
+  async getActiveSessionsByUserId(userId: number): Promise<Session[]> {
+    const now = new Date();
+    return Array.from(this.sessions.values()).filter(
+      (session) => 
+        session.userId === userId && 
+        session.isActive === true && 
+        session.expiresAt > now
+    );
+  }
+  
+  async updateSession(id: number, sessionData: Partial<Session>): Promise<Session | undefined> {
+    const existingSession = this.sessions.get(id);
+    if (!existingSession) return undefined;
+    
+    const updatedSession = { ...existingSession, ...sessionData };
+    this.sessions.set(id, updatedSession);
+    return updatedSession;
+  }
+  
+  async deleteSession(id: number): Promise<boolean> {
+    return this.sessions.delete(id);
   }
 }
 
@@ -326,16 +475,43 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    // Ensure required fields have defaults
+    const userData = {
+      ...insertUser,
+      role: insertUser.role || "user", // Default role
+      companyId: insertUser.companyId || null,
+      // Let database handle other defaults through schema
+    };
+    
+    const [user] = await db.insert(users).values(userData).returning();
     return user;
   }
   
-  async updateUser(id: number, userData: Partial<InsertUser>): Promise<User | undefined> {
+  async updateUser(id: number, userData: Partial<User>): Promise<User | undefined> {
     const [user] = await db.update(users)
       .set(userData)
       .where(eq(users.id, id))
       .returning();
     return user || undefined;
+  }
+  
+  // Find users by email (for password reset)
+  async getUsersByEmail(email: string): Promise<User[]> {
+    return await db.select()
+      .from(users)
+      .where(eq(users.email, email));
+  }
+  
+  // Find users by reset token (for password reset verification)
+  async getUsersByResetToken(token: string): Promise<User[]> {
+    return await db.select()
+      .from(users)
+      .where(
+        and(
+          eq(users.resetToken, token),
+          gt(users.resetTokenExpiry!, new Date())
+        )
+      );
   }
   
   async deleteUser(id: number): Promise<boolean> {
@@ -472,6 +648,56 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return activity;
+  }
+  
+  // Session methods
+  async createSession(sessionData: InsertSession): Promise<Session> {
+    const [session] = await db.insert(sessions)
+      .values({
+        ...sessionData,
+        createdAt: new Date(),
+        lastActive: new Date(),
+        ipAddress: sessionData.ipAddress || null,
+        userAgent: sessionData.userAgent || null,
+        isActive: true
+      })
+      .returning();
+    return session;
+  }
+  
+  async getSession(id: number): Promise<Session | undefined> {
+    const [session] = await db.select().from(sessions).where(eq(sessions.id, id));
+    return session || undefined;
+  }
+  
+  async getSessionByToken(token: string): Promise<Session | undefined> {
+    const [session] = await db.select().from(sessions).where(eq(sessions.sessionToken, token));
+    return session || undefined;
+  }
+  
+  async getActiveSessionsByUserId(userId: number): Promise<Session[]> {
+    return await db.select()
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.userId, userId),
+          eq(sessions.isActive, true),
+          gt(sessions.expiresAt, new Date())
+        )
+      );
+  }
+  
+  async updateSession(id: number, sessionData: Partial<Session>): Promise<Session | undefined> {
+    const [session] = await db.update(sessions)
+      .set(sessionData)
+      .where(eq(sessions.id, id))
+      .returning();
+    return session || undefined;
+  }
+  
+  async deleteSession(id: number): Promise<boolean> {
+    const result = await db.delete(sessions).where(eq(sessions.id, id));
+    return !!result;
   }
 }
 

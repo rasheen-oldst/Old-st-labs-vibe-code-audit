@@ -1,11 +1,11 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import { Express } from "express";
+import { Express, Request, Response, NextFunction } from "express";
 import session from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
-import { User as SelectUser } from "@shared/schema";
+import { User as SelectUser, InsertSession } from "@shared/schema";
 import { z } from "zod";
 
 declare global {
@@ -15,6 +15,28 @@ declare global {
 }
 
 const scryptAsync = promisify(scrypt);
+
+// Security constants
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION = 30 * 60 * 1000; // 30 minutes
+const SESSION_INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+const PASSWORD_RESET_EXPIRY = 24 * 60 * 60 * 1000; // 24 hours
+
+// Helper functions
+function generateToken() {
+  return randomBytes(32).toString("hex");
+}
+
+function getIpAddress(req: Request): string {
+  return req.ip || 
+         (typeof req.headers["x-forwarded-for"] === "string" 
+          ? req.headers["x-forwarded-for"].split(',')[0] 
+          : "unknown");
+}
+
+function getUserAgent(req: Request): string {
+  return req.headers["user-agent"] || "unknown";
+}
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -147,48 +169,192 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: Express.User | false, info: { message?: string }) => {
-      if (err) return next(err);
-      if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
-      
-      req.login(user, async (loginErr) => {
-        if (loginErr) return next(loginErr);
-        
-        // Create activity record for login
-        await storage.createActivity({
-          userId: user.id,
-          action: "logged in",
-          details: "User logged in",
-          entityType: "user",
-          entityId: user.id
+  // Session activity middleware to track & update last activity time
+  const sessionActivityMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+    if (req.isAuthenticated() && req.user) {
+      try {
+        // Update user's last active time
+        await storage.updateUser(req.user.id, { 
+          lastActive: new Date() 
         });
-        
-        // Don't return password in response
-        const { password, ...userWithoutPassword } = user;
-        res.status(200).json(userWithoutPassword);
+      } catch (error) {
+        console.error("Error updating user activity:", error);
+      }
+    }
+    next();
+  };
+
+  // Apply session activity tracking to all requests
+  app.use(sessionActivityMiddleware);
+
+  // Check for account lockout
+  const checkAccountLockout = async (username: string) => {
+    const user = await storage.getUserByUsername(username);
+    
+    if (!user) return false;
+    
+    // Check if account is locked
+    if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
+      return true;
+    }
+    
+    return false;
+  };
+
+  // Increment failed login attempts
+  const incrementFailedLoginAttempts = async (username: string) => {
+    const user = await storage.getUserByUsername(username);
+    
+    if (!user) return;
+    
+    const failedAttempts = (user.failedLoginAttempts || 0) + 1;
+    
+    // Lock account if max attempts reached
+    if (failedAttempts >= MAX_LOGIN_ATTEMPTS) {
+      const lockedUntil = new Date(Date.now() + LOCKOUT_DURATION);
+      
+      await storage.updateUser(user.id, {
+        failedLoginAttempts: failedAttempts,
+        lockedUntil
       });
-    })(req, res, next);
+      
+      // Log account lockout
+      await storage.createActivity({
+        userId: user.id,
+        action: "account locked",
+        details: `Account locked due to ${MAX_LOGIN_ATTEMPTS} failed login attempts`,
+        entityType: "user",
+        entityId: user.id
+      });
+    } else {
+      await storage.updateUser(user.id, {
+        failedLoginAttempts: failedAttempts
+      });
+    }
+  };
+
+  // Reset failed login attempts on successful login
+  const resetFailedLoginAttempts = async (userId: number) => {
+    await storage.updateUser(userId, {
+      failedLoginAttempts: 0,
+      lockedUntil: null
+    });
+  };
+
+  // Create a session record in database
+  const createSessionRecord = async (userId: number, req: Request) => {
+    const expiresAt = new Date(Date.now() + SESSION_INACTIVITY_TIMEOUT);
+    const sessionToken = generateToken();
+    
+    return await storage.createSession({
+      userId,
+      sessionToken,
+      ipAddress: getIpAddress(req),
+      userAgent: getUserAgent(req),
+      expiresAt,
+    });
+  };
+
+  app.post("/api/login", async (req, res, next) => {
+    try {
+      const { username } = req.body;
+      
+      // Check if account is locked
+      if (username && await checkAccountLockout(username)) {
+        return res.status(401).json({ 
+          message: "Account is temporarily locked due to too many failed login attempts. Please try again later."
+        });
+      }
+      
+      passport.authenticate("local", async (err: any, user: Express.User | false, info: { message?: string }) => {
+        if (err) return next(err);
+        
+        if (!user) {
+          // Increment failed login attempts if username exists
+          if (username) {
+            await incrementFailedLoginAttempts(username);
+          }
+          
+          return res.status(401).json({ message: info?.message || "Invalid credentials" });
+        }
+        
+        req.login(user, async (loginErr) => {
+          if (loginErr) return next(loginErr);
+          
+          // Reset failed login attempts
+          await resetFailedLoginAttempts(user.id);
+          
+          // Record session
+          const session = await createSessionRecord(user.id, req);
+          
+          // Update last login timestamp
+          await storage.updateUser(user.id, {
+            lastLogin: new Date(),
+            lastActive: new Date()
+          });
+          
+          // Create activity record for login
+          await storage.createActivity({
+            userId: user.id,
+            action: "logged in",
+            details: "User logged in",
+            entityType: "user",
+            entityId: user.id,
+            ipAddress: getIpAddress(req),
+            userAgent: getUserAgent(req),
+            sessionId: session.id
+          });
+          
+          // Don't return password in response
+          const { password, ...userWithoutPassword } = user;
+          res.status(200).json(userWithoutPassword);
+        });
+      })(req, res, next);
+    } catch (error) {
+      next(error);
+    }
   });
 
-  app.post("/api/logout", (req, res, next) => {
+  app.post("/api/logout", async (req, res, next) => {
     if (req.user) {
       const userId = req.user.id;
       
-      req.logout((err) => {
-        if (err) return next(err);
+      // Find active session for this user
+      try {
+        const sessions = await storage.getActiveSessionsByUserId(userId);
         
-        // Create activity for logout
-        storage.createActivity({
+        // End all active sessions for this user
+        for (const session of sessions) {
+          await storage.updateSession(session.id, { 
+            isActive: false 
+          });
+        }
+        
+        // Create activity record for logout with session info
+        await storage.createActivity({
           userId,
           action: "logged out",
           details: "User logged out",
           entityType: "user",
-          entityId: userId
-        }).catch(console.error);
+          entityId: userId,
+          ipAddress: getIpAddress(req),
+          userAgent: getUserAgent(req),
+          sessionId: sessions.length > 0 ? sessions[0].id : null
+        });
         
-        res.sendStatus(200);
-      });
+        req.logout((err) => {
+          if (err) return next(err);
+          res.sendStatus(200);
+        });
+      } catch (error) {
+        console.error("Error during logout:", error);
+        
+        // Still try to logout even if session tracking fails
+        req.logout((err) => {
+          if (err) return next(err);
+          res.sendStatus(200);
+        });
+      }
     } else {
       res.sendStatus(200);
     }
@@ -200,5 +366,112 @@ export function setupAuth(app: Express) {
     // Don't return password in response
     const { password, ...userWithoutPassword } = req.user;
     res.json(userWithoutPassword);
+  });
+  
+  // Password reset request
+  app.post("/api/reset-password-request", async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+      
+      // Find user by email
+      const users = await storage.getUsersByEmail(email);
+      
+      if (users.length === 0) {
+        // Don't reveal that the email doesn't exist (security best practice)
+        return res.status(200).json({ 
+          message: "If the email exists in our system, a password reset link has been sent." 
+        });
+      }
+      
+      // Generate reset token
+      const token = generateToken();
+      const expiry = new Date(Date.now() + PASSWORD_RESET_EXPIRY);
+      
+      // Update the user with the reset token
+      await storage.updateUser(users[0].id, {
+        resetToken: token,
+        resetTokenExpiry: expiry
+      });
+      
+      // In a real application, send an email with the reset link
+      // For demo purposes, just log the token
+      console.log(`Password reset token for ${email}: ${token}`);
+      
+      // Create activity record for password reset request
+      await storage.createActivity({
+        userId: users[0].id,
+        action: "password reset requested",
+        details: "Password reset requested",
+        entityType: "user",
+        entityId: users[0].id,
+        ipAddress: getIpAddress(req),
+        userAgent: getUserAgent(req)
+      });
+      
+      res.status(200).json({ 
+        message: "If the email exists in our system, a password reset link has been sent." 
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+  
+  // Verify token and reset password
+  app.post("/api/reset-password", async (req, res, next) => {
+    try {
+      const { token, newPassword } = req.body;
+      
+      if (!token || !newPassword) {
+        return res.status(400).json({ message: "Token and new password are required" });
+      }
+      
+      // Validate password
+      if (newPassword.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters long" });
+      }
+      
+      // Find user by token
+      const users = await storage.getUsersByResetToken(token);
+      
+      if (users.length === 0) {
+        return res.status(400).json({ message: "Invalid or expired token" });
+      }
+      
+      const user = users[0];
+      
+      // Check if token is expired
+      if (user.resetTokenExpiry && new Date(user.resetTokenExpiry) < new Date()) {
+        return res.status(400).json({ message: "Token has expired" });
+      }
+      
+      // Hash new password
+      const hashedPassword = await hashPassword(newPassword);
+      
+      // Update user with new password and clear token
+      await storage.updateUser(user.id, {
+        password: hashedPassword,
+        resetToken: null,
+        resetTokenExpiry: null
+      });
+      
+      // Create activity record for password reset
+      await storage.createActivity({
+        userId: user.id,
+        action: "password reset",
+        details: "Password was reset",
+        entityType: "user",
+        entityId: user.id,
+        ipAddress: getIpAddress(req),
+        userAgent: getUserAgent(req)
+      });
+      
+      res.status(200).json({ message: "Password has been reset successfully" });
+    } catch (error) {
+      next(error);
+    }
   });
 }

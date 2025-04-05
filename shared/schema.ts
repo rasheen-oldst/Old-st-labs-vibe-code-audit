@@ -11,7 +11,17 @@ export const users = pgTable("users", {
   lastName: text("last_name").notNull(),
   email: text("email").notNull().unique(),
   role: text("role", { enum: ["administrator", "user", "viewer"] }).notNull().default("viewer"),
-  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" })
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }),
+  // Password reset fields
+  resetToken: text("reset_token"),
+  resetTokenExpiry: timestamp("reset_token_expiry"),
+  // Account security
+  lastLogin: timestamp("last_login"),
+  failedLoginAttempts: integer("failed_login_attempts").default(0),
+  lockedUntil: timestamp("locked_until"),
+  // Session tracking
+  lastActive: timestamp("last_active"),
+  createdAt: timestamp("created_at").defaultNow()
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -125,6 +135,27 @@ export const insertVendorSchema = createInsertSchema(vendors).pick({
   invitedBy: true,
 });
 
+// Session model to track user sessions
+export const sessions = pgTable("sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  sessionToken: text("session_token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  lastActive: timestamp("last_active").defaultNow(),
+  isActive: boolean("is_active").default(true)
+});
+
+export const insertSessionSchema = createInsertSchema(sessions).pick({
+  userId: true,
+  sessionToken: true,
+  ipAddress: true,
+  userAgent: true,
+  expiresAt: true,
+});
+
 // Activity model to track user actions
 export const activities = pgTable("activities", {
   id: serial("id").primaryKey(),
@@ -133,6 +164,9 @@ export const activities = pgTable("activities", {
   details: text("details"),
   entityType: text("entity_type", { enum: ["document", "vendor", "company", "user"] }).notNull(),
   entityId: integer("entity_id"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  sessionId: integer("session_id").references(() => sessions.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow()
 });
 
@@ -142,6 +176,9 @@ export const insertActivitySchema = createInsertSchema(activities).pick({
   details: true,
   entityType: true,
   entityId: true,
+  ipAddress: true,
+  userAgent: true,
+  sessionId: true,
 });
 
 // Type definitions
@@ -155,3 +192,5 @@ export type Vendor = typeof vendors.$inferSelect;
 export type InsertVendor = z.infer<typeof insertVendorSchema>;
 export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
+export type Session = typeof sessions.$inferSelect;
+export type InsertSession = z.infer<typeof insertSessionSchema>;

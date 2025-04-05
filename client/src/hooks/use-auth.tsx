@@ -138,8 +138,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!response.ok) {
         throw new Error("Logout failed");
       }
-
-      return await response.json();
+      
+      // The server returns 200 OK status code without a JSON body
+      return;
     },
     onSuccess: () => {
       queryClient.setQueryData(["/api/user"], null);
