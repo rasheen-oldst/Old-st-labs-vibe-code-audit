@@ -135,6 +135,13 @@ export class MemStorage implements IStorage {
       facebook: null,
       instagram: null,
       tiktok: null,
+      // SIC codes for demo company
+      sicCodes: ["62020", "62012"],
+      // Directors information
+      directors: [
+        { name: "John Smith", email: "john.smith@demo-company.com" },
+        { name: "Sarah Johnson", email: "sarah.johnson@demo-company.com" }
+      ],
       logo: null
     };
     this.companies.set(defaultCompany.id, defaultCompany);
@@ -250,6 +257,9 @@ export class MemStorage implements IStorage {
       facebook: insertCompany.facebook || null,
       instagram: insertCompany.instagram || null,
       tiktok: insertCompany.tiktok || null,
+      // New fields
+      sicCodes: insertCompany.sicCodes || [],
+      directors: insertCompany.directors || [],
       logo: insertCompany.logo || null
     };
     

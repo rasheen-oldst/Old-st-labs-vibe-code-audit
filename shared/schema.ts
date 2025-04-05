@@ -66,6 +66,10 @@ export const companies = pgTable("companies", {
   facebook: text("facebook"),
   instagram: text("instagram"),
   tiktok: text("tiktok"),
+  // SIC codes (for Limited Companies)
+  sicCodes: text("sic_codes").array(),
+  // Directors information (array of objects with name and email)
+  directors: jsonb("directors").default([]).notNull(),
   // Logo and images
   logo: text("logo")
 });
@@ -88,6 +92,10 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   facebook: true,
   instagram: true,
   tiktok: true,
+  // SIC codes
+  sicCodes: true,
+  // Directors
+  directors: true,
   // Logo
   logo: true,
 });

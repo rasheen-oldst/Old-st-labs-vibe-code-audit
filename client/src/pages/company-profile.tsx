@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { z } from "zod";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,18 +12,33 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, Facebook, Instagram } from "lucide-react";
+import { 
+  Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, 
+  Facebook, Instagram, ChevronDown, ChevronUp, Plus, Trash2, Edit, Save, X, UserRound,
+  FileText as FileCode, Users, HelpCircle
+} from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+
+// Define the Director type
+const directorSchema = z.object({
+  name: z.string().min(1, "Director name is required"),
+  email: z.string().email("Must be a valid email address")
+});
+
+export type Director = z.infer<typeof directorSchema>;
 
 // Create a form schema
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
 const companyFormSchema = insertCompanySchema.extend({
+  directors: z.array(directorSchema).default([]),
+  sicCodes: z.array(z.string()).default([]),
   logoFile: z
     .instanceof(File)
     .refine((file) => file.size <= MAX_FILE_SIZE, {
@@ -52,6 +68,19 @@ export default function CompanyProfile() {
   // Logo preview state
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   
+  // SIC Codes state
+  const [sicCode, setSicCode] = useState<string>("");
+  
+  // Directors state
+  const [directorName, setDirectorName] = useState<string>("");
+  const [directorEmail, setDirectorEmail] = useState<string>("");
+  
+  // Section expansion states
+  const [expandCompanyInfo, setExpandCompanyInfo] = useState<boolean>(true);
+  const [expandAddress, setExpandAddress] = useState<boolean>(true);
+  const [expandDirectors, setExpandDirectors] = useState<boolean>(true);
+  const [expandSicCodes, setExpandSicCodes] = useState<boolean>(true);
+  
   // Set up form
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
@@ -72,18 +101,31 @@ export default function CompanyProfile() {
       facebook: "",
       instagram: "",
       tiktok: "",
+      sicCodes: [],
+      directors: [],
       logo: "",
       logoFile: null,
     },
   });
   
+  // Watch organization type to conditionally render fields
+  const organizationType = form.watch("organizationType");
+  
+  // We'll use setValue directly instead of field arrays
+  
   // Update form values when company data is loaded
   useEffect(() => {
     if (company) {
+      // Ensure directors is always an array
+      const directors = Array.isArray(company.directors) ? company.directors : [];
+      
+      // Ensure sicCodes is always an array
+      const sicCodes = Array.isArray(company.sicCodes) ? company.sicCodes : [];
+      
       form.reset({
         uniqueId: company.uniqueId || "",
         name: company.name || "",
-        organizationType: company.organizationType,
+        organizationType: company.organizationType || "",
         description: company.description || "",
         industry: company.industry || "",
         website: company.website || "",
@@ -98,8 +140,25 @@ export default function CompanyProfile() {
         facebook: company.facebook || "",
         instagram: company.instagram || "",
         tiktok: company.tiktok || "",
+        // SIC codes for limited companies
+        sicCodes: sicCodes,
+        // Directors information
+        directors: directors,
         logo: company.logo || "",
       });
+      
+      // Collapse form sections if data exists
+      if (company.name || company.industry || company.description) {
+        setExpandCompanyInfo(false);
+      }
+      
+      if (company.address || company.city || company.state) {
+        setExpandAddress(false);
+      }
+      
+      if (company.directors && Array.isArray(company.directors) && company.directors.length > 0) {
+        setExpandDirectors(false);
+      }
     }
   }, [company, form]);
   
@@ -156,6 +215,49 @@ export default function CompanyProfile() {
       setLogoPreview(reader.result as string);
     };
     reader.readAsDataURL(file);
+  };
+  
+  // Function to add SIC code
+  const addSicCode = () => {
+    if (sicCode.trim()) {
+      // Use setValue to directly update the array
+      const currentSicCodes = form.getValues("sicCodes") || [];
+      form.setValue("sicCodes", [...currentSicCodes, sicCode.trim()]);
+      setSicCode("");
+    }
+  };
+  
+  // Function to remove SIC code
+  const removeSicCode = (index: number) => {
+    const currentSicCodes = form.getValues("sicCodes") || [];
+    const newSicCodes = [...currentSicCodes];
+    newSicCodes.splice(index, 1);
+    form.setValue("sicCodes", newSicCodes);
+  };
+  
+  // Function to add director
+  const addDirector = () => {
+    if (directorName.trim() && directorEmail.trim()) {
+      // Use setValue to directly update the array
+      const currentDirectors = form.getValues("directors") || [];
+      form.setValue("directors", [
+        ...currentDirectors, 
+        { 
+          name: directorName.trim(), 
+          email: directorEmail.trim() 
+        }
+      ]);
+      setDirectorName("");
+      setDirectorEmail("");
+    }
+  };
+  
+  // Function to remove director
+  const removeDirector = (index: number) => {
+    const currentDirectors = form.getValues("directors") || [];
+    const newDirectors = [...currentDirectors];
+    newDirectors.splice(index, 1);
+    form.setValue("directors", newDirectors);
   };
   
   // Form submission handler
@@ -215,18 +317,111 @@ export default function CompanyProfile() {
                 <span className="text-sm font-medium text-neutral-500">Phone</span>
                 <span>{company.phone || "—"}</span>
               </div>
+              
+              {/* Description */}
+              {company.description && (
+                <div className="flex flex-col col-span-1 md:col-span-2 lg:col-span-3">
+                  <span className="text-sm font-medium text-neutral-500">Description</span>
+                  <span>{company.description}</span>
+                </div>
+              )}
+              
+              {/* Social Media */}
+              {(company.linkedin || company.facebook || company.instagram || company.tiktok) && (
+                <div className="flex flex-col col-span-1 md:col-span-2 lg:col-span-3">
+                  <span className="text-sm font-medium text-neutral-500 mb-1">Social Media</span>
+                  <div className="flex flex-wrap gap-2">
+                    {company.linkedin && (
+                      <a href={company.linkedin} target="_blank" rel="noopener noreferrer">
+                        <Badge variant="secondary" className="flex items-center gap-1">
+                          <Linkedin className="h-3 w-3" /> LinkedIn
+                        </Badge>
+                      </a>
+                    )}
+                    {company.facebook && (
+                      <a href={company.facebook} target="_blank" rel="noopener noreferrer">
+                        <Badge variant="secondary" className="flex items-center gap-1">
+                          <Facebook className="h-3 w-3" /> Facebook
+                        </Badge>
+                      </a>
+                    )}
+                    {company.instagram && (
+                      <a href={company.instagram} target="_blank" rel="noopener noreferrer">
+                        <Badge variant="secondary" className="flex items-center gap-1">
+                          <Instagram className="h-3 w-3" /> Instagram
+                        </Badge>
+                      </a>
+                    )}
+                    {company.tiktok && (
+                      <a href={company.tiktok} target="_blank" rel="noopener noreferrer">
+                        <Badge variant="secondary" className="flex items-center gap-1">
+                          <SiTiktok className="h-3 w-3" /> TikTok
+                        </Badge>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {/* SIC Codes - Only for Limited Companies */}
+              {company.organizationType === "Limited Company" && company.sicCodes && company.sicCodes.length > 0 && (
+                <div className="flex flex-col col-span-1 md:col-span-2 lg:col-span-3">
+                  <span className="text-sm font-medium text-neutral-500 mb-1">SIC Codes</span>
+                  <div className="flex flex-wrap gap-2">
+                    {company.sicCodes.map((code, index) => (
+                      <Badge key={index} variant="outline" className="flex items-center gap-1">
+                        <FileCode className="h-3 w-3" /> {code}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* Directors - Only for Limited Companies */}
+              {company.organizationType === "Limited Company" && company.directors && Array.isArray(company.directors) && company.directors.length > 0 && (
+                <div className="flex flex-col col-span-1 md:col-span-2 lg:col-span-3">
+                  <span className="text-sm font-medium text-neutral-500 mb-1">Directors</span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-1">
+                    {company.directors.map((director, index) => (
+                      <div key={index} className="flex items-center gap-2 p-2 border rounded-md">
+                        <UserRound className="h-4 w-4 text-neutral-400" />
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium">{director.name}</span>
+                          <span className="text-xs text-neutral-500">{director.email}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
       )}
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         {/* Company Information Card */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center">
-              <Building2 className="mr-2 h-5 w-5" />
-              <span>Company Information</span>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center">
+                <Building2 className="mr-2 h-5 w-5" />
+                <span>Company Information</span>
+              </div>
+              {canEdit && (
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  onClick={() => setExpandCompanyInfo(!expandCompanyInfo)}
+                  type="button"
+                >
+                  {expandCompanyInfo ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </Button>
+              )}
             </CardTitle>
             <CardDescription>
               Essential details about your business
@@ -445,6 +640,151 @@ export default function CompanyProfile() {
                   </div>
                 </div>
                 
+                {/* SIC Codes and Directors - Only for Limited Companies */}
+                {organizationType === "Limited Company" && (
+                  <>
+                    {/* SIC Codes */}
+                    <div className="space-y-3 mt-5 pt-4 border-t">
+                      <h3 className="text-sm font-medium flex items-center">
+                        <FileCode className="h-4 w-4 mr-1" />
+                        SIC Codes
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <HelpCircle className="h-4 w-4 ml-1 text-neutral-400" />
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              <p>Standard Industrial Classification codes identify your company's economic activities</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </h3>
+                      
+                      <FormField
+                        control={form.control}
+                        name="sicCodes"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <div className="flex flex-col space-y-2">
+                                <div className="flex gap-2">
+                                  <Input 
+                                    id="sicCode"
+                                    placeholder="Add SIC code (e.g. 62020)" 
+                                    value={sicCode}
+                                    onChange={(e) => setSicCode(e.target.value)}
+                                    disabled={!canEdit}
+                                    className="flex-1"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={addSicCode}
+                                    disabled={!canEdit || !sicCode}
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                                
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                  {field.value?.map((code, index) => (
+                                    <Badge key={index} variant="outline" className="flex items-center gap-1 py-1.5">
+                                      <FileCode className="h-3.5 w-3.5" />
+                                      {code}
+                                      {canEdit && (
+                                        <X 
+                                          className="h-3.5 w-3.5 ml-1 cursor-pointer text-muted-foreground hover:text-destructive" 
+                                          onClick={() => removeSicCode(index)}
+                                        />
+                                      )}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    
+                    {/* Directors */}
+                    <div className="space-y-3 mt-5 pt-4 border-t">
+                      <h3 className="text-sm font-medium flex items-center">
+                        <Users className="h-4 w-4 mr-1" />
+                        Directors
+                      </h3>
+                      
+                      <FormField
+                        control={form.control}
+                        name="directors"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <div className="flex flex-col space-y-4">
+                                {canEdit && (
+                                  <div className="space-y-2 p-3 border rounded-md">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                      <Input
+                                        placeholder="Director name"
+                                        value={directorName}
+                                        onChange={(e) => setDirectorName(e.target.value)}
+                                      />
+                                      <Input
+                                        placeholder="Director email"
+                                        type="email"
+                                        value={directorEmail}
+                                        onChange={(e) => setDirectorEmail(e.target.value)}
+                                      />
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={addDirector}
+                                      disabled={!directorName || !directorEmail}
+                                      className="w-full"
+                                    >
+                                      <Plus className="h-3.5 w-3.5 mr-1" /> Add Director
+                                    </Button>
+                                  </div>
+                                )}
+                                
+                                <div className="grid grid-cols-1 gap-2">
+                                  {field.value?.map((director, index) => (
+                                    <div key={index} className="flex items-center justify-between gap-2 p-2 border rounded-md">
+                                      <div className="flex items-center gap-2">
+                                        <UserRound className="h-4 w-4 text-neutral-400" />
+                                        <div className="flex flex-col">
+                                          <span className="text-sm font-medium">{director.name}</span>
+                                          <span className="text-xs text-neutral-500">{director.email}</span>
+                                        </div>
+                                      </div>
+                                      {canEdit && (
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          onClick={() => removeDirector(index)}
+                                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </>
+                )}
+                
                 {canEdit && (
                   <Button 
                     type="submit" 
@@ -469,9 +809,25 @@ export default function CompanyProfile() {
         {/* Address Card */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center">
-              <MapPin className="mr-2 h-5 w-5" />
-              <span>Company Address</span>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center">
+                <MapPin className="mr-2 h-5 w-5" />
+                <span>Company Address</span>
+              </div>
+              {canEdit && (
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  onClick={() => setExpandAddress(!expandAddress)}
+                  type="button"
+                >
+                  {expandAddress ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </Button>
+              )}
             </CardTitle>
             <CardDescription>
               Your business location information
@@ -575,6 +931,217 @@ export default function CompanyProfile() {
           </CardContent>
         </Card>
       </div>
+      
+      {/* Limited Company Specific Fields */}
+      {organizationType === "Limited Company" && (
+        <div className="space-y-6">
+          {/* SIC Codes Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center">
+                  <FileCode className="mr-2 h-5 w-5" />
+                  <span>SIC Codes</span>
+                </div>
+                {canEdit && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => setExpandSicCodes(!expandSicCodes)}
+                    type="button"
+                  >
+                    {expandSicCodes ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </Button>
+                )}
+              </CardTitle>
+              <CardDescription>
+                Standard Industrial Classification codes for your company
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {(form.getValues("sicCodes") || []).map((code, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <FormField
+                        control={form.control}
+                        name={`sicCodes.${index}`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input 
+                                placeholder="e.g. 62020 - Computer consultancy activities" 
+                                {...field} 
+                                disabled={!canEdit} 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeSicCode(index)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => addSicCode()}
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add SIC Code
+                    </Button>
+                  )}
+                  
+                  {canEdit && (
+                    <Button 
+                      type="submit" 
+                      className="w-full mt-6"
+                      disabled={updateCompany.isPending}
+                    >
+                      {updateCompany.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  )}
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+          
+          {/* Directors Card */}
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center">
+                  <Users className="mr-2 h-5 w-5" />
+                  <span>Company Directors</span>
+                </div>
+                {canEdit && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => setExpandDirectors(!expandDirectors)}
+                    type="button"
+                  >
+                    {expandDirectors ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </Button>
+                )}
+              </CardTitle>
+              <CardDescription>
+                Directors of your limited company
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {(form.getValues("directors") || []).map((director, index) => (
+                    <div key={index} className="space-y-4 p-4 border rounded-lg">
+                      <div className="flex justify-between items-center">
+                        <h4 className="text-sm font-medium">Director {index + 1}</h4>
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeDirector(index)}
+                            className="h-8 w-8"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                      
+                      <FormField
+                        control={form.control}
+                        name={`directors.${index}.name`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Full Name</FormLabel>
+                            <FormControl>
+                              <Input placeholder="John Smith" {...field} disabled={!canEdit} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={form.control}
+                        name={`directors.${index}.email`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email Address</FormLabel>
+                            <FormControl>
+                              <Input placeholder="john.smith@example.com" {...field} disabled={!canEdit} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  ))}
+                  
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => addDirector()}
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add Director
+                    </Button>
+                  )}
+                  
+                  {canEdit && (
+                    <Button 
+                      type="submit" 
+                      className="w-full mt-6"
+                      disabled={updateCompany.isPending}
+                    >
+                      {updateCompany.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  )}
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
