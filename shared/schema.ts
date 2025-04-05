@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -179,7 +179,7 @@ export const activities = pgTable("activities", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   action: text("action").notNull(),
   details: text("details"),
-  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user"] }).notNull(),
+  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance"] }).notNull(),
   entityId: integer("entity_id"),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
@@ -196,6 +196,44 @@ export const insertActivitySchema = createInsertSchema(activities).pick({
   ipAddress: true,
   userAgent: true,
   sessionId: true,
+});
+
+// Insurance model
+export const insurances = pgTable("insurances", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // e.g. "Public Liability", "Professional Indemnity", "Employer's Liability", etc.
+  issuer: text("issuer").notNull(), // Insurance company name
+  policyNumber: text("policy_number"),
+  value: numeric("value"), // Insurance coverage amount
+  expiryDate: timestamp("expiry_date", { mode: "date" }).notNull(),
+  certificateFile: text("certificate_file"), // Path or data URL to the uploaded certificate
+  status: text("status", { 
+    enum: ["current", "renewal_due", "expired", "archived"] 
+  }).notNull().default("current"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+  updatedBy: integer("updated_by").references(() => users.id)
+});
+
+export const insertInsuranceSchema = createInsertSchema(insurances).pick({
+  companyId: true,
+  type: true,
+  issuer: true,
+  policyNumber: true,
+  value: true,
+  expiryDate: true,
+  certificateFile: true,
+  status: true,
+  createdBy: true,
+  updatedBy: true
+}).transform((data) => {
+  // If expiryDate is a string, convert it to a Date object
+  if (typeof data.expiryDate === 'string') {
+    data.expiryDate = new Date(data.expiryDate);
+  }
+  return data;
 });
 
 // Define Director schema
@@ -217,4 +255,6 @@ export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
+export type Insurance = typeof insurances.$inferSelect;
+export type InsertInsurance = z.infer<typeof insertInsuranceSchema>;
 export type Director = z.infer<typeof directorSchema>;

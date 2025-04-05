@@ -1,4 +1,12 @@
-import { users, type User, type InsertUser, companies, type Company, type InsertCompany, documents, type Document, type InsertDocument, vendors, type Vendor, type InsertVendor, activities, type Activity, type InsertActivity, sessions, type Session, type InsertSession } from "@shared/schema";
+import { 
+  users, type User, type InsertUser, 
+  companies, type Company, type InsertCompany, 
+  documents, type Document, type InsertDocument, 
+  vendors, type Vendor, type InsertVendor, 
+  activities, type Activity, type InsertActivity, 
+  sessions, type Session, type InsertSession,
+  insurances, type Insurance, type InsertInsurance
+} from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
 import session from "express-session";
@@ -63,6 +71,13 @@ export interface IStorage {
   updateVendor(id: number, vendor: Partial<InsertVendor>): Promise<Vendor | undefined>;
   deleteVendor(id: number): Promise<boolean>;
   
+  // Insurance methods
+  getInsurance(id: number): Promise<Insurance | undefined>;
+  getInsurancesByCompany(companyId: number): Promise<Insurance[]>;
+  createInsurance(insurance: InsertInsurance): Promise<Insurance>;
+  updateInsurance(id: number, insurance: Partial<InsertInsurance>): Promise<Insurance | undefined>;
+  deleteInsurance(id: number): Promise<boolean>;
+  
   // Session methods
   createSession(session: InsertSession): Promise<Session>;
   getSession(id: number): Promise<Session | undefined>;
@@ -87,6 +102,7 @@ export class MemStorage implements IStorage {
   private vendors: Map<number, Vendor>;
   private activities: Map<number, Activity>;
   private sessions: Map<number, Session>;
+  private insurances: Map<number, Insurance>;
   
   sessionStore: any; // Using any for session store type
   
@@ -96,6 +112,7 @@ export class MemStorage implements IStorage {
   vendorCurrentId: number;
   activityCurrentId: number;
   sessionCurrentId: number;
+  insuranceCurrentId: number;
 
   constructor() {
     this.users = new Map();
@@ -104,6 +121,7 @@ export class MemStorage implements IStorage {
     this.vendors = new Map();
     this.activities = new Map();
     this.sessions = new Map();
+    this.insurances = new Map();
     
     this.userCurrentId = 1;
     this.companyCurrentId = 1;
@@ -111,6 +129,7 @@ export class MemStorage implements IStorage {
     this.vendorCurrentId = 1;
     this.activityCurrentId = 1;
     this.sessionCurrentId = 1;
+    this.insuranceCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -458,6 +477,91 @@ export class MemStorage implements IStorage {
   async deleteSession(id: number): Promise<boolean> {
     return this.sessions.delete(id);
   }
+  
+  // Insurance methods
+  async getInsurance(id: number): Promise<Insurance | undefined> {
+    return this.insurances.get(id);
+  }
+  
+  async getInsurancesByCompany(companyId: number): Promise<Insurance[]> {
+    return Array.from(this.insurances.values()).filter(
+      (insurance) => insurance.companyId === companyId
+    );
+  }
+  
+  async createInsurance(insertInsurance: InsertInsurance): Promise<Insurance> {
+    const id = this.insuranceCurrentId++;
+    const now = new Date();
+    
+    // Calculate insurance status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertInsurance.status || "current";
+    
+    if (!insertInsurance.status && insertInsurance.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertInsurance.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const insurance: Insurance = {
+      ...insertInsurance,
+      id,
+      status,
+      createdAt: now,
+      updatedAt: now,
+      // Ensure optional fields are set to null if not provided
+      policyNumber: insertInsurance.policyNumber || null,
+      value: insertInsurance.value || null,
+      certificateFile: insertInsurance.certificateFile || null,
+      createdBy: insertInsurance.createdBy || null,
+      updatedBy: insertInsurance.updatedBy || null
+    };
+    
+    this.insurances.set(id, insurance);
+    return insurance;
+  }
+  
+  async updateInsurance(id: number, insuranceData: Partial<InsertInsurance>): Promise<Insurance | undefined> {
+    const existingInsurance = this.insurances.get(id);
+    if (!existingInsurance) return undefined;
+    
+    // If expiry date is changing, recalculate status if not manually set
+    if (insuranceData.expiryDate && !insuranceData.status) {
+      const today = new Date();
+      const expiryDate = new Date(insuranceData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        insuranceData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        insuranceData.status = "renewal_due";
+      } else {
+        insuranceData.status = "current";
+      }
+    }
+    
+    const updatedInsurance = { 
+      ...existingInsurance, 
+      ...insuranceData,
+      updatedAt: new Date()
+    };
+    
+    this.insurances.set(id, updatedInsurance);
+    return updatedInsurance;
+  }
+  
+  async deleteInsurance(id: number): Promise<boolean> {
+    return this.insurances.delete(id);
+  }
 }
 
 // Database implementation
@@ -710,6 +814,82 @@ export class DatabaseStorage implements IStorage {
   
   async deleteSession(id: number): Promise<boolean> {
     const result = await db.delete(sessions).where(eq(sessions.id, id));
+    return !!result;
+  }
+  
+  // Insurance methods
+  async getInsurance(id: number): Promise<Insurance | undefined> {
+    const [insurance] = await db.select().from(insurances).where(eq(insurances.id, id));
+    return insurance || undefined;
+  }
+  
+  async getInsurancesByCompany(companyId: number): Promise<Insurance[]> {
+    return await db.select().from(insurances).where(eq(insurances.companyId, companyId));
+  }
+  
+  async createInsurance(insertInsurance: InsertInsurance): Promise<Insurance> {
+    const now = new Date();
+    
+    // Calculate insurance status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertInsurance.status || "current";
+    
+    if (!insertInsurance.status && insertInsurance.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertInsurance.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const [insurance] = await db.insert(insurances)
+      .values({
+        ...insertInsurance,
+        status,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
+    
+    return insurance;
+  }
+  
+  async updateInsurance(id: number, insuranceData: Partial<InsertInsurance>): Promise<Insurance | undefined> {
+    // If expiry date is changing, recalculate status if not manually set
+    if (insuranceData.expiryDate && !insuranceData.status) {
+      const today = new Date();
+      const expiryDate = new Date(insuranceData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        insuranceData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        insuranceData.status = "renewal_due";
+      } else {
+        insuranceData.status = "current";
+      }
+    }
+    
+    const [insurance] = await db.update(insurances)
+      .set({
+        ...insuranceData,
+        updatedAt: new Date()
+      })
+      .where(eq(insurances.id, id))
+      .returning();
+    
+    return insurance || undefined;
+  }
+  
+  async deleteInsurance(id: number): Promise<boolean> {
+    const result = await db.delete(insurances).where(eq(insurances.id, id));
     return !!result;
   }
 }

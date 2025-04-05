@@ -12,6 +12,7 @@ import {
   Users,
   ChartBarBig,
   Settings,
+  Shield,
 } from "lucide-react";
 
 type NavItem = {
@@ -56,6 +57,11 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       path: "/company",
       label: "Company Profile",
       icon: <Building className="h-5 w-5" />,
+    },
+    {
+      path: "/insurance",
+      label: "Insurance",
+      icon: <Shield className="h-5 w-5" />,
     },
     {
       path: "/documents",

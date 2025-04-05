@@ -3,6 +3,7 @@ import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
 import Dashboard from "@/pages/dashboard";
 import CompanyProfile from "@/pages/company-profile";
+import Insurance from "@/pages/insurance";
 import Documents from "@/pages/documents";
 import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/auth" component={AuthPage} />
       <ProtectedRoute path="/" component={() => <Layout><Dashboard /></Layout>} />
       <ProtectedRoute path="/company" component={() => <Layout><CompanyProfile /></Layout>} />
+      <ProtectedRoute path="/insurance" component={() => <Layout><Insurance /></Layout>} />
       <ProtectedRoute path="/documents" component={() => <Layout><Documents /></Layout>} />
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />

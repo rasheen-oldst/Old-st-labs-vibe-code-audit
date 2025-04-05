@@ -11,6 +11,7 @@ import {
   insertVendorSchema,
   insertActivitySchema,
   insertUserSchema,
+  insertInsuranceSchema,
   User
 } from "@shared/schema";
 
@@ -393,6 +394,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+  
+  // Insurance Routes
+  app.get("/api/insurances", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see insurances for their company
+      const insurances = await storage.getInsurancesByCompany(req.user.companyId);
+      res.json(insurances);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch insurances" });
+    }
+  });
+  
+  app.get("/api/insurances/:id", isAuthenticated, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Users can only view insurances from their company
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this insurance" });
+      }
+      
+      res.json(insurance);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch insurance" });
+    }
+  });
+  
+  app.post("/api/insurances", isUser, async (req, res) => {
+    try {
+      // Manually convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Combine request body with user and company information
+      const insuranceData = insertInsuranceSchema.parse({
+        ...parsedBody,
+        createdBy: req.user.id,
+        updatedBy: req.user.id,
+        companyId: req.user.companyId
+      });
+      
+      const insurance = await storage.createInsurance(insuranceData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Added insurance: ${insurance.type} (${insurance.issuer})`,
+        entityType: "insurance" as any, // Type cast to avoid type error
+        entityId: insurance.id
+      });
+      
+      res.status(201).json(insurance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create insurance" });
+    }
+  });
+  
+  app.put("/api/insurances/:id", isUser, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Check if user has permission to update this insurance
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this insurance" });
+      }
+      
+      // Manually convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Add updatedBy field
+      // Create a partial schema that makes all fields optional
+      const partialInsuranceSchema = z.object({
+        companyId: z.number().optional(),
+        type: z.string().optional(),
+        issuer: z.string().optional(),
+        policyNumber: z.string().optional().nullable(),
+        value: z.string().optional(),
+        expiryDate: z.date().optional(),
+        certificateFile: z.string().optional(),
+        status: z.string().optional(),
+        createdBy: z.number().optional(),
+        updatedBy: z.number().optional()
+      });
+
+      const insuranceData = partialInsuranceSchema.parse({
+        ...parsedBody,
+        updatedBy: req.user.id
+      });
+      
+      const updatedInsurance = await storage.updateInsurance(insuranceId, insuranceData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated insurance: ${updatedInsurance!.type} (${updatedInsurance!.issuer})`,
+        entityType: "insurance",
+        entityId: insuranceId
+      });
+      
+      res.json(updatedInsurance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update insurance" });
+    }
+  });
+  
+  app.delete("/api/insurances/:id", isUser, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Check if user has permission to delete this insurance
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this insurance" });
+      }
+      
+      await storage.deleteInsurance(insuranceId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted insurance: ${insurance.type} (${insurance.issuer})`,
+        entityType: "insurance",
+        entityId: insuranceId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete insurance" });
     }
   });
   
