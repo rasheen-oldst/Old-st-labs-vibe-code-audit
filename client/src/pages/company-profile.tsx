@@ -69,7 +69,7 @@ export default function CompanyProfile() {
       queryClient.invalidateQueries({ queryKey: [companyQuery] });
       refetch();
       toast({
-        title: "Company ID Updated",
+        title: "Organisation ID Updated",
         description: "Your company's unique identifier has been generated.",
       });
     },
@@ -304,17 +304,17 @@ export default function CompanyProfile() {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-xl font-semibold text-neutral-800 mb-1">Company Profile</h2>
+        <h2 className="text-xl font-semibold text-neutral-800 mb-1">Organisation Profile</h2>
         <p className="text-neutral-500">View and manage your company details</p>
       </div>
       
-      {/* Company Information Display Table */}
+      {/* Organisation Information Display Table */}
       {company && (
         <Card className="mb-6">
           <CardContent className="pt-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="flex flex-col">
-                <span className="text-sm font-medium text-neutral-500">Company ID</span>
+                <span className="text-sm font-medium text-neutral-500">Organisation ID</span>
                 <span>{company.uniqueId || 'Loading...'}</span>
               </div>
               <div className="flex flex-col">
@@ -420,13 +420,13 @@ export default function CompanyProfile() {
       )}
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        {/* Company Information Card */}
+        {/* Organisation Information Card */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center">
                 <Building2 className="mr-2 h-5 w-5" />
-                <span>Company Information</span>
+                <span>Organisation Information</span>
               </div>
               {canEdit && (
                 <Button 
@@ -450,11 +450,11 @@ export default function CompanyProfile() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                {/* Company Logo */}
+                {/* Organisation Logo */}
                 <div className="flex flex-col items-center mb-4">
                   <div className="mb-2">
                     <Avatar className="h-24 w-24">
-                      <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Company Logo"} />
+                      <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Organisation Logo"} />
                       <AvatarFallback className="text-lg">
                         {company?.name?.substring(0, 2).toUpperCase() || "CO"}
                       </AvatarFallback>

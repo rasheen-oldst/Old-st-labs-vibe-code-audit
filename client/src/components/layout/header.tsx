@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 // Map paths to titles
 const pageTitles: Record<string, string> = {
   "/": "Dashboard",
-  "/company": "Company Profile",
+  "/company": "Organisation Profile",
   "/documents": "Documents",
   "/vendors": "Vendors",
   "/supply-chain": "Supply Chain",

@@ -72,7 +72,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     },
     {
       path: "/company",
-      label: "Company Profile",
+      label: "Organisation Profile",
       icon: <Building className="h-5 w-5" />,
     },
     {
