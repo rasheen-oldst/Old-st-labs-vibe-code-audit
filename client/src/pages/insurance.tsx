@@ -939,42 +939,71 @@ export default function InsurancePage() {
                     />
                   </div>
                 ) : (
-                  <div className="w-full h-[70vh] overflow-auto flex flex-col items-center border rounded bg-white">
-                    <iframe 
-                      src={currentCertificate || ''}
-                      title="PDF Certificate Viewer"
-                      className="w-full h-full border-0"
-                      style={{ minHeight: '70vh' }}
-                    />
-                    <div className="mt-2 text-center text-sm text-neutral-500">
-                      Note: If the certificate doesn't display correctly, use the download button below
+                  <div className="w-full flex flex-col items-center border rounded bg-white p-6">
+                    <div className="w-full flex flex-col items-center justify-center p-4 min-h-[40vh]">
+                      <FileText className="h-16 w-16 text-primary mb-4" />
+                      <h3 className="text-lg font-medium mb-2">PDF Document</h3>
+                      <p className="text-center text-neutral-500 mb-4">
+                        Due to browser security restrictions, PDFs cannot be displayed directly in the viewer.
+                      </p>
+                      <p className="text-center text-neutral-600 mb-6">
+                        Click the download button below to view the certificate.
+                      </p>
+                      <Button
+                        onClick={() => {
+                          // Create a temporary anchor and trigger a download
+                          const link = document.createElement('a');
+                          link.href = currentCertificate || '';
+                          link.download = 'insurance-certificate.pdf';
+                          document.body.appendChild(link);
+                          link.click();
+                          document.body.removeChild(link);
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download Certificate
+                      </Button>
                     </div>
                   </div>
                 )}
                 
-                <div className="flex gap-4 mt-4">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setIsCertificateViewerOpen(false)}
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      // Create a temporary anchor and trigger a download
-                      const link = document.createElement('a');
-                      link.href = currentCertificate;
-                      link.download = 'insurance-certificate';
-                      document.body.appendChild(link);
-                      link.click();
-                      document.body.removeChild(link);
-                    }}
-                    className="flex items-center gap-2"
-                  >
-                    <Download className="h-4 w-4" />
-                    Download
-                  </Button>
-                </div>
+                {!((currentCertificate && currentCertificate.startsWith('data:image'))) && (
+                  <div className="flex justify-end mt-4">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setIsCertificateViewerOpen(false)}
+                    >
+                      Close
+                    </Button>
+                  </div>
+                )}
+                
+                {(currentCertificate && currentCertificate.startsWith('data:image')) && (
+                  <div className="flex gap-4 mt-4">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setIsCertificateViewerOpen(false)}
+                    >
+                      Close
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        // Create a temporary anchor and trigger a download
+                        const link = document.createElement('a');
+                        link.href = currentCertificate;
+                        link.download = 'insurance-certificate.jpg';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download Image
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </div>
