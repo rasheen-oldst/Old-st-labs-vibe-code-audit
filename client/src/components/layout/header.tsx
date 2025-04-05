@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Bell, Search, X } from "lucide-react";
+import { Bell, Search, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -30,7 +30,7 @@ const pageTitles: Record<string, string> = {
 export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   const [location] = useLocation();
   const [pageTitle, setPageTitle] = useState("Dashboard");
-  const { user } = useAuth();
+  const { user, logoutMutation } = useAuth();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ type: string; title: string; link: string }[]>([]);
@@ -151,6 +151,19 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Logout Button */}
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={() => {
+            logoutMutation.mutate();
+            // Redirect will happen automatically via the ProtectedRoute
+          }}
+          title="Logout"
+        >
+          <LogOut className="h-5 w-5 text-neutral-500" />
+        </Button>
       </div>
 
       {/* Search Dialog */}
