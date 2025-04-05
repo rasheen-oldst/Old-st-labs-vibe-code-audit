@@ -947,27 +947,12 @@ export default function InsurancePage() {
                 )}
                 
                 {!((currentCertificate && currentCertificate.startsWith('data:image'))) && (
-                  <div className="flex gap-4 mt-4">
+                  <div className="flex justify-end mt-4">
                     <Button 
                       variant="outline" 
                       onClick={() => setIsCertificateViewerOpen(false)}
                     >
                       Close
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        // Create a temporary anchor and trigger a download
-                        const link = document.createElement('a');
-                        link.href = currentCertificate || '';
-                        link.download = 'insurance-certificate.pdf';
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <Download className="h-4 w-4" />
-                      Download PDF
                     </Button>
                   </div>
                 )}
