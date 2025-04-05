@@ -70,11 +70,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Login failed");
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || "Login failed");
+        } catch (jsonError) {
+          // If we can't parse the error as JSON, use the status text
+          throw new Error(`Login failed: ${response.statusText || 'Unknown error'}`);
+        }
       }
 
-      return await response.json();
+      try {
+        return await response.json();
+      } catch (jsonError) {
+        console.error("Error parsing login response:", jsonError);
+        throw new Error("Login succeeded but there was an error parsing the response");
+      }
     },
     onSuccess: (userData) => {
       queryClient.setQueryData(["/api/user"], userData);
@@ -105,11 +115,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Registration failed");
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || "Registration failed");
+        } catch (jsonError) {
+          // If we can't parse the error as JSON, use the status text
+          throw new Error(`Registration failed: ${response.statusText || 'Unknown error'}`);
+        }
       }
 
-      return await response.json();
+      try {
+        return await response.json();
+      } catch (jsonError) {
+        console.error("Error parsing registration response:", jsonError);
+        throw new Error("Registration succeeded but there was an error parsing the response");
+      }
     },
     onSuccess: (userData) => {
       queryClient.setQueryData(["/api/user"], userData);

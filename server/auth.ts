@@ -202,15 +202,8 @@ export function setupAuth(app: Express) {
         });
 
         companyId = newCompany.id;
-
-        // Create activity for company creation
-        await storage.createActivity({
-          userId: 0, // Temporary user ID until we create the user
-          action: "created",
-          details: `New organization created: ${companyName}`,
-          entityType: "company",
-          entityId: newCompany.id
-        });
+        
+        // We'll create the activity record AFTER creating the user
       }
 
       // Create the user with the determined company ID
@@ -221,15 +214,12 @@ export function setupAuth(app: Express) {
         role: validatedData.token ? validatedData.role : "administrator" // New organization creators are always admins
       });
 
-      // Update activity record's user ID if we created a company
-      if (!validatedData.companyId && !validatedData.token) {
-        // Update the previous activity with the correct user ID
-        // This is a simplification - in a real system we might have a more robust way to handle this
-        // But for this example, we'll just create a new activity
+      // Create activity record for the company creation if we created a new company
+      if (!validatedData.companyId && !validatedData.token && companyId) {
         await storage.createActivity({
           userId: user.id,
           action: "created",
-          details: "New organization created",
+          details: `New organization created: ${validatedData.firstName}'s Organization`,
           entityType: "company",
           entityId: companyId
         });
