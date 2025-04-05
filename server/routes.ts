@@ -70,7 +70,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/companies", isAdmin, async (req, res) => {
     try {
-      const companyData = insertCompanySchema.parse(req.body);
+      // Ensure company data has a uniqueId in A0000030 format
+      const companyData = insertCompanySchema.parse({
+        ...req.body,
+        uniqueId: generateUniqueId() // Always generate a new uniqueId in A0000030 format
+      });
+      
       const company = await storage.createCompany(companyData);
       
       // Log activity
@@ -113,8 +118,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Company not found" });
       }
       
-      // If uniqueId is empty, generate a new one
-      if (!existingCompany.uniqueId || existingCompany.uniqueId.trim() === '') {
+      // Check if we need to update the uniqueId format
+      const isOldFormat = existingCompany.uniqueId && !existingCompany.uniqueId.startsWith('A');
+      
+      // If uniqueId is empty or using old format, generate a new one using A0000030 format
+      if (!existingCompany.uniqueId || existingCompany.uniqueId.trim() === '' || isOldFormat) {
         companyData.uniqueId = generateUniqueId();
       }
       

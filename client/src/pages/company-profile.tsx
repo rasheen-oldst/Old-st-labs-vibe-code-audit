@@ -315,7 +315,7 @@ export default function CompanyProfile() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-neutral-500">Company ID</span>
-                <span className="font-mono font-medium bg-slate-100 p-1 rounded inline-block text-primary border border-primary/20 text-base">{company.uniqueId || 'Loading...'}</span>
+                <span>{company.uniqueId || 'Loading...'}</span>
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-neutral-500">Name</span>

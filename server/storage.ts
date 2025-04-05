@@ -22,20 +22,16 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
-// Utility function to generate unique 8-digit alphanumeric ID
+// Counter for company ID, starting at 30
+let companyIdCounter = 30;
+
+// Utility function to generate unique company ID in format A0000030, A0000031, etc.
 export function generateUniqueId(): string {
-  const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const length = 8;
-  let result = '';
+  // Increment counter for each new ID
+  const currentCounter = companyIdCounter++;
   
-  const randomValues = crypto.randomBytes(length);
-  
-  for (let i = 0; i < length; i++) {
-    const randomIndex = randomValues[i] % characters.length;
-    result += characters.charAt(randomIndex);
-  }
-  
-  return result;
+  // Format as A followed by 7 digits with leading zeros
+  return `A${String(currentCounter).padStart(7, '0')}`;
 }
 
 // Storage interface with all required CRUD methods
