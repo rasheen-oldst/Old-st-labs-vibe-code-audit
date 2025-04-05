@@ -126,7 +126,6 @@ export default function InsurancePage() {
   const [isViewDialogOpen, setIsViewDialogOpen] = useState<boolean>(false);
   const [editingInsurance, setEditingInsurance] = useState<InsuranceType | null>(null);
   const [certificatePreview, setCertificatePreview] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState<string>("");
   const [isCertificateViewerOpen, setIsCertificateViewerOpen] = useState<boolean>(false);
   const [currentCertificate, setCurrentCertificate] = useState<string | null>(null);
   
@@ -362,21 +361,11 @@ export default function InsurancePage() {
     setIsAddDialogOpen(true);
   };
   
-  // Filter insurances based on selected tab and search term
+  // Filter insurances based on selected tab
   const filteredInsurances = insurances?.filter((insurance) => {
-    // First check if it matches the selected tab
+    // Check if it matches the selected tab
     if (selectedTab !== "all" && insurance.status !== selectedTab) {
       return false;
-    }
-    
-    // Then check if it matches the search term
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      return (
-        insurance.type.toLowerCase().includes(searchLower) ||
-        insurance.issuer.toLowerCase().includes(searchLower) ||
-        (insurance.policyNumber && insurance.policyNumber.toLowerCase().includes(searchLower))
-      );
     }
     
     return true;
@@ -456,18 +445,7 @@ export default function InsurancePage() {
         </TabsList>
       </Tabs>
       
-      {/* Search bar */}
-      <div className="mb-6">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
-          <Input
-            placeholder="Search insurances..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-      </div>
+
       
       {/* Insurance table */}
       {filteredInsurances && filteredInsurances.length > 0 ? (
@@ -570,9 +548,7 @@ export default function InsurancePage() {
           <p className="text-neutral-500 mb-6 max-w-md mx-auto">
             {selectedTab !== "all" 
               ? `There are no insurance records with the "${selectedTab.replace('_', ' ')}" status.` 
-              : searchTerm
-                ? "No matching insurance records found with your search criteria."
-                : "Start adding insurance records to keep track of your company's coverage."}
+              : "Start adding insurance records to keep track of your company's coverage."}
           </p>
           {canEdit && (
             <Button onClick={handleAdd} className="flex items-center gap-2 mx-auto">
@@ -584,7 +560,15 @@ export default function InsurancePage() {
       )}
       
       {/* Add Insurance Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+      <Dialog 
+        open={isAddDialogOpen} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsAddDialogOpen(false);
+            // We don't trigger any success toast here
+            // Toast will only be shown by mutation success callbacks
+          }
+        }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
@@ -735,7 +719,16 @@ export default function InsurancePage() {
       </Dialog>
       
       {/* View/Edit Insurance Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+      <Dialog 
+        open={isViewDialogOpen} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsViewDialogOpen(false);
+            // We don't trigger any success toast here
+            // Toast will only be shown by mutation success callbacks
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
