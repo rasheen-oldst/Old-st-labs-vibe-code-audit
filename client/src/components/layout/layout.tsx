@@ -27,8 +27,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {/* Header */}
         <Header onMenuToggle={toggleMobileMenu} />
 
-        {/* Main content area */}
-        <main className="flex-1 overflow-auto p-4 md:p-6 bg-neutral-50 w-full">
+        {/* Main content area - adjusted to account for fixed header */}
+        <main className="flex-1 overflow-auto p-4 md:p-6 bg-neutral-50 w-full mt-16">
           {children}
         </main>
       </div>

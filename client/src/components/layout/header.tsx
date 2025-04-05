@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Bell, Search, Settings } from "lucide-react";
+import { Bell, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,6 +11,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/use-auth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useQuery } from "@tanstack/react-query";
 
 // Map paths to titles
 const pageTitles: Record<string, string> = {
@@ -25,14 +30,51 @@ const pageTitles: Record<string, string> = {
 export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   const [location] = useLocation();
   const [pageTitle, setPageTitle] = useState("Dashboard");
+  const { user } = useAuth();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ type: string; title: string; link: string }[]>([]);
+  
+  // Fetch company data
+  const { data: companyData } = useQuery({
+    queryKey: ["/api/companies", user?.companyId],
+    queryFn: async () => {
+      if (!user?.companyId) return null;
+      const response = await fetch(`/api/companies/${user.companyId}`);
+      if (!response.ok) return null;
+      return await response.json();
+    },
+    enabled: !!user?.companyId
+  });
 
   // Update page title based on current location
   useEffect(() => {
     setPageTitle(pageTitles[location] || "Dashboard");
   }, [location]);
 
+  // Mock search function - in a real app, this would query the backend
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (query.trim() === "") {
+      setSearchResults([]);
+      return;
+    }
+
+    // Demo search results
+    const mockResults = [
+      { type: "Document", title: "Health & Safety Certificate", link: "/documents/1" },
+      { type: "Insurance", title: "Public Liability Insurance", link: "/company?tab=insurance" },
+      { type: "Vendor", title: "ABC Contractors Ltd", link: "/vendors/1" },
+    ].filter(item => 
+      item.title.toLowerCase().includes(query.toLowerCase()) || 
+      item.type.toLowerCase().includes(query.toLowerCase())
+    );
+    
+    setSearchResults(mockResults);
+  };
+
   return (
-    <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between">
+    <header className="bg-white border-b border-neutral-200 px-4 h-16 flex items-center justify-between fixed top-0 left-0 right-0 z-10">
       <div className="flex items-center">
         <button
           className="mr-4 text-neutral-500 md:hidden"
@@ -53,10 +95,31 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
             />
           </svg>
         </button>
-        <h1 className="text-lg font-semibold text-neutral-800">{pageTitle}</h1>
+        
+        <div className="flex items-center space-x-3">
+          <Avatar className="h-10 w-10">
+            {user?.companyId && companyData && (
+              <AvatarImage 
+                src={companyData?.logo || ""} 
+                alt={companyData?.name || "Organisation logo"} 
+              />
+            )}
+            <AvatarFallback className="text-sm">
+              {companyData?.name?.substring(0, 2).toUpperCase() || "OP"}
+            </AvatarFallback>
+          </Avatar>
+          <h1 className="text-lg font-semibold text-neutral-800 hidden sm:block">
+            {companyData?.name || "Organisation"} <span>Operations Hub</span>
+          </h1>
+        </div>
       </div>
 
       <div className="flex items-center space-x-4">
+        {/* Search */}
+        <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
+          <Search className="h-5 w-5 text-neutral-500" />
+        </Button>
+
         {/* Notifications */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -88,43 +151,57 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-
-        {/* Search */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Search className="h-5 w-5 text-neutral-500" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80 p-3">
-            <input
-              type="text"
-              placeholder="Search..."
-              className="w-full p-2 border border-neutral-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            />
-            <DropdownMenuSeparator className="my-2" />
-            <p className="text-xs text-neutral-500 px-2">Recent searches</p>
-            <DropdownMenuItem className="py-2">Insurance documents</DropdownMenuItem>
-            <DropdownMenuItem className="py-2">Vendor approval</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Settings */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Settings className="h-5 w-5 text-neutral-500" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem>Profile Settings</DropdownMenuItem>
-            <DropdownMenuItem>Company Settings</DropdownMenuItem>
-            <DropdownMenuItem>Notification Preferences</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>Help & Support</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
+
+      {/* Search Dialog */}
+      <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+        <DialogContent className="sm:max-w-md">
+          <div className="flex flex-col space-y-4">
+            <div className="flex items-center gap-2">
+              <Search className="h-4 w-4 text-neutral-500" />
+              <Input
+                type="text"
+                placeholder="Search documents, vendors, insurances..."
+                className="flex-1"
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                autoFocus
+              />
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                onClick={() => setIsSearchOpen(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            <div className="max-h-80 overflow-y-auto">
+              {searchResults.length > 0 ? (
+                <div className="space-y-2">
+                  {searchResults.map((result, idx) => (
+                    <a 
+                      key={idx} 
+                      href={result.link} 
+                      className="flex items-center p-2 hover:bg-neutral-100 rounded-md transition-colors"
+                      onClick={() => setIsSearchOpen(false)}
+                    >
+                      <div className="flex-1">
+                        <p className="font-medium">{result.title}</p>
+                        <p className="text-xs text-neutral-500">{result.type}</p>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              ) : searchQuery ? (
+                <p className="text-center text-neutral-500 py-4">No results found</p>
+              ) : (
+                <p className="text-center text-neutral-500 py-4">Start typing to search</p>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }
