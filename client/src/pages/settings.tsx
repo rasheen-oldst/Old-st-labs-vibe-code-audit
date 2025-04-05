@@ -106,7 +106,11 @@ export default function Settings() {
     queryFn: async () => {
       const res = await fetch("/api/users");
       if (!res.ok) throw new Error("Failed to fetch users");
-      return res.json();
+      
+      // Filter out any null or undefined users that might come from the API
+      // This ensures we only display valid user accounts
+      const userData = await res.json();
+      return Array.isArray(userData) ? userData.filter(user => user !== null && user !== undefined) : [];
     },
   });
 

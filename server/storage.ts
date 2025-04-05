@@ -196,6 +196,8 @@ export class MemStorage implements IStorage {
   }
   
   async getUsersByCompany(companyId: number): Promise<User[]> {
+    // Return only users with matching companyId that exist in the map
+    // This ensures deleted users (those removed from the map) are not returned
     return Array.from(this.users.values()).filter(
       (user) => user.companyId === companyId
     );
@@ -585,6 +587,8 @@ export class DatabaseStorage implements IStorage {
   }
   
   async getUsersByCompany(companyId: number): Promise<User[]> {
+    // This ensures we only return users that haven't been deleted from the database
+    // Since we're using SQL DELETE to remove users, they won't appear in the results
     return await db.select().from(users).where(eq(users.companyId, companyId));
   }
 

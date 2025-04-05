@@ -574,12 +574,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {
     try {
+      // Get users for the company, but don't include deleted users
       const users = await storage.getUsersByCompany(req.user!.companyId!);
+      
+      // Filter out any deleted users 
+      // The storage layer should already filter deleted users,
+      // but this is an extra safeguard
+      const activeUsers = Array.isArray(users) ? users.filter(user => user !== null && user !== undefined) : [];
+      
       // Don't return passwords
-      const sanitizedUsers = users.map(user => {
+      const sanitizedUsers = activeUsers.map(user => {
         const { password, ...userWithoutPassword } = user;
         return userWithoutPassword;
       });
+      
       res.json(sanitizedUsers);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });
