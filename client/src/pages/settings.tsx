@@ -90,8 +90,19 @@ const updateUserSchema = z.object({
   }),
 });
 
+// Form validation schema for changing password
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(8, "Password must be at least 8 characters"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters"),
+  confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "New passwords do not match",
+  path: ["confirmPassword"],
+});
+
 type AddUserFormValues = z.infer<typeof addUserSchema>;
 type UpdateUserFormValues = z.infer<typeof updateUserSchema>;
+type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 
 export default function Settings() {
   const { user } = useAuth();
@@ -330,6 +341,110 @@ export default function Settings() {
     );
   }
 
+  // Change Password Form component
+  function ChangePasswordForm() {
+    const { toast } = useToast();
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
+    
+    // Form for changing password
+    const changePasswordForm = useForm<ChangePasswordFormValues>({
+      resolver: zodResolver(changePasswordSchema),
+      defaultValues: {
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      },
+    });
+    
+    // Mutation for changing password
+    const changePasswordMutation = useMutation({
+      mutationFn: async (data: ChangePasswordFormValues) => {
+        const res = await apiRequest("POST", "/api/change-password", {
+          currentPassword: data.currentPassword,
+          newPassword: data.newPassword,
+        });
+        return res.json();
+      },
+      onSuccess: () => {
+        toast({
+          title: "Password updated",
+          description: "Your password has been changed successfully",
+        });
+        changePasswordForm.reset();
+      },
+      onError: (error: Error) => {
+        toast({
+          title: "Failed to change password",
+          description: error.message,
+          variant: "destructive",
+        });
+      },
+    });
+    
+    // Handle password change form submission
+    const onChangePasswordSubmit = (data: ChangePasswordFormValues) => {
+      setIsChangingPassword(true);
+      changePasswordMutation.mutate(data, {
+        onSettled: () => {
+          setIsChangingPassword(false);
+        }
+      });
+    };
+    
+    return (
+      <Form {...changePasswordForm}>
+        <form onSubmit={changePasswordForm.handleSubmit(onChangePasswordSubmit)} className="space-y-4">
+          <FormField
+            control={changePasswordForm.control}
+            name="currentPassword"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Current Password</FormLabel>
+                <FormControl>
+                  <Input type="password" placeholder="Enter your current password" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={changePasswordForm.control}
+            name="newPassword"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>New Password</FormLabel>
+                <FormControl>
+                  <Input type="password" placeholder="Enter your new password" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={changePasswordForm.control}
+            name="confirmPassword"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Confirm New Password</FormLabel>
+                <FormControl>
+                  <Input type="password" placeholder="Confirm your new password" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button 
+            type="submit" 
+            className="w-full"
+            disabled={isChangingPassword || changePasswordMutation.isPending}
+          >
+            {isChangingPassword ? "Updating Password..." : "Change Password"}
+          </Button>
+        </form>
+      </Form>
+    );
+  }
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -345,6 +460,7 @@ export default function Settings() {
         <TabsList>
           <TabsTrigger value="users">User Management</TabsTrigger>
           <TabsTrigger value="company" disabled>Company Settings</TabsTrigger>
+          <TabsTrigger value="account">My Account</TabsTrigger>
           <TabsTrigger value="notifications" disabled>Notifications</TabsTrigger>
         </TabsList>
 
@@ -569,6 +685,20 @@ export default function Settings() {
                 {users ? `Showing ${users.length} users` : "Loading users..."}
               </div>
             </CardFooter>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="account" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Change Password</CardTitle>
+              <CardDescription>
+                Update your password to keep your account secure
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChangePasswordForm />
+            </CardContent>
           </Card>
         </TabsContent>
       </Tabs>

@@ -192,11 +192,13 @@ export function setupAuth(app: Express) {
         const paddedId = nextId.toString().padStart(7, '0');
         const uniqueId = `A${paddedId}`;
         
-        // Create a new company
+        // Create a new company with minimal required fields
         const newCompany = await storage.createCompany({
           name: companyName,
           uniqueId,
           organizationType: "Limited Company", // Default type, can be changed later
+          sicCodes: [],             // Empty array required by the schema
+          directors: []             // Empty array required by the schema
         });
 
         companyId = newCompany.id;
@@ -455,6 +457,65 @@ export function setupAuth(app: Express) {
     // Don't return password in response
     const { password, ...userWithoutPassword } = req.user;
     res.json(userWithoutPassword);
+  });
+  
+  // Change password endpoint
+  app.post("/api/change-password", async (req, res, next) => {
+    try {
+      // User must be authenticated to change password
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "You must be logged in to change your password" });
+      }
+      
+      const { currentPassword, newPassword } = req.body;
+      
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ message: "Current password and new password are required" });
+      }
+      
+      // Get the current user
+      const user = await storage.getUser(req.user.id);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Verify current password
+      const isPasswordValid = await comparePasswords(currentPassword, user.password);
+      
+      if (!isPasswordValid) {
+        return res.status(401).json({ message: "Current password is incorrect" });
+      }
+      
+      // Validate new password
+      if (newPassword.length < 6) {
+        return res.status(400).json({ message: "New password must be at least 6 characters long" });
+      }
+      
+      // Hash new password
+      const hashedPassword = await hashPassword(newPassword);
+      
+      // Update user with new password
+      await storage.updateUser(user.id, {
+        password: hashedPassword
+      });
+      
+      // Log activity
+      await storage.createActivity({
+        userId: user.id,
+        action: "password changed",
+        details: "User changed their password",
+        entityType: "user",
+        entityId: user.id,
+        ipAddress: getIpAddress(req),
+        userAgent: getUserAgent(req)
+      });
+      
+      res.status(200).json({ message: "Password changed successfully" });
+    } catch (error) {
+      console.error("Error changing password:", error);
+      next(error);
+    }
   });
   
   // Password reset request
