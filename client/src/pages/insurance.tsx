@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Insurance as InsuranceType } from "@shared/schema";
+import { PDFViewer } from "@/components/pdf-viewer";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -939,42 +940,34 @@ export default function InsurancePage() {
                     />
                   </div>
                 ) : (
-                  <div className="w-full flex flex-col items-center border rounded bg-white p-6">
-                    <div className="w-full flex flex-col items-center justify-center p-4 min-h-[40vh]">
-                      <FileText className="h-16 w-16 text-primary mb-4" />
-                      <h3 className="text-lg font-medium mb-2">PDF Document</h3>
-                      <p className="text-center text-neutral-500 mb-4">
-                        Due to browser security restrictions, PDFs cannot be displayed directly in the viewer.
-                      </p>
-                      <p className="text-center text-neutral-600 mb-6">
-                        Click the download button below to view the certificate.
-                      </p>
-                      <Button
-                        onClick={() => {
-                          // Create a temporary anchor and trigger a download
-                          const link = document.createElement('a');
-                          link.href = currentCertificate || '';
-                          link.download = 'insurance-certificate.pdf';
-                          document.body.appendChild(link);
-                          link.click();
-                          document.body.removeChild(link);
-                        }}
-                        className="flex items-center gap-2"
-                      >
-                        <Download className="h-4 w-4" />
-                        Download Certificate
-                      </Button>
-                    </div>
+                  <div className="w-full flex flex-col items-center border rounded bg-white">
+                    {/* PDF Viewer component using PDF.js */}
+                    <PDFViewer pdfData={currentCertificate || ''} />
                   </div>
                 )}
                 
                 {!((currentCertificate && currentCertificate.startsWith('data:image'))) && (
-                  <div className="flex justify-end mt-4">
+                  <div className="flex gap-4 mt-4">
                     <Button 
                       variant="outline" 
                       onClick={() => setIsCertificateViewerOpen(false)}
                     >
                       Close
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        // Create a temporary anchor and trigger a download
+                        const link = document.createElement('a');
+                        link.href = currentCertificate || '';
+                        link.download = 'insurance-certificate.pdf';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download PDF
                     </Button>
                   </div>
                 )}
