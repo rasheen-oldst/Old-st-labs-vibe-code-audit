@@ -9,7 +9,7 @@ import VendorRequests from "@/components/dashboard/vendor-requests";
 import { Skeleton } from "@/components/ui/skeleton";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
-import { Document, Vendor, Activity } from "@shared/schema";
+import { Document, Vendor, Activity, Insurance } from "@shared/schema";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -40,8 +40,18 @@ export default function Dashboard() {
     queryKey: ["/api/activities"],
   });
   
+  // Fetch insurances
+  const { 
+    data: insurances, 
+    isLoading: insurancesLoading 
+  } = useQuery<Insurance[]>({
+    queryKey: ["/api/insurances"],
+  });
+  
   // Filter data for dashboard stats
   const pendingVendors = vendors?.filter(vendor => vendor.status === "pending") || [];
+  
+  // Find expiring documents
   const expiringDocuments = documents?.filter(doc => {
     if (!doc.expirationDate) return false;
     const expiryDate = new Date(doc.expirationDate);
@@ -50,6 +60,26 @@ export default function Dashboard() {
     thirtyDaysFromNow.setDate(today.getDate() + 30);
     return expiryDate <= thirtyDaysFromNow && expiryDate >= today;
   }) || [];
+  
+  // Find expiring insurances (not archived)
+  const expiringInsurances = insurances?.filter(insurance => 
+    (insurance.status === "renewal_due" || insurance.status === "expired") && 
+    insurance.status !== "archived"
+  ) || [];
+  
+  // Combine expiring documents and insurances for the expiring documents card
+  const allExpiringItems = [
+    ...expiringDocuments,
+    ...expiringInsurances.map(insurance => ({
+      id: `ins-${insurance.id}`,
+      name: `${insurance.type} Insurance`,
+      type: "insurance",
+      expirationDate: insurance.expiryDate,
+      status: insurance.status,
+      url: `/insurance?id=${insurance.id}`,
+      insurance
+    }))
+  ];
 
   return (
     <div>
@@ -85,7 +115,7 @@ export default function Dashboard() {
             />
             <StatsCard
               title="Expiring Documents"
-              value={expiringDocuments.length}
+              value={allExpiringItems.length}
               icon="file-warning"
               label="Within 30 days"
               color="red"
@@ -108,7 +138,8 @@ export default function Dashboard() {
           <ActionItems 
             expiringDocuments={expiringDocuments}
             pendingVendors={pendingVendors}
-            isLoading={documentsLoading || vendorsLoading}
+            expiringInsurances={expiringInsurances}
+            isLoading={documentsLoading || vendorsLoading || insurancesLoading}
             onOpenUploadModal={() => setIsUploadModalOpen(true)}
             onOpenInviteModal={() => setIsInviteModalOpen(true)}
           />
@@ -127,7 +158,9 @@ export default function Dashboard() {
       <div className="mb-6">
         <DocumentStatus 
           documents={documents} 
+          insurances={insurances}
           isLoading={documentsLoading} 
+          insurancesLoading={insurancesLoading}
           onUploadDocument={() => setIsUploadModalOpen(true)}
         />
       </div>

@@ -8,6 +8,7 @@ import { format } from "date-fns";
 interface ActionItemsProps {
   expiringDocuments: Document[];
   pendingVendors: Vendor[];
+  expiringInsurances?: any[]; // Include expiring insurances
   isLoading: boolean;
   onOpenUploadModal: () => void;
   onOpenInviteModal: () => void;
@@ -16,6 +17,7 @@ interface ActionItemsProps {
 export default function ActionItems({
   expiringDocuments,
   pendingVendors,
+  expiringInsurances = [],
   isLoading,
   onOpenUploadModal,
   onOpenInviteModal,
@@ -45,6 +47,10 @@ export default function ActionItems({
     ...pendingVendors.map((vendor) => ({
       type: "vendor",
       item: vendor,
+    })),
+    ...expiringInsurances.map((insurance) => ({
+      type: "insurance",
+      item: insurance,
     })),
   ];
 
@@ -88,6 +94,32 @@ export default function ActionItems({
                   >
                     Renew
                   </Button>
+                </div>
+              );
+            } else if (actionItem.type === "insurance") {
+              const insurance = actionItem.item as any;
+              return (
+                <div
+                  key={`insurance-${insurance.id}`}
+                  className="flex items-center p-3 rounded-md hover:bg-neutral-50 border border-neutral-200"
+                >
+                  <div className="h-9 w-9 rounded-full bg-red-100 flex items-center justify-center text-red-500 mr-3">
+                    <FileWarning className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="text-sm font-medium text-neutral-800">
+                      {insurance.type} Insurance {insurance.status === "expired" ? "expired" : "expiring"}
+                    </h4>
+                    <p className="text-xs text-neutral-500">
+                      {insurance.issuer} - {insurance.status === "expired" ? "Expired on" : "Expires on"}{" "}
+                      {insurance.expiryDate && format(new Date(insurance.expiryDate), "MMM dd, yyyy")}
+                    </p>
+                  </div>
+                  <Link href={`/insurance?id=${insurance.id}`}>
+                    <Button variant="link" className="text-sm text-primary">
+                      Review
+                    </Button>
+                  </Link>
                 </div>
               );
             } else {

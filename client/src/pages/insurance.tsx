@@ -14,7 +14,7 @@ import {
   Loader2, Shield, FileText, CalendarClock, 
   Plus, Trash2, Edit, Save, X, AlertTriangle,
   CheckCircle, BadgeInfo, ArchiveIcon, FileCheck,
-  CircleDollarSign, Clipboard
+  CircleDollarSign, Clipboard, Eye, Search
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,6 +24,8 @@ import { format, differenceInDays, parseISO } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 // Create a form schema for insurance
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -41,19 +43,19 @@ const insuranceFormSchema = z.object({
     .any()
     .optional()
     .refine((file) => {
-      if (!file || file === "") return true;
+      if (!file || file === "" || typeof file === "string") return true;
       return file instanceof File && file.size <= MAX_FILE_SIZE;
     }, "File size must be less than 5MB")
     .refine((file) => {
-      if (!file || file === "") return true;
+      if (!file || file === "" || typeof file === "string") return true;
       return file instanceof File && ACCEPTED_FILE_TYPES.includes(file.type);
-    }, "Only PDF, JPEG, JPG and PNG files are accepted"),
-  status: z.enum(["current", "renewal_due", "expired", "archived"]).default("current"),
+    }, "Only PDF and image files are allowed"),
+  status: z.enum(["current", "renewal_due", "expired", "archived"]).optional(),
 });
 
 type InsuranceFormValues = z.infer<typeof insuranceFormSchema>;
 
-// Helper function to determine insurance status based on expiry date
+// Function to determine insurance status based on expiration date
 function getStatusFromDate(expiryDateStr: string): "current" | "renewal_due" | "expired" {
   try {
     const expiryDate = parseISO(expiryDateStr);
@@ -75,37 +77,40 @@ function getStatusFromDate(expiryDateStr: string): "current" | "renewal_due" | "
 
 // Helper component for status badge
 function StatusBadge({ status }: { status: string }) {
-  const baseClasses = "flex items-center gap-1";
-  
   switch (status) {
     case "current":
       return (
-        <Badge className={cn(baseClasses, "bg-green-100 text-green-800 hover:bg-green-200")}>
-          <CheckCircle className="h-3 w-3" /> Current
+        <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+          <CheckCircle className="h-3 w-3 mr-1" />
+          Current
         </Badge>
       );
     case "renewal_due":
       return (
-        <Badge className={cn(baseClasses, "bg-yellow-100 text-yellow-800 hover:bg-yellow-200")}>
-          <AlertTriangle className="h-3 w-3" /> Renewal Due
+        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+          <AlertTriangle className="h-3 w-3 mr-1" />
+          Renewal Due
         </Badge>
       );
     case "expired":
       return (
-        <Badge className={cn(baseClasses, "bg-red-100 text-red-800 hover:bg-red-200")}>
-          <AlertTriangle className="h-3 w-3" /> Expired
+        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+          <AlertTriangle className="h-3 w-3 mr-1" />
+          Expired
         </Badge>
       );
     case "archived":
       return (
-        <Badge className={cn(baseClasses, "bg-gray-100 text-gray-800 hover:bg-gray-200")}>
-          <ArchiveIcon className="h-3 w-3" /> Archived
+        <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+          <ArchiveIcon className="h-3 w-3 mr-1" />
+          Archived
         </Badge>
       );
     default:
       return (
-        <Badge className={cn(baseClasses, "bg-blue-100 text-blue-800 hover:bg-blue-200")}>
-          <BadgeInfo className="h-3 w-3" /> {status}
+        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+          <BadgeInfo className="h-3 w-3 mr-1" />
+          {status}
         </Badge>
       );
   }
@@ -116,8 +121,10 @@ export default function InsurancePage() {
   const { toast } = useToast();
   const [selectedTab, setSelectedTab] = useState<string>("all");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState<boolean>(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState<boolean>(false);
   const [editingInsurance, setEditingInsurance] = useState<InsuranceType | null>(null);
   const [certificatePreview, setCertificatePreview] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState<string>("");
   
   // Insurance list query
   const { data: insurances, isLoading, refetch } = useQuery<InsuranceType[]>({
@@ -171,6 +178,7 @@ export default function InsurancePage() {
       // Clear the form and close the dialog
       form.reset();
       setIsAddDialogOpen(false);
+      setIsViewDialogOpen(false);
       setCertificatePreview(null);
       
       // Invalidate the cache to fetch fresh data
@@ -208,8 +216,10 @@ export default function InsurancePage() {
         };
       }
       
-      // Set the status based on expiry date
-      data.status = getStatusFromDate(data.expiryDate);
+      // Set the status based on expiry date if not archived
+      if (data.status !== "archived") {
+        data.status = getStatusFromDate(data.expiryDate);
+      }
       
       const res = await apiRequest("PUT", `/api/insurances/${id}`, data);
       return await res.json();
@@ -219,6 +229,7 @@ export default function InsurancePage() {
       form.reset();
       setEditingInsurance(null);
       setIsAddDialogOpen(false);
+      setIsViewDialogOpen(false);
       setCertificatePreview(null);
       
       // Invalidate the cache to fetch fresh data
@@ -306,8 +317,8 @@ export default function InsurancePage() {
     }
   };
   
-  // Handle edit button click
-  const handleEdit = (insurance: InsuranceType) => {
+  // Handle view button click
+  const handleView = (insurance: InsuranceType) => {
     setEditingInsurance(insurance);
     
     // Parse the insurance data for the form
@@ -329,7 +340,7 @@ export default function InsurancePage() {
       }
     }
     
-    setIsAddDialogOpen(true);
+    setIsViewDialogOpen(true);
   };
   
   // Handle add button click
@@ -347,10 +358,24 @@ export default function InsurancePage() {
     setIsAddDialogOpen(true);
   };
   
-  // Filter insurances based on selected tab
+  // Filter insurances based on selected tab and search term
   const filteredInsurances = insurances?.filter((insurance) => {
-    if (selectedTab === "all") return true;
-    return insurance.status === selectedTab;
+    // First check if it matches the selected tab
+    if (selectedTab !== "all" && insurance.status !== selectedTab) {
+      return false;
+    }
+    
+    // Then check if it matches the search term
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      return (
+        insurance.type.toLowerCase().includes(searchLower) ||
+        insurance.issuer.toLowerCase().includes(searchLower) ||
+        (insurance.policyNumber && insurance.policyNumber.toLowerCase().includes(searchLower))
+      );
+    }
+    
+    return true;
   });
   
   // Form submission handler
@@ -362,6 +387,12 @@ export default function InsurancePage() {
     }
   }
   
+  // Handle archive action
+  const handleArchive = (id: number) => {
+    archiveInsurance.mutate(id);
+    setIsViewDialogOpen(false);
+  };
+  
   // Check if user has permission to edit
   const canEdit = user?.role === "administrator" || user?.role === "user";
   
@@ -370,11 +401,7 @@ export default function InsurancePage() {
       <div className="space-y-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-6 w-full max-w-md" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <Skeleton className="h-96 w-full" />
       </div>
     );
   }
@@ -405,98 +432,126 @@ export default function InsurancePage() {
         </TabsList>
       </Tabs>
       
-      {/* Insurance list */}
-      {filteredInsurances && filteredInsurances.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredInsurances.map((insurance) => (
-            <Card key={insurance.id} className="overflow-hidden flex flex-col">
-              <CardHeader className="pb-2">
-                <div className="flex justify-between items-start mb-1">
-                  <CardTitle className="text-lg">{insurance.type}</CardTitle>
-                  <StatusBadge status={insurance.status} />
-                </div>
-                <CardDescription>{insurance.issuer}</CardDescription>
-              </CardHeader>
-              <CardContent className="pb-2 flex-grow">
-                <div className="space-y-3">
-                  {insurance.policyNumber && (
-                    <div className="flex items-center text-sm">
-                      <Clipboard className="h-4 w-4 mr-2 text-neutral-500" />
-                      <span className="font-medium">Policy No:</span>
-                      <span className="ml-2">{insurance.policyNumber}</span>
-                    </div>
-                  )}
-                  
-                  <div className="flex items-center text-sm">
-                    <CalendarClock className="h-4 w-4 mr-2 text-neutral-500" />
-                    <span className="font-medium">Expires:</span>
-                    <span className="ml-2">
-                      {format(new Date(insurance.expiryDate), "MMM d, yyyy")}
-                    </span>
-                  </div>
-                  
-                  {insurance.value && (
-                    <div className="flex items-center text-sm">
-                      <CircleDollarSign className="h-4 w-4 mr-2 text-neutral-500" />
-                      <span className="font-medium">Value:</span>
-                      <span className="ml-2">{insurance.value}</span>
-                    </div>
-                  )}
-                  
-                  {insurance.certificateFile && (
-                    <div className="flex items-center text-sm">
-                      <FileCheck className="h-4 w-4 mr-2 text-neutral-500" />
-                      <span className="font-medium">Certificate:</span>
-                      <a 
-                        href={insurance.certificateFile} 
-                        target="_blank" 
-                        rel="noopener noreferrer" 
-                        className="ml-2 text-primary hover:underline"
-                      >
-                        View
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-              {canEdit && (
-                <CardFooter className="flex justify-end gap-2 pt-2 border-t">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleEdit(insurance)}
-                    className="flex items-center gap-1"
-                  >
-                    <Edit className="h-3.5 w-3.5" />
-                    <span>Edit</span>
-                  </Button>
-                  
-                  {insurance.status !== "archived" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => archiveInsurance.mutate(insurance.id)}
-                      className="flex items-center gap-1"
-                    >
-                      <ArchiveIcon className="h-3.5 w-3.5" />
-                      <span>Archive</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => deleteInsurance.mutate(insurance.id)}
-                      className="flex items-center gap-1 text-red-500 hover:text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Delete</span>
-                    </Button>
-                  )}
-                </CardFooter>
-              )}
-            </Card>
-          ))}
+      {/* Search bar */}
+      <div className="mb-6">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
+          <Input
+            placeholder="Search insurances..."
+            className="pl-8"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
         </div>
+      </div>
+      
+      {/* Insurance table */}
+      {filteredInsurances && filteredInsurances.length > 0 ? (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Insurance Type</TableHead>
+                  <TableHead>Issuer</TableHead>
+                  <TableHead>Policy Number</TableHead>
+                  <TableHead>Expires</TableHead>
+                  <TableHead>Value</TableHead>
+                  <TableHead>Certificate</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredInsurances.map((insurance) => (
+                  <TableRow key={insurance.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        {insurance.type}
+                        <StatusBadge status={insurance.status} />
+                      </div>
+                    </TableCell>
+                    <TableCell>{insurance.issuer}</TableCell>
+                    <TableCell>{insurance.policyNumber || "-"}</TableCell>
+                    <TableCell>{format(new Date(insurance.expiryDate), "MMM d, yyyy")}</TableCell>
+                    <TableCell>{insurance.value || "-"}</TableCell>
+                    <TableCell>
+                      {insurance.certificateFile ? (
+                        <a
+                          href={insurance.certificateFile}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline flex items-center"
+                        >
+                          <FileCheck className="h-4 w-4 mr-1" />
+                          View
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleView(insurance)}
+                          className="flex items-center gap-1 text-blue-600 hover:text-blue-800"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>View</span>
+                        </Button>
+                        
+                        {canEdit && insurance.status !== "archived" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => archiveInsurance.mutate(insurance.id)}
+                            className="flex items-center gap-1 text-neutral-600 hover:text-neutral-800"
+                          >
+                            <ArchiveIcon className="h-3.5 w-3.5" />
+                            <span>Archive</span>
+                          </Button>
+                        )}
+                        
+                        {canEdit && insurance.status === "archived" && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="flex items-center gap-1 text-red-500 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Delete</span>
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This action cannot be undone. This will permanently delete the insurance record.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => deleteInsurance.mutate(insurance.id)}
+                                  className="bg-red-500 hover:bg-red-600"
+                                >
+                                  Delete
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       ) : (
         <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-8 text-center">
           <Shield className="h-12 w-12 text-neutral-400 mx-auto mb-4" />
@@ -504,7 +559,9 @@ export default function InsurancePage() {
           <p className="text-neutral-500 mb-6 max-w-md mx-auto">
             {selectedTab !== "all" 
               ? `There are no insurance records with the "${selectedTab.replace('_', ' ')}" status.` 
-              : "Start adding insurance records to keep track of your company's coverage."}
+              : searchTerm
+                ? "No matching insurance records found with your search criteria."
+                : "Start adding insurance records to keep track of your company's coverage."}
           </p>
           {canEdit && (
             <Button onClick={handleAdd} className="flex items-center gap-2 mx-auto">
@@ -515,17 +572,15 @@ export default function InsurancePage() {
         </div>
       )}
       
-      {/* Add/Edit Insurance Dialog */}
+      {/* Add Insurance Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingInsurance ? "Edit Insurance" : "Add Insurance"}
+              Add Insurance
             </DialogTitle>
             <DialogDescription>
-              {editingInsurance 
-                ? "Update the insurance details below" 
-                : "Enter the details of the insurance policy"}
+              Enter the details of the insurance policy
             </DialogDescription>
           </DialogHeader>
           
@@ -554,9 +609,10 @@ export default function InsurancePage() {
                           <SelectItem value="General Liability">General Liability</SelectItem>
                           <SelectItem value="Product Liability">Product Liability</SelectItem>
                           <SelectItem value="Cyber Insurance">Cyber Insurance</SelectItem>
-                          <SelectItem value="Business Interruption">Business Interruption</SelectItem>
                           <SelectItem value="Property Insurance">Property Insurance</SelectItem>
-                          <SelectItem value="Vehicle Insurance">Vehicle Insurance</SelectItem>
+                          <SelectItem value="Business Interruption">Business Interruption</SelectItem>
+                          <SelectItem value="Commercial Auto">Commercial Auto</SelectItem>
+                          <SelectItem value="Workers Compensation">Workers Compensation</SelectItem>
                           <SelectItem value="Other">Other</SelectItem>
                         </SelectContent>
                       </Select>
@@ -571,44 +627,42 @@ export default function InsurancePage() {
                 name="issuer"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Insurance Provider</FormLabel>
+                    <FormLabel>Issuer</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. ABC Insurance" {...field} />
+                      <Input placeholder="Insurance company name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
               
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="policyNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Policy Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Optional" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="value"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Coverage Value</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. £5,000,000" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={form.control}
+                name="policyNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Policy Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Policy number (optional)" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="value"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Value</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Coverage amount (optional)" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               
               <FormField
                 control={form.control}
@@ -627,32 +681,27 @@ export default function InsurancePage() {
               <FormField
                 control={form.control}
                 name="certificateFile"
-                render={({ field: { value, onChange, ...field } }) => (
+                render={({ field: { value, onChange, ...fieldProps } }) => (
                   <FormItem>
                     <FormLabel>Certificate</FormLabel>
                     <FormControl>
-                      <div className="flex flex-col space-y-2">
+                      <div className="flex flex-col gap-3">
                         <Input
                           type="file"
                           accept={ACCEPTED_FILE_TYPES.join(",")}
                           onChange={handleCertificateChange}
-                          {...field}
+                          {...fieldProps}
                         />
                         
-                        {/* Show preview */}
                         {certificatePreview && (
-                          <div className="mt-2 border rounded p-2 flex items-center justify-center">
+                          <div className="border rounded-md p-2 mt-2">
                             {certificatePreview === "pdf" ? (
-                              <div className="flex items-center text-neutral-700">
-                                <FileText className="h-8 w-8 mr-2" />
+                              <div className="flex items-center text-blue-600">
+                                <FileText className="h-6 w-6 mr-2" />
                                 <span>PDF Document</span>
                               </div>
                             ) : (
-                              <img 
-                                src={certificatePreview} 
-                                alt="Certificate preview" 
-                                className="max-h-32 object-contain" 
-                              />
+                              <img src={certificatePreview} alt="Certificate preview" className="max-h-32 object-contain" />
                             )}
                           </div>
                         )}
@@ -663,23 +712,196 @@ export default function InsurancePage() {
                 )}
               />
               
-              <DialogFooter className="mt-6">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsAddDialogOpen(false)}
-                >
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
-                  disabled={createInsurance.isPending || updateInsurance.isPending}
+                <Button type="submit">Save</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      {/* View/Edit Insurance Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editingInsurance ? `${editingInsurance.type} Insurance` : "View Insurance"}
+            </DialogTitle>
+            <DialogDescription>
+              View or edit the insurance details
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Insurance Type</FormLabel>
+                    <FormControl>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        value={field.value}
+                        disabled={!canEdit}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select insurance type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Public Liability">Public Liability</SelectItem>
+                          <SelectItem value="Employers' Liability">Employers' Liability</SelectItem>
+                          <SelectItem value="Professional Indemnity">Professional Indemnity</SelectItem>
+                          <SelectItem value="Directors & Officers">Directors & Officers</SelectItem>
+                          <SelectItem value="General Liability">General Liability</SelectItem>
+                          <SelectItem value="Product Liability">Product Liability</SelectItem>
+                          <SelectItem value="Cyber Insurance">Cyber Insurance</SelectItem>
+                          <SelectItem value="Property Insurance">Property Insurance</SelectItem>
+                          <SelectItem value="Business Interruption">Business Interruption</SelectItem>
+                          <SelectItem value="Commercial Auto">Commercial Auto</SelectItem>
+                          <SelectItem value="Workers Compensation">Workers Compensation</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="issuer"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Issuer</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Insurance company name" {...field} disabled={!canEdit} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="policyNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Policy Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Policy number (optional)" {...field} disabled={!canEdit} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="value"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Value</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Coverage amount (optional)" {...field} disabled={!canEdit} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="expiryDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Expiry Date</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} disabled={!canEdit} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="certificateFile"
+                render={({ field: { value, onChange, ...fieldProps } }) => (
+                  <FormItem>
+                    <FormLabel>Certificate</FormLabel>
+                    <FormControl>
+                      <div className="flex flex-col gap-3">
+                        {canEdit && (
+                          <Input
+                            type="file"
+                            accept={ACCEPTED_FILE_TYPES.join(",")}
+                            onChange={handleCertificateChange}
+                            {...fieldProps}
+                          />
+                        )}
+                        
+                        {certificatePreview && (
+                          <div className="border rounded-md p-2 mt-2">
+                            {certificatePreview === "pdf" ? (
+                              <div className="flex items-center text-blue-600">
+                                <FileText className="h-6 w-6 mr-2" />
+                                <span>PDF Document</span>
+                              </div>
+                            ) : (
+                              <img src={certificatePreview} alt="Certificate preview" className="max-h-32 object-contain" />
+                            )}
+                          </div>
+                        )}
+                        
+                        {editingInsurance?.certificateFile && (
+                          <a
+                            href={editingInsurance.certificateFile}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline flex items-center"
+                          >
+                            <FileCheck className="h-4 w-4 mr-1" />
+                            View Certificate
+                          </a>
+                        )}
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setIsViewDialogOpen(false)}
                 >
-                  {(createInsurance.isPending || updateInsurance.isPending) && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  {editingInsurance ? "Update" : "Add"} Insurance
+                  Close
                 </Button>
+                
+                {canEdit && editingInsurance && editingInsurance.status !== "archived" && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="border-amber-500 text-amber-600 hover:bg-amber-50"
+                    onClick={() => handleArchive(editingInsurance.id)}
+                  >
+                    <ArchiveIcon className="h-4 w-4 mr-1" />
+                    Archive
+                  </Button>
+                )}
+                
+                {canEdit && (
+                  <Button type="submit">Save</Button>
+                )}
               </DialogFooter>
             </form>
           </Form>
