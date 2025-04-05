@@ -14,7 +14,8 @@ import {
   Loader2, Shield, FileText, CalendarClock, 
   Plus, Trash2, Edit, Save, X, AlertTriangle,
   CheckCircle, BadgeInfo, ArchiveIcon, FileCheck,
-  CircleDollarSign, Clipboard, Eye, Search
+  CircleDollarSign, Clipboard, Eye, Search,
+  Download
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -125,6 +126,8 @@ export default function InsurancePage() {
   const [editingInsurance, setEditingInsurance] = useState<InsuranceType | null>(null);
   const [certificatePreview, setCertificatePreview] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [isCertificateViewerOpen, setIsCertificateViewerOpen] = useState<boolean>(false);
+  const [currentCertificate, setCurrentCertificate] = useState<string | null>(null);
   
   // Insurance list query
   const { data: insurances, isLoading, refetch } = useQuery<InsuranceType[]>({
@@ -393,6 +396,12 @@ export default function InsurancePage() {
     setIsViewDialogOpen(false);
   };
   
+  // Handle certificate view
+  const handleViewCertificate = (certificate: string) => {
+    setCurrentCertificate(certificate);
+    setIsCertificateViewerOpen(true);
+  };
+  
   // Check if user has permission to edit
   const canEdit = user?.role === "administrator" || user?.role === "user";
   
@@ -476,27 +485,14 @@ export default function InsurancePage() {
                     <TableCell>{insurance.value || "-"}</TableCell>
                     <TableCell>
                       {insurance.certificateFile ? (
-                        <a
-                          href={insurance.certificateFile}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline flex items-center"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            // Create a temporary anchor and trigger a download
-                            const link = document.createElement('a');
-                            link.href = insurance.certificateFile || '';
-                            // Open in new tab
-                            link.target = '_blank';
-                            link.rel = 'noopener noreferrer';
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                          }}
+                        <Button
+                          variant="link"
+                          className="p-0 h-auto text-primary hover:underline flex items-center"
+                          onClick={() => handleViewCertificate(insurance.certificateFile || '')}
                         >
                           <FileCheck className="h-4 w-4 mr-1" />
                           View
-                        </a>
+                        </Button>
                       ) : (
                         "-"
                       )}
@@ -861,27 +857,14 @@ export default function InsurancePage() {
                         )}
                         
                         {editingInsurance?.certificateFile && (
-                          <a
-                            href={editingInsurance.certificateFile}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline flex items-center"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              // Create a temporary anchor and trigger a download
-                              const link = document.createElement('a');
-                              link.href = editingInsurance.certificateFile || '';
-                              // Open in new tab
-                              link.target = '_blank';
-                              link.rel = 'noopener noreferrer';
-                              document.body.appendChild(link);
-                              link.click();
-                              document.body.removeChild(link);
-                            }}
+                          <Button
+                            variant="link"
+                            className="p-0 h-auto text-primary hover:underline flex items-center"
+                            onClick={() => handleViewCertificate(editingInsurance.certificateFile || '')}
                           >
                             <FileCheck className="h-4 w-4 mr-1" />
                             View Certificate
-                          </a>
+                          </Button>
                         )}
                       </div>
                     </FormControl>
@@ -917,6 +900,66 @@ export default function InsurancePage() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Certificate Viewer Dialog */}
+      <Dialog open={isCertificateViewerOpen} onOpenChange={setIsCertificateViewerOpen}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Certificate Viewer</DialogTitle>
+            <DialogDescription>
+              View the insurance certificate
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="mt-2 flex flex-col items-center">
+            {currentCertificate && (
+              <>
+                {currentCertificate.startsWith('data:image') ? (
+                  <div className="w-full flex flex-col items-center">
+                    <img 
+                      src={currentCertificate} 
+                      alt="Insurance Certificate" 
+                      className="max-w-full max-h-[70vh] object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-full h-[70vh] flex flex-col items-center">
+                    <iframe 
+                      src={currentCertificate} 
+                      title="PDF Viewer" 
+                      className="w-full h-full border rounded"
+                    />
+                  </div>
+                )}
+                
+                <div className="flex gap-4 mt-4">
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setIsCertificateViewerOpen(false)}
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      // Create a temporary anchor and trigger a download
+                      const link = document.createElement('a');
+                      link.href = currentCertificate;
+                      link.download = 'insurance-certificate';
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
