@@ -17,8 +17,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Sidebar - fixed for desktop, hidden for mobile unless toggled */}
-      <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={closeMobileMenu} />
+      {/* The z-index is important to make sure the sidebar is in front of any other elements */}
+      <div className="relative z-20">
+        {/* Sidebar - fixed for desktop, hidden for mobile unless toggled */}
+        <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={closeMobileMenu} />
+      </div>
 
       {/* Main Content - with left margin to make room for the fixed sidebar on desktop */}
       <div 

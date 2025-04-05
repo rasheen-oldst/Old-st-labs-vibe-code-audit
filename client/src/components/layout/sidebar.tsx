@@ -131,17 +131,12 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       {/* Sidebar container */}
       <div
         className={cn(
-          "fixed top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-neutral-200 flex flex-col transition-transform duration-300 ease-in-out transform",
+          "fixed top-16 bottom-0 left-0 z-40 w-64 bg-white border-r border-neutral-200 flex flex-col transition-transform duration-300 ease-in-out transform",
           isMobile ? (isMobileOpen ? "translate-x-0" : "-translate-x-full") : "translate-x-0"
         )}
       >
-        <div className="p-4 border-b border-neutral-200">
-          <div className="flex items-center">
-            <div className="font-semibold text-xl">BuyBill</div>
-          </div>
-        </div>
 
-        <nav className="flex-1 overflow-y-auto p-4">
+        <nav className="flex-1 overflow-y-auto pt-2 px-4">
           <ul className="space-y-1">
             {navItems.map((item) => (
               <li key={item.path}>
