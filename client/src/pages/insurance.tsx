@@ -481,6 +481,18 @@ export default function InsurancePage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:underline flex items-center"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            // Create a temporary anchor and trigger a download
+                            const link = document.createElement('a');
+                            link.href = insurance.certificateFile || '';
+                            // Open in new tab
+                            link.target = '_blank';
+                            link.rel = 'noopener noreferrer';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                          }}
                         >
                           <FileCheck className="h-4 w-4 mr-1" />
                           View
@@ -854,6 +866,18 @@ export default function InsurancePage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-primary hover:underline flex items-center"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              // Create a temporary anchor and trigger a download
+                              const link = document.createElement('a');
+                              link.href = editingInsurance.certificateFile || '';
+                              // Open in new tab
+                              link.target = '_blank';
+                              link.rel = 'noopener noreferrer';
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                            }}
                           >
                             <FileCheck className="h-4 w-4 mr-1" />
                             View Certificate
