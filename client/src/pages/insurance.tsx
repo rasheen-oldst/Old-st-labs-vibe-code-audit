@@ -390,6 +390,7 @@ export default function InsurancePage() {
   const handleViewCertificate = (certificate: string) => {
     // Ensure we have a valid certificate URL or data
     if (!certificate) {
+      // Show error only if certificate is invalid
       toast({
         title: "Certificate Error",
         description: "No valid certificate found to display.",
@@ -398,9 +399,43 @@ export default function InsurancePage() {
       return;
     }
     
-    // Set the certificate and open the viewer
-    setCurrentCertificate(certificate);
-    setIsCertificateViewerOpen(true);
+    // For PDFs, open directly in a new tab
+    if (certificate.startsWith('data:application/pdf')) {
+      // Open PDF in a new tab
+      const newWindow = window.open();
+      if (newWindow) {
+        newWindow.document.write(`
+          <html>
+            <head>
+              <title>Insurance Certificate</title>
+              <style>
+                body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+                iframe { width: 100%; height: 100%; border: none; }
+              </style>
+            </head>
+            <body>
+              <iframe src="${certificate}"></iframe>
+            </body>
+          </html>
+        `);
+        newWindow.document.close();
+      } else {
+        // If popup was blocked, tell the user
+        toast({
+          title: "Popup Blocked",
+          description: "Please allow popups to view certificates in a new tab.",
+          variant: "destructive",
+        });
+        
+        // Fall back to the viewer
+        setCurrentCertificate(certificate);
+        setIsCertificateViewerOpen(true);
+      }
+    } else {
+      // For images, use our existing viewer
+      setCurrentCertificate(certificate);
+      setIsCertificateViewerOpen(true);
+    }
     
     // Log for debugging
     console.log("Opening certificate:", certificate.substring(0, 100) + "...");
@@ -481,7 +516,13 @@ export default function InsurancePage() {
                         <Button
                           variant="link"
                           className="p-0 h-auto text-primary hover:underline flex items-center"
-                          onClick={() => handleViewCertificate(insurance.certificateFile || '')}
+                          onClick={(e) => {
+                            // Prevent any form submission
+                            e.preventDefault();
+                            e.stopPropagation();
+                            // View the certificate
+                            handleViewCertificate(insurance.certificateFile || '');
+                          }}
                         >
                           <FileCheck className="h-4 w-4 mr-1" />
                           View
@@ -868,7 +909,13 @@ export default function InsurancePage() {
                           <Button
                             variant="link"
                             className="p-0 h-auto text-primary hover:underline flex items-center"
-                            onClick={() => handleViewCertificate(editingInsurance.certificateFile || '')}
+                            onClick={(e) => {
+                              // Prevent any parent form submission
+                              e.preventDefault();
+                              e.stopPropagation();
+                              // View the certificate
+                              handleViewCertificate(editingInsurance.certificateFile || '');
+                            }}
                           >
                             <FileCheck className="h-4 w-4 mr-1" />
                             View Certificate
@@ -912,7 +959,14 @@ export default function InsurancePage() {
       </Dialog>
       
       {/* Certificate Viewer Dialog */}
-      <Dialog open={isCertificateViewerOpen} onOpenChange={setIsCertificateViewerOpen}>
+      <Dialog 
+        open={isCertificateViewerOpen} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsCertificateViewerOpen(false);
+            // We don't trigger any success toast here
+          }
+        }}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Certificate Viewer</DialogTitle>
