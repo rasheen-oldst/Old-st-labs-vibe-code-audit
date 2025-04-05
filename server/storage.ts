@@ -173,6 +173,7 @@ export class MemStorage implements IStorage {
       firstName: "John",
       lastName: "Doe",
       email: "admin@demo-company.com",
+      jobTitle: "System Administrator",
       role: "administrator",
       companyId: defaultCompany.id,
       resetToken: null,
@@ -211,6 +212,7 @@ export class MemStorage implements IStorage {
       id,
       role: insertUser.role || "user", // Ensure role is set
       companyId: insertUser.companyId || null, // Ensure companyId is set
+      jobTitle: insertUser.jobTitle || null, // Ensure jobTitle is set
       resetToken: null,
       resetTokenExpiry: null,
       lastLogin: null,
@@ -596,6 +598,7 @@ export class DatabaseStorage implements IStorage {
       ...insertUser,
       role: insertUser.role || "user", // Default role
       companyId: insertUser.companyId || null,
+      jobTitle: insertUser.jobTitle || null, // Ensure jobTitle is set
       isLocked: insertUser.isLocked || false, // Default to unlocked
       // Let database handle other defaults through schema
     };

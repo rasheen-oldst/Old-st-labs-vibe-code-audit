@@ -10,6 +10,7 @@ export const users = pgTable("users", {
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   email: text("email").notNull().unique(),
+  jobTitle: text("job_title"),
   role: text("role", { enum: ["administrator", "user", "viewer"] }).notNull().default("viewer"),
   companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }),
   // Password reset fields
@@ -31,6 +32,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   firstName: true,
   lastName: true,
   email: true,
+  jobTitle: true,
   role: true,
   companyId: true,
   resetToken: true,

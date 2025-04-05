@@ -71,6 +71,9 @@ const addUserSchema = z.object({
   lastName: z
     .string()
     .min(2, "Last name must be at least 2 characters"),
+  jobTitle: z
+    .string()
+    .optional(),
   role: z.enum(["administrator", "user", "viewer"], {
     required_error: "Please select a role for the user",
   }),
@@ -110,6 +113,7 @@ export default function Settings() {
       email: "",
       firstName: "",
       lastName: "",
+      jobTitle: "",
       role: "user",
     },
   });
@@ -376,6 +380,19 @@ export default function Settings() {
                       </div>
                       <FormField
                         control={addUserForm.control}
+                        name="jobTitle"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Job Title</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Operations Manager" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={addUserForm.control}
                         name="role"
                         render={({ field }) => (
                           <FormItem>
@@ -453,6 +470,7 @@ export default function Settings() {
                               </div>
                               <div>
                                 <div className="font-medium">{user.firstName} {user.lastName}</div>
+                                {user.jobTitle && <div className="text-xs text-muted-foreground">{user.jobTitle}</div>}
                                 <div className="text-sm text-muted-foreground">{user.email}</div>
                               </div>
                             </TableCell>

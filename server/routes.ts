@@ -691,6 +691,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstName: z.string().min(2).optional(),
         lastName: z.string().min(2).optional(),
         email: z.string().email().optional(),
+        jobTitle: z.string().optional(),
       });
       
       const updateData = updateSchema.parse(req.body);
