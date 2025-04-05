@@ -6,6 +6,7 @@ import CompanyProfile from "@/pages/company-profile";
 import Documents from "@/pages/documents";
 import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
+import Settings from "@/pages/settings";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
 import { AuthProvider } from "./hooks/use-auth";
@@ -20,6 +21,7 @@ function Router() {
       <ProtectedRoute path="/documents" component={() => <Layout><Documents /></Layout>} />
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />
+      <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
       <Route component={NotFound} />
     </Switch>
   );

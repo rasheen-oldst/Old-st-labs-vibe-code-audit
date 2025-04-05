@@ -3,11 +3,15 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { z } from "zod";
+import { randomBytes } from "crypto";
+import { sendInvitationEmail } from "./email";
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
-  insertVendorSchema, 
-  insertActivitySchema 
+  insertVendorSchema,
+  insertActivitySchema,
+  insertUserSchema,
+  User
 } from "@shared/schema";
 
 // Middleware to check user authentication
@@ -395,7 +399,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {
     try {
-      const users = await storage.getUsersByCompany(req.user.companyId);
+      const users = await storage.getUsersByCompany(req.user!.companyId!);
       // Don't return passwords
       const sanitizedUsers = users.map(user => {
         const { password, ...userWithoutPassword } = user;
@@ -404,6 +408,231 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(sanitizedUsers);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Get a specific user (administrators only)
+  app.get("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Users can only view users from their company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this user's information" });
+      }
+      
+      // Don't return password
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Create a new user (administrators only)
+  app.post("/api/users", isAdmin, async (req, res) => {
+    try {
+      // Validate request body
+      const userData = z.object({
+        email: z.string().email(),
+        firstName: z.string().min(2),
+        lastName: z.string().min(2),
+        role: z.enum(["administrator", "user", "viewer"])
+      }).parse(req.body);
+      
+      // Check if email is already in use
+      const existingUsers = await storage.getUsersByEmail(userData.email);
+      if (existingUsers.length > 0) {
+        return res.status(400).json({ message: "Email address is already in use" });
+      }
+      
+      // Generate a unique temporary username
+      const username = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}.${Date.now()}`;
+      
+      // Generate a random reset token for the account setup
+      const resetToken = randomBytes(32).toString('hex');
+      
+      // Create the user record
+      const newUser = await storage.createUser({
+        username,
+        password: 'placeholder-will-be-set-by-user', // Will be reset by the user
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        email: userData.email,
+        role: userData.role,
+        companyId: req.user!.companyId,
+        resetToken,
+        failedLoginAttempts: null,
+        lastLogin: null,
+        lastActive: null,
+        isLocked: false,
+        createdAt: new Date()
+      });
+      
+      // Don't return the password in the response
+      const { password, ...userWithoutPassword } = newUser;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Created user: ${newUser.firstName} ${newUser.lastName}`,
+        entityType: "user",
+        entityId: newUser.id
+      });
+      
+      // Get company info for the email
+      const company = await storage.getCompany(req.user!.companyId!);
+      
+      // Send invitation email
+      if (process.env.SENDGRID_API_KEY) {
+        await sendInvitationEmail(
+          userData.email,
+          userData.firstName,
+          `${req.user!.firstName} ${req.user!.lastName}`,
+          company?.name || "your company",
+          userData.role,
+          resetToken
+        );
+      }
+      
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  // Update user (administrators only, with special rules)
+  app.patch("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Only allow updates to users in the same company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only modify users in your company" });
+      }
+      
+      // Parse and validate the update data
+      const updateSchema = z.object({
+        role: z.enum(["administrator", "user", "viewer"]).optional(),
+        firstName: z.string().min(2).optional(),
+        lastName: z.string().min(2).optional(),
+        email: z.string().email().optional(),
+      });
+      
+      const updateData = updateSchema.parse(req.body);
+      
+      // If changing role from admin to something else, ensure there's at least one admin left
+      if (updateData.role && user.role === "administrator" && updateData.role !== "administrator") {
+        const companyUsers = await storage.getUsersByCompany(user.companyId!);
+        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+        
+        if (adminUsers.length <= 1) {
+          return res.status(400).json({ 
+            message: "Cannot change role: There must be at least one administrator in the company" 
+          });
+        }
+      }
+      
+      // Check if we're updating to a new email that already exists
+      if (updateData.email && updateData.email !== user.email) {
+        const existingUsers = await storage.getUsersByEmail(updateData.email);
+        if (existingUsers.length > 0) {
+          return res.status(400).json({ message: "Email address is already in use" });
+        }
+      }
+      
+      // Apply the updates
+      const updatedUser = await storage.updateUser(userId, updateData);
+      
+      if (!updatedUser) {
+        return res.status(500).json({ message: "Failed to update user" });
+      }
+      
+      // Don't return the password
+      const { password, ...userWithoutPassword } = updatedUser;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated user: ${updatedUser.firstName} ${updatedUser.lastName}`,
+        entityType: "user",
+        entityId: updatedUser.id
+      });
+      
+      res.json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Delete user (administrators only, with special rules)
+  app.delete("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      // Prevent self-deletion
+      if (userId === req.user!.id) {
+        return res.status(400).json({ message: "You cannot delete your own account" });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Users can only delete users from their company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only delete users in your company" });
+      }
+      
+      // If deleting an admin, ensure there's at least one admin left
+      if (user.role === "administrator") {
+        const companyUsers = await storage.getUsersByCompany(user.companyId!);
+        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+        
+        if (adminUsers.length <= 1) {
+          return res.status(400).json({ 
+            message: "Cannot delete user: There must be at least one administrator in the company" 
+          });
+        }
+      }
+      
+      await storage.deleteUser(userId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted user: ${user.firstName} ${user.lastName}`,
+        entityType: "user",
+        entityId: userId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
     }
   });
 

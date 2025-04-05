@@ -154,6 +154,7 @@ export class MemStorage implements IStorage {
       lastLogin: null,
       failedLoginAttempts: 0,
       lockedUntil: null,
+      isLocked: false,
       lastActive: null,
       createdAt: new Date()
     };
@@ -189,6 +190,7 @@ export class MemStorage implements IStorage {
       lastLogin: null,
       failedLoginAttempts: 0,
       lockedUntil: null,
+      isLocked: false, // Add isLocked field
       lastActive: null,
       createdAt: new Date()
     };
@@ -480,6 +482,7 @@ export class DatabaseStorage implements IStorage {
       ...insertUser,
       role: insertUser.role || "user", // Default role
       companyId: insertUser.companyId || null,
+      isLocked: insertUser.isLocked || false, // Default to unlocked
       // Let database handle other defaults through schema
     };
     

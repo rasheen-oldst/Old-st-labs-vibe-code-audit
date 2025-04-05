@@ -19,6 +19,7 @@ export const users = pgTable("users", {
   lastLogin: timestamp("last_login"),
   failedLoginAttempts: integer("failed_login_attempts").default(0),
   lockedUntil: timestamp("locked_until"),
+  isLocked: boolean("is_locked").default(false),
   // Session tracking
   lastActive: timestamp("last_active"),
   createdAt: timestamp("created_at").defaultNow()
@@ -32,6 +33,14 @@ export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   role: true,
   companyId: true,
+  resetToken: true,
+  resetTokenExpiry: true,
+  lastLogin: true,
+  failedLoginAttempts: true,
+  lockedUntil: true,
+  isLocked: true,
+  lastActive: true,
+  createdAt: true,
 });
 
 // Company model

@@ -11,6 +11,7 @@ import {
   Route,
   Users,
   ChartBarBig,
+  Settings,
 } from "lucide-react";
 
 type NavItem = {
@@ -44,7 +45,8 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     };
   }, [isMobile, isMobileOpen]);
 
-  const navItems: NavItem[] = [
+  // Base navigation items that all users can see
+  const baseNavItems: NavItem[] = [
     {
       path: "/",
       label: "Dashboard",
@@ -76,6 +78,16 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       icon: <ChartBarBig className="h-5 w-5" />,
     },
   ];
+  
+  // Add Settings link only for administrators
+  const navItems = [...baseNavItems];
+  if (user?.role === "administrator") {
+    navItems.push({
+      path: "/settings",
+      label: "Settings",
+      icon: <Settings className="h-5 w-5" />,
+    });
+  }
 
   const handleLogout = () => {
     logoutMutation.mutate();

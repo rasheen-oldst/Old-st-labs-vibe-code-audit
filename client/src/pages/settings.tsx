@@ -1,0 +1,593 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { X, Check, UserPlus, Lock, Mail, Eye, Pencil, Trash } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { User } from "@shared/schema";
+
+// Form validation schema for adding a new user
+const addUserSchema = z.object({
+  email: z
+    .string()
+    .email("Please enter a valid email address"),
+  firstName: z
+    .string()
+    .min(2, "First name must be at least 2 characters"),
+  lastName: z
+    .string()
+    .min(2, "Last name must be at least 2 characters"),
+  role: z.enum(["administrator", "user", "viewer"], {
+    required_error: "Please select a role for the user",
+  }),
+});
+
+// Form validation schema for updating a user's role
+const updateUserRoleSchema = z.object({
+  role: z.enum(["administrator", "user", "viewer"], {
+    required_error: "Please select a role for the user",
+  }),
+});
+
+type AddUserFormValues = z.infer<typeof addUserSchema>;
+type UpdateUserRoleFormValues = z.infer<typeof updateUserRoleSchema>;
+
+export default function Settings() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [editUserOpen, setEditUserOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+
+  // Fetch users for the current company
+  const { data: users, isLoading } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+    queryFn: async () => {
+      const res = await fetch("/api/users");
+      if (!res.ok) throw new Error("Failed to fetch users");
+      return res.json();
+    },
+  });
+
+  // Form for adding a new user
+  const addUserForm = useForm<AddUserFormValues>({
+    resolver: zodResolver(addUserSchema),
+    defaultValues: {
+      email: "",
+      firstName: "",
+      lastName: "",
+      role: "user",
+    },
+  });
+
+  // Form for updating a user's role
+  const updateUserRoleForm = useForm<UpdateUserRoleFormValues>({
+    resolver: zodResolver(updateUserRoleSchema),
+    defaultValues: {
+      role: "user",
+    },
+  });
+
+  // Initialize the edit user form with selected user data
+  const handleEditUser = (user: User) => {
+    setSelectedUser(user);
+    updateUserRoleForm.reset({ role: user.role as "administrator" | "user" | "viewer" });
+    setEditUserOpen(true);
+  };
+
+  // Mutation for adding a new user
+  const addUserMutation = useMutation({
+    mutationFn: async (data: AddUserFormValues) => {
+      const res = await apiRequest("POST", "/api/users", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "User invited",
+        description: "An invitation email has been sent to the user",
+      });
+      setAddUserOpen(false);
+      addUserForm.reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to add user",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation for updating a user's role
+  const updateUserRoleMutation = useMutation({
+    mutationFn: async ({ userId, role }: { userId: number; role: string }) => {
+      const res = await apiRequest("PATCH", `/api/users/${userId}`, { role });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "User role updated",
+        description: "The user's permissions have been updated successfully",
+      });
+      setEditUserOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update user role",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation for deleting a user
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      await apiRequest("DELETE", `/api/users/${userId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "User deleted",
+        description: "The user has been removed from the system",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete user",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle add user form submission
+  const onAddUserSubmit = (data: AddUserFormValues) => {
+    addUserMutation.mutate(data);
+  };
+
+  // Handle update user role form submission
+  const onUpdateUserRoleSubmit = (data: UpdateUserRoleFormValues) => {
+    if (!selectedUser) return;
+    
+    // Check if this would remove the last administrator
+    if (
+      selectedUser.role === "administrator" && 
+      data.role !== "administrator" && 
+      users && 
+      users.filter(u => u.role === "administrator").length <= 1
+    ) {
+      toast({
+        title: "Cannot update role",
+        description: "There must be at least one administrator in the system",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    updateUserRoleMutation.mutate({ userId: selectedUser.id, role: data.role });
+  };
+
+  // Handle user deletion
+  const handleDeleteUser = (userId: number, userRole: string) => {
+    // Prevent deleting yourself
+    if (userId === user?.id) {
+      toast({
+        title: "Cannot delete yourself",
+        description: "You cannot delete your own account",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Prevent deleting the last administrator
+    if (
+      userRole === "administrator" && 
+      users && 
+      users.filter(u => u.role === "administrator").length <= 1
+    ) {
+      toast({
+        title: "Cannot delete user",
+        description: "There must be at least one administrator in the system",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
+      deleteUserMutation.mutate(userId);
+    }
+  };
+
+  // User role badge component
+  const RoleBadge = ({ role }: { role: string }) => {
+    const variants = {
+      administrator: "bg-blue-100 text-blue-800 border-blue-200",
+      user: "bg-green-100 text-green-800 border-green-200",
+      viewer: "bg-purple-100 text-purple-800 border-purple-200",
+    };
+    
+    const variant = role === "administrator" 
+      ? variants.administrator 
+      : role === "user" 
+        ? variants.user 
+        : variants.viewer;
+        
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${variant}`}>
+        {role === "administrator" ? "Administrator" : role === "user" ? "User" : "Viewer"}
+      </span>
+    );
+  };
+
+  // If the current user is not an administrator, don't allow access
+  if (user?.role !== "administrator") {
+    return (
+      <div className="flex flex-col items-center justify-center h-full p-4">
+        <Lock className="w-16 h-16 text-neutral-300 mb-4" />
+        <h1 className="text-2xl font-bold text-neutral-700 mb-2">Access Restricted</h1>
+        <p className="text-neutral-500 text-center max-w-md">
+          You do not have permission to access the settings page. 
+          Please contact your administrator for assistance.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto py-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">
+            Manage your company settings and user permissions
+          </p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="users" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="users">User Management</TabsTrigger>
+          <TabsTrigger value="company" disabled>Company Settings</TabsTrigger>
+          <TabsTrigger value="notifications" disabled>Notifications</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="users" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle>User Management</CardTitle>
+                <CardDescription>
+                  Manage users and their permissions in your organization
+                </CardDescription>
+              </div>
+              <Dialog open={addUserOpen} onOpenChange={setAddUserOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    <span>Add User</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New User</DialogTitle>
+                    <DialogDescription>
+                      The user will receive an email invitation to join your organization.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <Form {...addUserForm}>
+                    <form onSubmit={addUserForm.handleSubmit(onAddUserSubmit)} className="space-y-4">
+                      <FormField
+                        control={addUserForm.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input placeholder="user@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={addUserForm.control}
+                          name="firstName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>First Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="John" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={addUserForm.control}
+                          name="lastName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Last Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Doe" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <FormField
+                        control={addUserForm.control}
+                        name="role"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Role</FormLabel>
+                            <FormControl>
+                              <Select
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select a role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="administrator">Administrator</SelectItem>
+                                  <SelectItem value="user">User</SelectItem>
+                                  <SelectItem value="viewer">Viewer</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <DialogFooter>
+                        <Button 
+                          variant="outline" 
+                          type="button" 
+                          onClick={() => setAddUserOpen(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          type="submit" 
+                          disabled={addUserMutation.isPending}
+                        >
+                          {addUserMutation.isPending ? "Adding..." : "Add User"}
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </Form>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="space-y-3">
+                  {[...Array(5)].map((_, i) => (
+                    <div key={i} className="flex items-center space-x-4">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-[250px]" />
+                        <Skeleton className="h-4 w-[200px]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>User</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {users && users.length > 0 ? (
+                        users.map((user) => (
+                          <TableRow key={user.id}>
+                            <TableCell className="flex items-center space-x-3">
+                              <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-medium">
+                                {`${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`}
+                              </div>
+                              <div>
+                                <div className="font-medium">{user.firstName} {user.lastName}</div>
+                                <div className="text-sm text-muted-foreground">{user.email}</div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <RoleBadge role={user.role} />
+                            </TableCell>
+                            <TableCell>
+                              {/* Use failedLoginAttempts as a proxy for activation status
+                                  Users with login attempts have logged in at least once */}
+                              {user.failedLoginAttempts !== null ? (
+                                <Badge className="bg-green-100 text-green-800 border-green-200">
+                                  <Check className="mr-1 h-3 w-3" /> Active
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-amber-100 text-amber-800 border-amber-200">
+                                  <Mail className="mr-1 h-3 w-3" /> Invited
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end space-x-2">
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  title="Edit user"
+                                  onClick={() => handleEditUser(user)}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  title="Delete user"
+                                  onClick={() => handleDeleteUser(user.id, user.role)}
+                                  disabled={deleteUserMutation.isPending}
+                                >
+                                  <Trash className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                            No users found. Add users to get started.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex justify-between border-t px-6 py-4">
+              <div className="text-sm text-muted-foreground">
+                {users ? `Showing ${users.length} users` : "Loading users..."}
+              </div>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Edit User Role Dialog */}
+      <Dialog open={editUserOpen} onOpenChange={setEditUserOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit User Role</DialogTitle>
+            <DialogDescription>
+              Change the permission level for {selectedUser?.firstName} {selectedUser?.lastName}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...updateUserRoleForm}>
+            <form onSubmit={updateUserRoleForm.handleSubmit(onUpdateUserRoleSubmit)} className="space-y-4">
+              <FormField
+                control={updateUserRoleForm.control}
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Role</FormLabel>
+                    <FormControl>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="administrator">Administrator</SelectItem>
+                          <SelectItem value="user">User</SelectItem>
+                          <SelectItem value="viewer">Viewer</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="space-y-2">
+                <h4 className="font-medium text-sm">Role permissions:</h4>
+                <div className="grid gap-2">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge className="bg-blue-100 text-blue-800">Administrator</Badge>
+                    <span>Can add, edit, delete all data and manage users</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge className="bg-green-100 text-green-800">User</Badge>
+                    <span>Can view and edit data but cannot manage users</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge className="bg-purple-100 text-purple-800">Viewer</Badge>
+                    <span>Can only view data, cannot make changes</span>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button 
+                  variant="outline" 
+                  type="button" 
+                  onClick={() => setEditUserOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={updateUserRoleMutation.isPending}
+                >
+                  {updateUserRoleMutation.isPending ? "Updating..." : "Update Role"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
