@@ -498,20 +498,8 @@ export default function InsurancePage() {
                           className="flex items-center gap-1 text-blue-600 hover:text-blue-800"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>View</span>
+                          <span>Amend</span>
                         </Button>
-                        
-                        {canEdit && insurance.status !== "archived" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => archiveInsurance.mutate(insurance.id)}
-                            className="flex items-center gap-1 text-neutral-600 hover:text-neutral-800"
-                          >
-                            <ArchiveIcon className="h-3.5 w-3.5" />
-                            <span>Archive</span>
-                          </Button>
-                        )}
                         
                         {canEdit && insurance.status === "archived" && (
                           <AlertDialog>
