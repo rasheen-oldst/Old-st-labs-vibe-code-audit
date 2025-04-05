@@ -1,12 +1,12 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { z } from "zod";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { insertCompanySchema, Company } from "@shared/schema";
+import { insertCompanySchema, Company, directorSchema, type Director } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -24,13 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 
-// Define the Director type
-const directorSchema = z.object({
-  name: z.string().min(1, "Director name is required"),
-  email: z.string().email("Must be a valid email address")
-});
-
-export type Director = z.infer<typeof directorSchema>;
+// Use directorSchema imported from @shared/schema
 
 // Create a form schema
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB

@@ -198,6 +198,12 @@ export const insertActivitySchema = createInsertSchema(activities).pick({
   sessionId: true,
 });
 
+// Define Director schema
+export const directorSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().optional()
+});
+
 // Type definitions
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -211,3 +217,4 @@ export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
+export type Director = z.infer<typeof directorSchema>;
