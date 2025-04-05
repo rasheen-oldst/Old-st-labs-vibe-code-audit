@@ -363,13 +363,28 @@ export default function InsurancePage() {
   
   // Filter insurances based on selected tab
   const filteredInsurances = insurances?.filter((insurance) => {
-    // Check if it matches the selected tab
+    // For "all" tab, exclude archived documents
+    if (selectedTab === "all" && insurance.status === "archived") {
+      return false;
+    }
+    
+    // For other tabs, only show documents matching that status
     if (selectedTab !== "all" && insurance.status !== selectedTab) {
       return false;
     }
     
     return true;
   });
+  
+  // Calculate counts for each status
+  const counts = {
+    current: insurances?.filter(insurance => insurance.status === "current").length || 0,
+    renewal_due: insurances?.filter(insurance => insurance.status === "renewal_due").length || 0,
+    expired: insurances?.filter(insurance => insurance.status === "expired").length || 0,
+    archived: insurances?.filter(insurance => insurance.status === "archived").length || 0,
+    // For "all", exclude archived
+    all: insurances?.filter(insurance => insurance.status !== "archived").length || 0,
+  };
   
   // Form submission handler
   function onSubmit(data: InsuranceFormValues) {
@@ -527,11 +542,36 @@ export default function InsurancePage() {
       {/* Status tabs */}
       <Tabs defaultValue="all" value={selectedTab} onValueChange={setSelectedTab} className="w-full mb-6">
         <TabsList className="grid grid-cols-5 w-full max-w-xl">
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="current">Current</TabsTrigger>
-          <TabsTrigger value="renewal_due">Renewal Due</TabsTrigger>
-          <TabsTrigger value="expired">Expired</TabsTrigger>
-          <TabsTrigger value="archived">Archived</TabsTrigger>
+          <TabsTrigger value="all">
+            All
+            <span className="ml-1.5 inline-flex h-5 w-auto min-w-[20px] items-center justify-center rounded-full bg-primary/10 px-1.5 text-xs font-medium text-primary">
+              {counts.all}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="current">
+            Current
+            <span className="ml-1.5 inline-flex h-5 w-auto min-w-[20px] items-center justify-center rounded-full bg-green-100 px-1.5 text-xs font-medium text-green-800">
+              {counts.current}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="renewal_due">
+            Renewal Due
+            <span className="ml-1.5 inline-flex h-5 w-auto min-w-[20px] items-center justify-center rounded-full bg-yellow-100 px-1.5 text-xs font-medium text-yellow-800">
+              {counts.renewal_due}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="expired">
+            Expired
+            <span className="ml-1.5 inline-flex h-5 w-auto min-w-[20px] items-center justify-center rounded-full bg-red-100 px-1.5 text-xs font-medium text-red-800">
+              {counts.expired}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="archived">
+            Archived
+            <span className="ml-1.5 inline-flex h-5 w-auto min-w-[20px] items-center justify-center rounded-full bg-gray-100 px-1.5 text-xs font-medium text-gray-800">
+              {counts.archived}
+            </span>
+          </TabsTrigger>
         </TabsList>
       </Tabs>
       
