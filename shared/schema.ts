@@ -204,7 +204,7 @@ export const activities = pgTable("activities", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   action: text("action").notNull(),
   details: text("details"),
-  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance", "certification"] }).notNull(),
+  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance", "certification", "contract"] }).notNull(),
   entityId: integer("entity_id"),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
@@ -306,6 +306,88 @@ export const insertCertificationSchema = createInsertSchema(certifications).pick
   updatedBy: true,
 });
 
+// Contract model for managing business contracts
+export const contracts = pgTable("contracts", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(), // Contract name/title
+  type: text("type", { 
+    enum: [
+      "Lease/Rental", 
+      "Marketing/Agency", 
+      "Accounting/Financial", 
+      "Consulting", 
+      "Customer Agreement", 
+      "Supply Chain", 
+      "SaaS/Software", 
+      "Employment", 
+      "Maintenance", 
+      "Insurance", 
+      "Legal Services", 
+      "Other"
+    ] 
+  }).notNull(),
+  counterpartyName: text("counterparty_name").notNull(), // Name of the other party in the contract
+  counterpartyContact: text("counterparty_contact"), // Contact person at counterparty
+  counterpartyEmail: text("counterparty_email"), // Email of contact person
+  counterpartyPhone: text("counterparty_phone"), // Phone of contact person
+  startDate: timestamp("start_date", { mode: "date" }).notNull(),
+  expiryDate: timestamp("expiry_date", { mode: "date" }).notNull(),
+  value: numeric("value"), // Contract value (if applicable)
+  currency: text("currency").default("USD"),
+  autoRenew: boolean("auto_renew").default(false), // Whether contract auto-renews
+  renewalPeriod: integer("renewal_period"), // Renewal period in months (if auto-renew)
+  noticePeriod: integer("notice_period"), // Notice period for cancellation in days
+  contractFile: text("contract_file"), // Path to the uploaded contract file
+  notes: text("notes"), // Additional notes about the contract
+  paymentTerms: text("payment_terms"), // Payment terms (Net 30, etc.)
+  // Payment milestones - array of objects with date and amount
+  paymentMilestones: jsonb("payment_milestones").default([]),
+  status: text("status", { 
+    enum: ["current", "renewal_due", "expired", "archived"] 
+  }).notNull().default("current"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+  updatedBy: integer("updated_by").references(() => users.id)
+});
+
+export const insertContractSchema = createInsertSchema(contracts).pick({
+  companyId: true,
+  name: true,
+  type: true,
+  counterpartyName: true,
+  counterpartyContact: true,
+  counterpartyEmail: true,
+  counterpartyPhone: true,
+  startDate: true,
+  expiryDate: true,
+  value: true,
+  currency: true,
+  autoRenew: true,
+  renewalPeriod: true,
+  noticePeriod: true,
+  contractFile: true,
+  notes: true,
+  paymentTerms: true,
+  paymentMilestones: true,
+  status: true,
+  createdBy: true,
+  updatedBy: true,
+});
+
+// Define Payment Milestone schema
+export const paymentMilestoneSchema = z.object({
+  date: z.date().optional(),
+  amount: z.number().optional(),
+  description: z.string().optional(),
+  isPaid: z.boolean().default(false),
+  paidDate: z.date().optional().nullable(),
+});
+
 export type Director = z.infer<typeof directorSchema>;
 export type Certification = typeof certifications.$inferSelect;
 export type InsertCertification = z.infer<typeof insertCertificationSchema>;
+export type Contract = typeof contracts.$inferSelect;
+export type InsertContract = z.infer<typeof insertContractSchema>;
+export type PaymentMilestone = z.infer<typeof paymentMilestoneSchema>;

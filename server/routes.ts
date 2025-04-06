@@ -16,6 +16,7 @@ import {
   insertUserSchema,
   insertInsuranceSchema,
   insertCertificationSchema,
+  insertContractSchema,
   User
 } from "@shared/schema";
 
@@ -29,6 +30,8 @@ const storage_config = multer.diskStorage({
       destination += 'certifications/';
     } else if (req.path.includes('insurances')) {
       destination += 'insurances/';
+    } else if (req.path.includes('contracts')) {
+      destination += 'contracts/';
     } else {
       destination += 'general/';
     }
@@ -52,12 +55,12 @@ const uploadMiddleware = multer({
     fileSize: 10 * 1024 * 1024, // Limit file size to 10MB
   },
   fileFilter: function (req, file, cb) {
-    // Accept only PDF files for certifications and insurances
-    if (req.path.includes('certifications') || req.path.includes('insurances')) {
+    // Accept only PDF files for certifications, insurances, and contracts
+    if (req.path.includes('certifications') || req.path.includes('insurances') || req.path.includes('contracts')) {
       if (file.mimetype === 'application/pdf') {
         return cb(null, true);
       }
-      return cb(new Error('Only PDF files are allowed for certifications and insurances'));
+      return cb(new Error('Only PDF files are allowed for certifications, insurances, and contracts'));
     }
     // Accept more file types for other uploads
     cb(null, true);
@@ -849,6 +852,223 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Contract Routes
+  app.get("/api/contracts", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see contracts for their company
+      const contracts = await storage.getContractsByCompany(req.user!.companyId!);
+      res.json(contracts);
+    } catch (error) {
+      console.error("Error fetching contracts:", error);
+      res.status(500).json({ message: "Failed to fetch contracts" });
+    }
+  });
+  
+  app.get("/api/contracts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Users can only view contracts from their company
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this contract" });
+      }
+      
+      res.json(contract);
+    } catch (error) {
+      console.error("Error fetching contract:", error);
+      res.status(500).json({ message: "Failed to fetch contract" });
+    }
+  });
+  
+  app.post("/api/contracts", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
+    try {
+      // Parse the form data including any paymentMilestones JSON
+      let parsedBody = { ...req.body };
+      
+      // Handle file upload
+      if (req.file) {
+        parsedBody.contractFile = req.file.path;
+      }
+      
+      // Convert date strings to Date objects
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Parse payment milestones if provided as string
+      if (parsedBody.paymentMilestones && typeof parsedBody.paymentMilestones === 'string') {
+        try {
+          parsedBody.paymentMilestones = JSON.parse(parsedBody.paymentMilestones);
+        } catch (e) {
+          parsedBody.paymentMilestones = [];
+        }
+      }
+      
+      // Handle boolean values
+      if (parsedBody.autoRenew && typeof parsedBody.autoRenew === 'string') {
+        parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
+      }
+      
+      // Handle numeric values
+      if (parsedBody.value && typeof parsedBody.value === 'string') {
+        parsedBody.value = parseFloat(parsedBody.value);
+      }
+      
+      // Combine request body with user and company information
+      const contractData = insertContractSchema.parse({
+        ...parsedBody,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id,
+        companyId: req.user!.companyId
+      });
+      
+      const contract = await storage.createContract(contractData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Added contract: ${contract.name} (${contract.type})`,
+        entityType: "contract",
+        entityId: contract.id
+      });
+      
+      res.status(201).json(contract);
+    } catch (error) {
+      console.error("Error creating contract:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create contract" });
+    }
+  });
+  
+  app.put("/api/contracts/:id", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to update this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this contract" });
+      }
+      
+      // Parse the form data
+      let parsedBody = { ...req.body };
+      
+      // Handle file upload
+      if (req.file) {
+        // Delete the old file if it exists
+        if (contract.contractFile) {
+          try {
+            fs.unlinkSync(contract.contractFile);
+          } catch (err) {
+            console.warn(`Failed to delete old contract file: ${contract.contractFile}`, err);
+          }
+        }
+        parsedBody.contractFile = req.file.path;
+      }
+      
+      // Convert date strings to Date objects
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Parse payment milestones if provided as string
+      if (parsedBody.paymentMilestones && typeof parsedBody.paymentMilestones === 'string') {
+        try {
+          parsedBody.paymentMilestones = JSON.parse(parsedBody.paymentMilestones);
+        } catch (e) {
+          // Keep the existing payment milestones if parsing fails
+          parsedBody.paymentMilestones = contract.paymentMilestones;
+        }
+      }
+      
+      // Handle boolean values
+      if (parsedBody.autoRenew && typeof parsedBody.autoRenew === 'string') {
+        parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
+      }
+      
+      // Handle numeric values
+      if (parsedBody.value && typeof parsedBody.value === 'string') {
+        parsedBody.value = parseFloat(parsedBody.value);
+      }
+      
+      // Update updatedBy field with current user's ID
+      parsedBody.updatedBy = req.user!.id;
+      
+      const contractData = insertContractSchema.partial().parse(parsedBody);
+      const updatedContract = await storage.updateContract(contractId, contractData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated contract: ${updatedContract!.name} (${updatedContract!.type})`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.json(updatedContract);
+    } catch (error) {
+      console.error("Error updating contract:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update contract" });
+    }
+  });
+  
+  app.delete("/api/contracts/:id", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to delete this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this contract" });
+      }
+      
+      // Delete the file if it exists
+      if (contract.contractFile) {
+        try {
+          fs.unlinkSync(contract.contractFile);
+        } catch (err) {
+          console.warn(`Failed to delete contract file: ${contract.contractFile}`, err);
+        }
+      }
+      
+      await storage.deleteContract(contractId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted contract: ${contract.name} (${contract.type})`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting contract:", error);
+      res.status(500).json({ message: "Failed to delete contract" });
+    }
+  });
+  
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {
     try {
@@ -1139,6 +1359,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         folderPath += "certifications/";
       } else if (type === "insurances") {
         folderPath += "insurances/";
+      } else if (type === "contracts") {
+        folderPath += "contracts/";
       } else {
         folderPath += "general/";
       }
@@ -1151,9 +1373,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "File not found" });
       }
       
-      // If it's a certification or insurance file, we need to check if the user has access
-      if (type === "certifications" || type === "insurances") {
-        // For certifications, we need to find the certification by file path
+      // If it's a certification, insurance, or contract file, we need to check if the user has access
+      if (type === "certifications" || type === "insurances" || type === "contracts") {
+        // For certifications, insurances, and contracts, we need to find the entity by file path
         let entityId: number | null = null;
         let entityCompanyId: number | null = null;
         
@@ -1176,6 +1398,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (insurance) {
             entityId = insurance.id;
             entityCompanyId = insurance.companyId;
+          }
+        } else if (type === "contracts") {
+          // For contracts, do the same check
+          const allContracts = await storage.getContractsByCompany(req.user!.companyId!);
+          const contract = allContracts.find(cont => cont.contractFile && cont.contractFile.includes(filename));
+          
+          if (contract) {
+            entityId = contract.id;
+            entityCompanyId = contract.companyId;
           }
         }
         

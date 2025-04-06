@@ -6,7 +6,8 @@ import {
   activities, type Activity, type InsertActivity, 
   sessions, type Session, type InsertSession,
   insurances, type Insurance, type InsertInsurance,
-  certifications, type Certification, type InsertCertification
+  certifications, type Certification, type InsertCertification,
+  contracts, type Contract, type InsertContract
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
@@ -95,6 +96,13 @@ export interface IStorage {
   getActivitiesByUser(userId: number): Promise<Activity[]>;
   createActivity(activity: InsertActivity): Promise<Activity>;
   
+  // Contract methods
+  getContract(id: number): Promise<Contract | undefined>;
+  getContractsByCompany(companyId: number): Promise<Contract[]>;
+  createContract(contract: InsertContract): Promise<Contract>;
+  updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined>;
+  deleteContract(id: number): Promise<boolean>;
+  
   // Session store
   sessionStore: any; // Using any for session store type
 }
@@ -108,6 +116,7 @@ export class MemStorage implements IStorage {
   private sessions: Map<number, Session>;
   private insurances: Map<number, Insurance>;
   private certifications: Map<number, Certification>;
+  private contracts: Map<number, Contract>;
   
   sessionStore: any; // Using any for session store type
   
@@ -120,6 +129,8 @@ export class MemStorage implements IStorage {
   insuranceCurrentId: number;
   certificationCurrentId: number;
 
+  contractCurrentId: number;
+  
   constructor() {
     this.users = new Map();
     this.companies = new Map();
@@ -129,6 +140,7 @@ export class MemStorage implements IStorage {
     this.sessions = new Map();
     this.insurances = new Map();
     this.certifications = new Map();
+    this.contracts = new Map();
     
     this.userCurrentId = 1;
     this.companyCurrentId = 1;
@@ -138,6 +150,7 @@ export class MemStorage implements IStorage {
     this.sessionCurrentId = 1;
     this.insuranceCurrentId = 1;
     this.certificationCurrentId = 1;
+    this.contractCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -658,6 +671,100 @@ export class MemStorage implements IStorage {
   async deleteCertification(id: number): Promise<boolean> {
     return this.certifications.delete(id);
   }
+  
+  // Contract methods
+  async getContract(id: number): Promise<Contract | undefined> {
+    return this.contracts.get(id);
+  }
+  
+  async getContractsByCompany(companyId: number): Promise<Contract[]> {
+    return Array.from(this.contracts.values()).filter(
+      (contract) => contract.companyId === companyId
+    );
+  }
+  
+  async createContract(insertContract: InsertContract): Promise<Contract> {
+    const id = this.contractCurrentId++;
+    const now = new Date();
+    
+    // Calculate contract status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertContract.status || "current";
+    
+    if (!insertContract.status && insertContract.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertContract.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const contract: Contract = {
+      ...insertContract,
+      id,
+      status,
+      createdAt: now,
+      updatedAt: now,
+      // Ensure optional fields are set to null if not provided
+      counterpartyContact: insertContract.counterpartyContact || null,
+      counterpartyEmail: insertContract.counterpartyEmail || null,
+      counterpartyPhone: insertContract.counterpartyPhone || null,
+      value: insertContract.value || null,
+      currency: insertContract.currency || "USD",
+      autoRenew: insertContract.autoRenew || false,
+      renewalPeriod: insertContract.renewalPeriod || null,
+      noticePeriod: insertContract.noticePeriod || null,
+      contractFile: insertContract.contractFile || null,
+      notes: insertContract.notes || null,
+      paymentTerms: insertContract.paymentTerms || null,
+      paymentMilestones: insertContract.paymentMilestones || [],
+      createdBy: insertContract.createdBy || null,
+      updatedBy: insertContract.updatedBy || null
+    };
+    
+    this.contracts.set(id, contract);
+    return contract;
+  }
+  
+  async updateContract(id: number, contractData: Partial<InsertContract>): Promise<Contract | undefined> {
+    const existingContract = this.contracts.get(id);
+    if (!existingContract) return undefined;
+    
+    // If expiry date is changing, recalculate status if not manually set
+    if (contractData.expiryDate && !contractData.status) {
+      const today = new Date();
+      const expiryDate = new Date(contractData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        contractData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        contractData.status = "renewal_due";
+      } else {
+        contractData.status = "current";
+      }
+    }
+    
+    const updatedContract = { 
+      ...existingContract, 
+      ...contractData,
+      updatedAt: new Date()
+    };
+    
+    this.contracts.set(id, updatedContract);
+    return updatedContract;
+  }
+  
+  async deleteContract(id: number): Promise<boolean> {
+    return this.contracts.delete(id);
+  }
 }
 
 // Database implementation
@@ -1080,6 +1187,82 @@ export class DatabaseStorage implements IStorage {
   
   async deleteCertification(id: number): Promise<boolean> {
     const result = await db.delete(certifications).where(eq(certifications.id, id));
+    return !!result;
+  }
+  
+  // Contract methods
+  async getContract(id: number): Promise<Contract | undefined> {
+    const [contract] = await db.select().from(contracts).where(eq(contracts.id, id));
+    return contract || undefined;
+  }
+  
+  async getContractsByCompany(companyId: number): Promise<Contract[]> {
+    return await db.select().from(contracts).where(eq(contracts.companyId, companyId));
+  }
+  
+  async createContract(insertContract: InsertContract): Promise<Contract> {
+    const now = new Date();
+    
+    // Calculate contract status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertContract.status || "current";
+    
+    if (!insertContract.status && insertContract.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertContract.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const [contract] = await db.insert(contracts)
+      .values({
+        ...insertContract,
+        status,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
+    
+    return contract;
+  }
+  
+  async updateContract(id: number, contractData: Partial<InsertContract>): Promise<Contract | undefined> {
+    // If expiry date is changing, recalculate status if not manually set
+    if (contractData.expiryDate && !contractData.status) {
+      const today = new Date();
+      const expiryDate = new Date(contractData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        contractData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        contractData.status = "renewal_due";
+      } else {
+        contractData.status = "current";
+      }
+    }
+    
+    const [contract] = await db.update(contracts)
+      .set({
+        ...contractData,
+        updatedAt: new Date()
+      })
+      .where(eq(contracts.id, id))
+      .returning();
+    
+    return contract || undefined;
+  }
+  
+  async deleteContract(id: number): Promise<boolean> {
+    const result = await db.delete(contracts).where(eq(contracts.id, id));
     return !!result;
   }
 }
