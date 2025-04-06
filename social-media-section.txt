@@ -1,0 +1,111 @@
+{/* Social Media Card */}
+                <Card className="w-full mt-6">
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <Globe className="mr-2 h-5 w-5" />
+                        <span>Social Media Profiles</span>
+                      </div>
+                      {canEdit && (
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => setExpandSocialMedia(!expandSocialMedia)}
+                          type="button"
+                        >
+                          {expandSocialMedia ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
+                    </CardTitle>
+                    <CardDescription>
+                      Connect your organization's social media profiles
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className={`space-y-3 ${expandSocialMedia ? '' : 'hidden'}`}>
+                      <div className="flex items-center gap-2">
+                        <Linkedin className="h-4 w-4 text-neutral-500" />
+                        <FormField
+                          control={form.control}
+                          name="linkedin"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormControl>
+                                <Input placeholder="LinkedIn URL" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <X className="h-4 w-4 text-neutral-500" />
+                        <FormField
+                          control={form.control}
+                          name="twitter"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormControl>
+                                <Input placeholder="Twitter/X URL" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <Facebook className="h-4 w-4 text-neutral-500" />
+                        <FormField
+                          control={form.control}
+                          name="facebook"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormControl>
+                                <Input placeholder="Facebook URL" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <Instagram className="h-4 w-4 text-neutral-500" />
+                        <FormField
+                          control={form.control}
+                          name="instagram"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormControl>
+                                <Input placeholder="Instagram URL" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <SiTiktok className="h-4 w-4 text-neutral-500" />
+                        <FormField
+                          control={form.control}
+                          name="tiktok"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormControl>
+                                <Input placeholder="TikTok URL" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
