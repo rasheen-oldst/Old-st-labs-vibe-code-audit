@@ -344,9 +344,8 @@ export default function Contracts() {
   // Create contract mutation
   const createContractMutation = useMutation({
     mutationFn: async (formData: FormData) => {
-      const response = await apiRequest("POST", "/api/contracts", formData, {
-        processData: false,
-      });
+      console.log("Submitting contract form data:", formData);
+      const response = await apiRequest("POST", "/api/contracts", formData, true);
       return await response.json();
     },
     onSuccess: () => {
@@ -370,9 +369,8 @@ export default function Contracts() {
   // Update contract mutation
   const updateContractMutation = useMutation({
     mutationFn: async (data: { id: number; formData: FormData }) => {
-      const response = await apiRequest("PUT", `/api/contracts/${data.id}`, data.formData, {
-        processData: false,
-      });
+      console.log("Updating contract with ID:", data.id);
+      const response = await apiRequest("PUT", `/api/contracts/${data.id}`, data.formData, true);
       return await response.json();
     },
     onSuccess: () => {
@@ -399,9 +397,8 @@ export default function Contracts() {
       const formData = new FormData();
       formData.append("status", "archived");
       
-      const response = await apiRequest("PUT", `/api/contracts/${data.id}`, formData, {
-        processData: false,
-      });
+      console.log("Archiving contract with ID:", data.id);
+      const response = await apiRequest("PUT", `/api/contracts/${data.id}`, formData, true);
       return await response.json();
     },
     onSuccess: () => {
