@@ -160,11 +160,17 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
   ];
 
   // Additional navigation items only for administrators
-  const adminNavItems: NavItem[] = [];
+  const adminNavItems: NavItem[] = [
+    {
+      path: "/admin-portal",
+      label: "Master Admin Portal",
+      icon: <ChartBarBig className="h-5 w-5" />,
+    }
+  ];
 
   // Combine all nav items based on user role
   let navItems = [...baseNavItems];
-  if (user?.role === "administrator") {
+  if (user?.role === "administrator" && user?.username === "admin") {
     navItems = [...navItems, ...adminNavItems];
   }
 

@@ -10,6 +10,7 @@ import Documents from "@/pages/documents";
 import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
 import Settings from "@/pages/settings";
+import AdminPortal from "@/pages/admin-portal";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
 import { AuthProvider } from "./hooks/use-auth";
@@ -28,6 +29,7 @@ function Router() {
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
+      <ProtectedRoute path="/admin-portal" component={() => <Layout><AdminPortal /></Layout>} />
       <Route component={NotFound} />
     </Switch>
   );

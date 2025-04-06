@@ -96,6 +96,12 @@ export interface IStorage {
   getActivitiesByUser(userId: number): Promise<Activity[]>;
   createActivity(activity: InsertActivity): Promise<Activity>;
   
+  // Admin analytics methods
+  getAllUsers(): Promise<User[]>;
+  getUserCountByMonth(): Promise<{month: string, count: number}[]>;
+  getCompanyCountByMonth(): Promise<{month: string, count: number}[]>;
+  getLoginCountByMonth(): Promise<{month: string, count: number}[]>;
+  
   // Contract methods
   getContract(id: number): Promise<Contract | undefined>;
   getContractsByCompany(companyId: number): Promise<Contract[]>;
@@ -765,6 +771,60 @@ export class MemStorage implements IStorage {
   async deleteContract(id: number): Promise<boolean> {
     return this.contracts.delete(id);
   }
+  
+  // Admin analytics methods
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+  
+  async getUserCountByMonth(): Promise<{month: string, count: number}[]> {
+    const usersByMonth = new Map<string, number>();
+    
+    Array.from(this.users.values()).forEach(user => {
+      if (user.createdAt) {
+        const monthYear = `${user.createdAt.getFullYear()}-${String(user.createdAt.getMonth() + 1).padStart(2, '0')}`;
+        usersByMonth.set(monthYear, (usersByMonth.get(monthYear) || 0) + 1);
+      }
+    });
+    
+    return Array.from(usersByMonth.entries())
+      .map(([month, count]) => ({ month, count }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+  }
+  
+  async getCompanyCountByMonth(): Promise<{month: string, count: number}[]> {
+    const companiesByMonth = new Map<string, number>();
+    
+    // For memory storage, we don't have company creation dates, so we'll simulate it
+    Array.from(this.companies.values()).forEach((company, index) => {
+      // Simulate creation dates - distribute companies over the last 6 months
+      const date = new Date();
+      date.setMonth(date.getMonth() - (index % 6));
+      
+      const monthYear = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      companiesByMonth.set(monthYear, (companiesByMonth.get(monthYear) || 0) + 1);
+    });
+    
+    return Array.from(companiesByMonth.entries())
+      .map(([month, count]) => ({ month, count }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+  }
+  
+  async getLoginCountByMonth(): Promise<{month: string, count: number}[]> {
+    const loginsByMonth = new Map<string, number>();
+    
+    // For login data, we'll use session creation dates
+    Array.from(this.sessions.values()).forEach(session => {
+      if (session.createdAt) {
+        const monthYear = `${session.createdAt.getFullYear()}-${String(session.createdAt.getMonth() + 1).padStart(2, '0')}`;
+        loginsByMonth.set(monthYear, (loginsByMonth.get(monthYear) || 0) + 1);
+      }
+    });
+    
+    return Array.from(loginsByMonth.entries())
+      .map(([month, count]) => ({ month, count }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+  }
 }
 
 // Database implementation
@@ -1264,6 +1324,68 @@ export class DatabaseStorage implements IStorage {
   async deleteContract(id: number): Promise<boolean> {
     const result = await db.delete(contracts).where(eq(contracts.id, id));
     return !!result;
+  }
+  
+  // Admin analytics methods
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+  
+  async getUserCountByMonth(): Promise<{month: string, count: number}[]> {
+    // SQL query to get user count by month
+    const result = await db.execute<{ month: string, count: string }>(sql`
+      SELECT TO_CHAR(created_at, 'YYYY-MM') as month,
+             COUNT(*) as count
+      FROM users
+      GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+      ORDER BY month ASC
+    `);
+    
+    // Convert the result to the expected format
+    return result.map(row => ({
+      month: row.month,
+      count: parseInt(row.count, 10)
+    }));
+  }
+  
+  async getCompanyCountByMonth(): Promise<{month: string, count: number}[]> {
+    // Companies table doesn't have created_at, so we'll use the minimum created_at from users per company
+    const result = await db.execute<{ month: string, count: string }>(sql`
+      WITH company_creation AS (
+        SELECT company_id, MIN(created_at) as creation_date
+        FROM users
+        WHERE company_id IS NOT NULL
+        GROUP BY company_id
+      )
+      SELECT TO_CHAR(creation_date, 'YYYY-MM') as month,
+             COUNT(*) as count
+      FROM company_creation
+      GROUP BY TO_CHAR(creation_date, 'YYYY-MM')
+      ORDER BY month ASC
+    `);
+    
+    // Convert the result to the expected format
+    return result.map(row => ({
+      month: row.month,
+      count: parseInt(row.count, 10)
+    }));
+  }
+  
+  async getLoginCountByMonth(): Promise<{month: string, count: number}[]> {
+    // Use sessions table to track logins
+    const result = await db.execute<{ month: string, count: string }>(sql`
+      SELECT TO_CHAR(created_at, 'YYYY-MM') as month,
+             COUNT(*) as count
+      FROM sessions
+      GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+      ORDER BY month ASC
+    `);
+    
+    // Convert the result to the expected format
+    return result.map(row => ({
+      month: row.month,
+      count: parseInt(row.count, 10)
+    }));
   }
 }
 

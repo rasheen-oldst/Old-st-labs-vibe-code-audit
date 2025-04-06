@@ -105,10 +105,16 @@ function isAuthenticated(req: Request, res: Response, next: Function) {
 
 // Middleware to check user is an administrator
 function isAdmin(req: Request, res: Response, next: Function) {
-  if (req.isAuthenticated() && req.user.role === "administrator") {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  // Check if user is the master admin (id 1) or has administrator role
+  if (req.user && (req.user.id === 1 || req.user.role === 'administrator')) {
     return next();
   }
-  res.status(403).json({ message: "Forbidden: Administrator access required" });
+  
+  return res.status(403).json({ message: "Forbidden: Admin access required" });
 }
 
 // Middleware to check if user has at least user privileges (admin or user)
@@ -1474,6 +1480,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error serving file:", error);
       res.status(500).json({ message: "Failed to serve file" });
+    }
+  });
+
+  // Admin routes for analytics
+
+  // Get all users - admin only
+  app.get("/api/admin/users", isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Get user registration count by month - admin only
+  app.get("/api/admin/users/monthly", isAdmin, async (req, res) => {
+    try {
+      const usersByMonth = await storage.getUserCountByMonth();
+      res.json(usersByMonth);
+    } catch (error) {
+      console.error("Error fetching user statistics:", error);
+      res.status(500).json({ message: "Failed to fetch user statistics" });
+    }
+  });
+
+  // Get company registration count by month - admin only
+  app.get("/api/admin/companies/monthly", isAdmin, async (req, res) => {
+    try {
+      const companiesByMonth = await storage.getCompanyCountByMonth();
+      res.json(companiesByMonth);
+    } catch (error) {
+      console.error("Error fetching company statistics:", error);
+      res.status(500).json({ message: "Failed to fetch company statistics" });
+    }
+  });
+
+  // Get login count by month - admin only
+  app.get("/api/admin/logins/monthly", isAdmin, async (req, res) => {
+    try {
+      const loginsByMonth = await storage.getLoginCountByMonth();
+      res.json(loginsByMonth);
+    } catch (error) {
+      console.error("Error fetching login statistics:", error);
+      res.status(500).json({ message: "Failed to fetch login statistics" });
     }
   });
 
