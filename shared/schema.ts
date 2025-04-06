@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -253,12 +253,6 @@ export const insertInsuranceSchema = createInsertSchema(insurances).pick({
   status: true,
   createdBy: true,
   updatedBy: true
-}).transform((data) => {
-  // If expiryDate is a string, convert it to a Date object
-  if (typeof data.expiryDate === 'string') {
-    data.expiryDate = new Date(data.expiryDate);
-  }
-  return data;
 });
 
 // Define Director schema
@@ -310,12 +304,6 @@ export const insertCertificationSchema = createInsertSchema(certifications).pick
   status: true,
   createdBy: true,
   updatedBy: true,
-}).transform((data) => {
-  // If expiryDate is a string, convert it to a Date object
-  if (typeof data.expiryDate === 'string') {
-    data.expiryDate = new Date(data.expiryDate);
-  }
-  return data;
 });
 
 export type Director = z.infer<typeof directorSchema>;
