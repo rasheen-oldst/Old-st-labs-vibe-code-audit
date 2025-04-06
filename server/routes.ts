@@ -5,6 +5,9 @@ import { setupAuth } from "./auth";
 import { z } from "zod";
 import { randomBytes } from "crypto";
 import { sendInvitationEmail } from "./email";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
@@ -12,8 +15,54 @@ import {
   insertActivitySchema,
   insertUserSchema,
   insertInsuranceSchema,
+  insertCertificationSchema,
   User
 } from "@shared/schema";
+
+// Configure multer storage for file uploads
+const storage_config = multer.diskStorage({
+  destination: function (req, file, cb) {
+    // Determine the destination folder based on the endpoint
+    let destination = 'uploads/';
+    
+    if (req.path.includes('certifications')) {
+      destination += 'certifications/';
+    } else if (req.path.includes('insurances')) {
+      destination += 'insurances/';
+    } else {
+      destination += 'general/';
+    }
+    
+    // Create directory if it doesn't exist
+    fs.mkdirSync(destination, { recursive: true });
+    cb(null, destination);
+  },
+  filename: function (req, file, cb) {
+    // Generate a unique filename with timestamp and original extension
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const ext = path.extname(file.originalname);
+    cb(null, uniqueSuffix + ext);
+  }
+});
+
+// Create multer middleware for handling multipart/form-data
+const uploadMiddleware = multer({
+  storage: storage_config,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // Limit file size to 10MB
+  },
+  fileFilter: function (req, file, cb) {
+    // Accept only PDF files for certifications and insurances
+    if (req.path.includes('certifications') || req.path.includes('insurances')) {
+      if (file.mimetype === 'application/pdf') {
+        return cb(null, true);
+      }
+      return cb(new Error('Only PDF files are allowed for certifications and insurances'));
+    }
+    // Accept more file types for other uploads
+    cb(null, true);
+  }
+});
 
 // Middleware to check user authentication
 function isAuthenticated(req: Request, res: Response, next: Function) {
@@ -602,21 +651,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/certifications", isUser, async (req, res) => {
+  app.post("/api/certifications", isUser, uploadMiddleware.single('certificateFile'), async (req, res) => {
     try {
+      // Convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Get the uploaded file path if present
+      let filePath = null;
+      if (req.file) {
+        filePath = req.file.path;
+      }
+      
       // Create a certification record for the user's company
       const certificationData = {
-        ...req.body,
-        companyId: req.user.companyId,
-        createdBy: req.user.id,
-        updatedBy: req.user.id
+        ...parsedBody,
+        certificateFile: filePath,
+        companyId: req.user!.companyId,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id
       };
       
       const certification = await storage.createCertification(certificationData);
       
       // Log activity
       await storage.createActivity({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "created",
         details: `Added certification: ${certification.type} (${certification.issuer})`,
         entityType: "certification",
@@ -630,7 +692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put("/api/certifications/:id", isUser, async (req, res) => {
+  app.put("/api/certifications/:id", isUser, uploadMiddleware.single('certificateFile'), async (req, res) => {
     try {
       const certificationId = parseInt(req.params.id);
       const certification = await storage.getCertification(certificationId);
@@ -640,20 +702,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user has permission to update this certification
-      if (certification.companyId !== req.user.companyId) {
+      if (certification.companyId !== req.user!.companyId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to update this certification" });
       }
       
+      // Convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Handle the uploaded file if present
+      let updateData: any = {
+        ...parsedBody,
+        updatedBy: req.user!.id
+      };
+      
+      if (req.file) {
+        // Add the new file path to the update data
+        updateData.certificateFile = req.file.path;
+        
+        // Delete the old file if it exists
+        if (certification.certificateFile) {
+          try {
+            fs.unlinkSync(certification.certificateFile);
+          } catch (err) {
+            console.warn(`Failed to delete old certification file: ${certification.certificateFile}`, err);
+          }
+        }
+      }
+      
       // Update the certification
-      const updatedCertification = await storage.updateCertification(certificationId, {
-        ...req.body,
-        updatedBy: req.user.id
-      });
+      const updatedCertification = await storage.updateCertification(certificationId, updateData);
       
       if (updatedCertification) {
         // Log activity
         await storage.createActivity({
-          userId: req.user.id,
+          userId: req.user!.id,
           action: "updated",
           details: `Updated certification: ${updatedCertification.type} (${updatedCertification.issuer})`,
           entityType: "certification",
@@ -665,6 +750,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.status(500).json({ message: "Failed to update certification" });
     } catch (error) {
+      console.error("Error updating certification:", error);
       res.status(500).json({ message: "Failed to update certification" });
     }
   });
@@ -679,15 +765,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user has permission to delete this certification
-      if (certification.companyId !== req.user.companyId) {
+      if (certification.companyId !== req.user!.companyId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to delete this certification" });
+      }
+      
+      // Delete the file if it exists
+      if (certification.certificateFile) {
+        try {
+          fs.unlinkSync(certification.certificateFile);
+        } catch (err) {
+          console.warn(`Failed to delete certification file: ${certification.certificateFile}`, err);
+        }
       }
       
       await storage.deleteCertification(certificationId);
       
       // Log activity
       await storage.createActivity({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "deleted",
         details: `Deleted certification: ${certification.type} (${certification.issuer})`,
         entityType: "certification",
@@ -696,6 +791,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.sendStatus(204);
     } catch (error) {
+      console.error("Error deleting certification:", error);
       res.status(500).json({ message: "Failed to delete certification" });
     }
   });
@@ -976,6 +1072,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting user:", error);
       res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
+  // Static file serving routes
+  app.get("/api/files/:type/:filename", isAuthenticated, async (req, res) => {
+    try {
+      const { type, filename } = req.params;
+      
+      // Determine which folder to look in
+      let folderPath = "uploads/";
+      if (type === "certifications") {
+        folderPath += "certifications/";
+      } else if (type === "insurances") {
+        folderPath += "insurances/";
+      } else {
+        folderPath += "general/";
+      }
+      
+      // Construct the full file path
+      const filePath = path.join(folderPath, filename);
+      
+      // Check if the file exists
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // If it's a certification or insurance file, we need to check if the user has access
+      if (type === "certifications" || type === "insurances") {
+        // For certifications, we need to find the certification by file path
+        let entityId: number | null = null;
+        let entityCompanyId: number | null = null;
+        
+        if (type === "certifications") {
+          // Get all certifications for the user's company
+          const allCertifications = await storage.getCertificationsByCompany(req.user!.companyId!);
+          
+          // Find the certification with matching file path
+          const certification = allCertifications.find(cert => cert.certificateFile && cert.certificateFile.includes(filename));
+          
+          if (certification) {
+            entityId = certification.id;
+            entityCompanyId = certification.companyId;
+          }
+        } else if (type === "insurances") {
+          // For insurances, do the same check
+          const allInsurances = await storage.getInsurancesByCompany(req.user!.companyId!);
+          const insurance = allInsurances.find(ins => ins.certificateFile && ins.certificateFile.includes(filename));
+          
+          if (insurance) {
+            entityId = insurance.id;
+            entityCompanyId = insurance.companyId;
+          }
+        }
+        
+        // If the entity doesn't exist or doesn't belong to the user's company, deny access
+        if (!entityId || entityCompanyId !== req.user!.companyId) {
+          return res.status(403).json({ message: "Forbidden: You don't have access to this file" });
+        }
+      }
+      
+      // Set appropriate content type
+      if (filename.endsWith('.pdf')) {
+        res.setHeader('Content-Type', 'application/pdf');
+      } else if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) {
+        res.setHeader('Content-Type', 'image/jpeg');
+      } else if (filename.endsWith('.png')) {
+        res.setHeader('Content-Type', 'image/png');
+      }
+      
+      // Serve the file
+      res.sendFile(path.resolve(filePath));
+    } catch (error) {
+      console.error("Error serving file:", error);
+      res.status(500).json({ message: "Failed to serve file" });
     }
   });
 

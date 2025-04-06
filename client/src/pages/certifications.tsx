@@ -521,9 +521,10 @@ function CertificationCard({ certification, onEdit, onDelete, onArchive }: Certi
             </DialogHeader>
             <div className="flex-grow h-full">
               <PDFViewer
-                pdfData={certification.certificateFile}
+                pdfUrl={`/api/files/certifications/${certification.certificateFile?.split('/').pop()}`}
                 width="100%"
                 height="70vh"
+                fileName={`${certification.type} Certificate.pdf`}
               />
             </div>
           </DialogContent>
