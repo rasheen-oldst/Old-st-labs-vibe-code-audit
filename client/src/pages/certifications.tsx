@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Certification as CertificationType } from "@shared/schema";
@@ -492,6 +492,16 @@ export default function CertificationsPage() {
     refetchOnWindowFocus: true,
     staleTime: 0 // Always consider data stale to force refetch
   });
+
+  // Log certification data when it changes
+  useEffect(() => {
+    if (certifications && certifications.length > 0) {
+      console.log("Certifications API response:", certifications);
+      certifications.forEach((cert) => {
+        console.log(`Certification ${cert.id} complete data:`, cert);
+      });
+    }
+  }, [certifications]);
   
   // Delete mutation
   const deleteMutation = useMutation({

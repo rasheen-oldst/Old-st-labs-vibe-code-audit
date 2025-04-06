@@ -995,11 +995,26 @@ export class DatabaseStorage implements IStorage {
   // Certification methods
   async getCertification(id: number): Promise<Certification | undefined> {
     const [certification] = await db.select().from(certifications).where(eq(certifications.id, id));
+    
+    if (certification) {
+      // Extract the expiry date
+      if (certification.expiryDate) {
+        // Return as-is, no transformation needed
+        return certification;
+      }
+    }
+    
     return certification || undefined;
   }
   
   async getCertificationsByCompany(companyId: number): Promise<Certification[]> {
-    return await db.select().from(certifications).where(eq(certifications.companyId, companyId));
+    const result = await db.select().from(certifications).where(eq(certifications.companyId, companyId));
+    
+    // Log the raw results from the database
+    console.log("Raw certifications from database:", JSON.stringify(result, null, 2));
+    
+    // Return the certifications as-is, without any transformation
+    return result;
   }
   
   async createCertification(insertCertification: InsertCertification): Promise<Certification> {
