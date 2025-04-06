@@ -5,6 +5,7 @@ import Dashboard from "@/pages/dashboard";
 import CompanyProfile from "@/pages/company-profile";
 import Insurance from "@/pages/insurance";
 import Certifications from "@/pages/certifications";
+import Contracts from "@/pages/contracts";
 import Documents from "@/pages/documents";
 import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
@@ -22,6 +23,7 @@ function Router() {
       <ProtectedRoute path="/company" component={() => <Layout><CompanyProfile /></Layout>} />
       <ProtectedRoute path="/insurance" component={() => <Layout><Insurance /></Layout>} />
       <ProtectedRoute path="/certifications" component={() => <Layout><Certifications /></Layout>} />
+      <ProtectedRoute path="/contracts" component={() => <Layout><Contracts /></Layout>} />
       <ProtectedRoute path="/documents" component={() => <Layout><Documents /></Layout>} />
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />

@@ -1,0 +1,27 @@
+-- Table for managing business contracts
+CREATE TABLE IF NOT EXISTS contracts (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  counterparty_name TEXT NOT NULL,
+  counterparty_contact TEXT,
+  counterparty_email TEXT,
+  counterparty_phone TEXT,
+  start_date TIMESTAMP NOT NULL,
+  expiry_date TIMESTAMP NOT NULL,
+  value NUMERIC,
+  currency TEXT DEFAULT 'USD',
+  auto_renew BOOLEAN DEFAULT FALSE,
+  renewal_period INTEGER,
+  notice_period INTEGER,
+  contract_file TEXT,
+  notes TEXT,
+  payment_terms TEXT,
+  payment_milestones TEXT,
+  status TEXT DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now(),
+  created_by INTEGER,
+  updated_by INTEGER
+);

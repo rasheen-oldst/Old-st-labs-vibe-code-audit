@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
-import { Insurance, Certification } from "@shared/schema";
+import { Insurance, Certification, Contract } from "@shared/schema";
 import {
   Building,
   FileText,
@@ -17,6 +17,7 @@ import {
   Settings,
   Shield,
   AlertTriangle,
+  ScrollText,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -43,6 +44,12 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     queryKey: ["/api/certifications"],
     enabled: !!user,
   });
+  
+  // Fetch contracts to check for alerts
+  const { data: contracts } = useQuery<Contract[]>({
+    queryKey: ["/api/contracts"],
+    enabled: !!user,
+  });
 
   // Count insurances needing attention (renewal due or expired, but not archived)
   const alertInsurances = insurances?.filter(insurance => 
@@ -53,6 +60,17 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
   const alertCertifications = certifications?.filter(certification => 
     certification.status === "renewal_due" || certification.status === "expired"
   ) || [];
+  
+  // Calculate contracts needing attention (expiring soon or expired, but not archived)
+  const alertContracts = contracts?.filter(contract => {
+    if (contract.status === "archived") return false;
+    const today = new Date();
+    const expiryDate = new Date(contract.expiryDate);
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    
+    return expiryDate < today || expiryDate <= thirtyDaysFromNow;
+  }) || [];
 
   // Close sidebar on navigation in mobile view
   const handleNavigation = () => {
@@ -105,6 +123,17 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
         <Badge variant="destructive" className="flex items-center h-5 ml-2 px-1.5 py-0">
           <AlertTriangle className="h-3 w-3 mr-1" />
           {alertCertifications.length}
+        </Badge>
+      ) : undefined,
+    },
+    {
+      path: "/contracts",
+      label: "Contracts",
+      icon: <ScrollText className="h-5 w-5" />,
+      badge: alertContracts.length > 0 ? (
+        <Badge variant="destructive" className="flex items-center h-5 ml-2 px-1.5 py-0">
+          <AlertTriangle className="h-3 w-3 mr-1" />
+          {alertContracts.length}
         </Badge>
       ) : undefined,
     },
