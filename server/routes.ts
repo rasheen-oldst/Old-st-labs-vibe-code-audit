@@ -20,6 +20,34 @@ import {
   User
 } from "@shared/schema";
 
+/**
+ * Helper function to safely convert a string to a Date object
+ * @param dateString The date string to convert
+ * @param fieldName Name of the field for error reporting
+ * @param res Express Response object for returning errors
+ * @returns The Date object or null if conversion failed and response was sent
+ */
+function safelyConvertToDate(dateString: string, fieldName: string, res: Response): Date | null {
+  try {
+    if (!dateString) return null;
+    
+    const date = new Date(dateString);
+    // Validate that it's a valid date
+    if (isNaN(date.getTime())) {
+      console.error(`Invalid ${fieldName} format:`, dateString);
+      res.status(400).json({ message: `Invalid ${fieldName} format` });
+      return null;
+    }
+    
+    console.log(`Converted ${fieldName}:`, date);
+    return date;
+  } catch (error) {
+    console.error(`Error parsing ${fieldName}:`, error);
+    res.status(400).json({ message: `Error parsing ${fieldName}` });
+    return null;
+  }
+}
+
 // Configure multer storage for file uploads
 const storage_config = multer.diskStorage({
   destination: function (req, file, cb) {

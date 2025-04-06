@@ -482,12 +482,25 @@ export default function Contracts() {
         } else if (key === 'paymentMilestones' && value) {
           formData.append('paymentMilestones', JSON.stringify(value));
         } else if (key === 'startDate' || key === 'expiryDate') {
-          // Ensure we have a string representation of the date
+          // Ensure we have a proper ISO string representation of the date for the server
           if (value instanceof Date) {
-            formData.append(key, value.toISOString());
+            // Use toISOString() to ensure proper date format
+            const isoString = value.toISOString();
+            console.log(`Converting ${key} Date to ISO string:`, isoString);
+            formData.append(key, isoString);
           } else if (typeof value === 'string') {
-            formData.append(key, value);
+            // If it's already a string, try to ensure it's in ISO format
+            try {
+              const dateObj = new Date(value);
+              const isoString = dateObj.toISOString();
+              console.log(`Converting ${key} string to ISO string:`, isoString);
+              formData.append(key, isoString);
+            } catch (err) {
+              console.error(`Error converting ${key} string to date:`, err);
+              formData.append(key, value);
+            }
           } else {
+            console.warn(`Invalid ${key} value:`, value);
             formData.append(key, '');
           }
         } else if (key === 'autoRenew') {
@@ -541,12 +554,25 @@ export default function Contracts() {
       } else if (key === 'paymentMilestones' && value) {
         formData.append('paymentMilestones', JSON.stringify(value));
       } else if (key === 'startDate' || key === 'expiryDate') {
-        // Ensure we have a string representation of the date
+        // Ensure we have a proper ISO string representation of the date for the server
         if (value instanceof Date) {
-          formData.append(key, value.toISOString());
+          // Use toISOString() to ensure proper date format
+          const isoString = value.toISOString();
+          console.log(`Edit form: Converting ${key} Date to ISO string:`, isoString);
+          formData.append(key, isoString);
         } else if (typeof value === 'string') {
-          formData.append(key, value);
+          // If it's already a string, try to ensure it's in ISO format
+          try {
+            const dateObj = new Date(value);
+            const isoString = dateObj.toISOString();
+            console.log(`Edit form: Converting ${key} string to ISO string:`, isoString);
+            formData.append(key, isoString);
+          } catch (err) {
+            console.error(`Edit form: Error converting ${key} string to date:`, err);
+            formData.append(key, value);
+          }
         } else {
+          console.warn(`Edit form: Invalid ${key} value:`, value);
           formData.append(key, '');
         }
       } else if (key === 'autoRenew') {
