@@ -341,6 +341,60 @@ export default function CompanyProfile() {
                 <p className="text-sm text-muted-foreground">ID: {company.uniqueId || 'Loading...'}</p>
               </div>
             </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* First column */}
+              <div className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-medium text-neutral-500">Organisation Type</h4>
+                  <p>{company.organizationType || "—"}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-neutral-500">Industry</h4>
+                  <p>{company.industry || "—"}</p>
+                </div>
+              </div>
+              
+              {/* Second column */}
+              <div className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-medium text-neutral-500">Website</h4>
+                  <p>{company.website || "—"}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-neutral-500">Phone</h4>
+                  <p>{company.phone || "—"}</p>
+                </div>
+              </div>
+              
+              {/* Third column */}
+              <div className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-medium text-neutral-500">Address</h4>
+                  <p>
+                    {company.address ? (
+                      <>
+                        {company.address}
+                        {company.city && <>, {company.city}</>}
+                        {company.state && <>, {company.state}</>}
+                        {company.zipCode && <> {company.zipCode}</>}
+                        {company.country && <>, {company.country}</>}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+            
+            {/* Description (full width) */}
+            {company.description && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium text-neutral-500">Description</h4>
+                <p className="mt-1">{company.description}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
