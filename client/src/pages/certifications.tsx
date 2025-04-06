@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { format, differenceInDays, parseISO } from "date-fns";
+import { format, differenceInDays, parseISO, addYears } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -56,9 +56,26 @@ const certificationFormSchema = z.object({
 type CertificationFormValues = z.infer<typeof certificationFormSchema>;
 
 // Function to determine certification status based on expiration date
-function getStatusFromDate(expiryDateStr: string): "current" | "renewal_due" | "expired" {
+function getStatusFromDate(dateValue: string | Date | null): "current" | "renewal_due" | "expired" {
   try {
-    const expiryDate = parseISO(expiryDateStr);
+    if (!dateValue) {
+      // No date provided, default to expired
+      return "expired";
+    }
+    
+    let expiryDate: Date;
+    
+    if (typeof dateValue === "string") {
+      expiryDate = parseISO(dateValue);
+    } else {
+      expiryDate = dateValue;
+    }
+    
+    // Check if the date is valid
+    if (isNaN(expiryDate.getTime())) {
+      return "expired";
+    }
+    
     const today = new Date();
     const daysUntilExpiry = differenceInDays(expiryDate, today);
     
@@ -70,6 +87,7 @@ function getStatusFromDate(expiryDateStr: string): "current" | "renewal_due" | "
       return "current";
     }
   } catch (error) {
+    console.error("Error calculating status from date:", error);
     // If date parsing fails, default to expired
     return "expired";
   }
@@ -704,19 +722,42 @@ export default function CertificationsPage() {
                 let expiryDate: Date;
                 let daysUntilExpiry = 0;
                 
+                // Use a safer approach to handle the date
                 try {
                   if (!certification.expiryDate) {
-                    expiryDate = new Date(); // Default to today if no date
+                    // If there's no expiry date at all, use a default date in the future
+                    // to avoid showing as expired
+                    const futureDate = new Date();
+                    futureDate.setFullYear(futureDate.getFullYear() + 1);
+                    expiryDate = futureDate;
                   } else if (certification.expiryDate instanceof Date) {
+                    // If it's already a Date object, use it directly
                     expiryDate = certification.expiryDate;
                   } else {
-                    expiryDate = parseISO(String(certification.expiryDate));
+                    // Handle string date from API - could be ISO format or other
+                    const dateStr = String(certification.expiryDate);
+                    
+                    if (dateStr.includes('T')) {
+                      // Looks like an ISO format date
+                      expiryDate = parseISO(dateStr);
+                    } else {
+                      // Try regular date parsing
+                      expiryDate = new Date(dateStr);
+                    }
+                    
+                    // Validate the parsed date
+                    if (isNaN(expiryDate.getTime())) {
+                      throw new Error(`Invalid date format: ${dateStr}`);
+                    }
                   }
                   
+                  // Calculate days until expiry (positive if date is in future, negative if in past)
                   daysUntilExpiry = differenceInDays(expiryDate, new Date());
                 } catch (error) {
-                  console.error("Error parsing date:", error);
-                  expiryDate = new Date(); // Default to today if parsing error
+                  console.error("Error parsing date for certification:", certification.id, error);
+                  // In case of parsing error, use today's date
+                  expiryDate = new Date();
+                  daysUntilExpiry = 0;
                 }
                 
                 // Determine status badge
@@ -751,6 +792,11 @@ export default function CertificationsPage() {
                       {daysUntilExpiry <= 0 && (
                         <div className="text-xs text-red-600 font-medium">
                           Expired
+                        </div>
+                      )}
+                      {certification.status === "archived" && (
+                        <div className="text-xs text-neutral-600 font-medium">
+                          Archived
                         </div>
                       )}
                     </TableCell>
