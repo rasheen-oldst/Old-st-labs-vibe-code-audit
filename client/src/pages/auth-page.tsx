@@ -57,6 +57,8 @@ export default function AuthPage() {
   const [activeTab, setActiveTab] = useState<string>("login");
   const [invitationMode, setInvitationMode] = useState<boolean>(false);
   const [invitationToken, setInvitationToken] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   // Parse the URL search params to extract token if present
   useEffect(() => {
@@ -70,12 +72,54 @@ export default function AuthPage() {
     }
   }, [search]);
 
+  // Clear form errors when switching tabs
+  useEffect(() => {
+    setFormError(null);
+    setLoginError(null);
+  }, [activeTab]);
+
   // Redirect if already logged in
   useEffect(() => {
     if (user) {
       setLocation("/");
     }
   }, [user, setLocation]);
+  
+  // Handle login errors
+  useEffect(() => {
+    if (loginMutation.error) {
+      const errorMessage = loginMutation.error.message;
+      setLoginError(errorMessage);
+      
+      if (errorMessage.includes('Invalid credentials')) {
+        loginForm.setError('password', { 
+          type: 'manual', 
+          message: 'Username or password is incorrect' 
+        });
+      }
+    }
+  }, [loginMutation.error]);
+  
+  // Handle registration errors
+  useEffect(() => {
+    if (registerMutation.error) {
+      const errorMessage = registerMutation.error.message;
+      setFormError(errorMessage);
+      
+      // Set specific form errors
+      if (errorMessage.includes('Username already exists')) {
+        registerForm.setError('username', { 
+          type: 'manual', 
+          message: 'This username is already taken. Please choose another one.' 
+        });
+      } else if (errorMessage.includes('Email address is already in use')) {
+        registerForm.setError('email', { 
+          type: 'manual', 
+          message: 'This email is already registered. Please use another email address.' 
+        });
+      }
+    }
+  }, [registerMutation.error]);
 
   // Login form
   const loginForm = useForm<LoginFormValues>({
@@ -149,6 +193,20 @@ export default function AuthPage() {
                   <CardDescription>
                     Login to access your business operations dashboard
                   </CardDescription>
+                  
+                  {loginError && (
+                    <Alert className="mt-4 bg-red-50 border-red-200">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                      </svg>
+                      <AlertTitle className="text-red-700">Login Error</AlertTitle>
+                      <AlertDescription className="text-red-600">
+                        {loginError}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </CardHeader>
                 <CardContent>
                   <Form {...loginForm}>
@@ -228,6 +286,20 @@ export default function AuthPage() {
                       <AlertTitle className="text-blue-700">Invitation Detected</AlertTitle>
                       <AlertDescription className="text-blue-600">
                         You're creating an account from an invitation. Your account will be automatically connected to your organization.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  
+                  {formError && (
+                    <Alert className="mt-4 bg-red-50 border-red-200">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                      </svg>
+                      <AlertTitle className="text-red-700">Registration Error</AlertTitle>
+                      <AlertDescription className="text-red-600">
+                        {formError}
                       </AlertDescription>
                     </Alert>
                   )}
