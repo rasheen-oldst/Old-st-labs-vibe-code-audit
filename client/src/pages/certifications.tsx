@@ -412,125 +412,39 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
   );
 }
 
-type CertificationCardProps = {
-  certification: CertificationType;
-  onEdit: () => void;
-  onDelete: () => void;
-  onArchive: () => void;
-};
-
-function CertificationCard({ certification, onEdit, onDelete, onArchive }: CertificationCardProps) {
-  const [showPdf, setShowPdf] = useState(false);
-  
-  // Get days until expiry
-  const daysUntilExpiry = certification.expiryDate ? 
-    differenceInDays(new Date(certification.expiryDate), new Date()) : 0;
-  
-  // Format date
-  const formattedDate = certification.expiryDate ? 
-    format(new Date(certification.expiryDate), 'MMM d, yyyy') : 'No date provided';
+// Certificate Viewer Dialog Component
+function CertificateViewerDialog({ 
+  isOpen, 
+  onClose, 
+  certification 
+}: { 
+  isOpen: boolean; 
+  onClose: () => void; 
+  certification: CertificationType | null 
+}) {
+  if (!certification || !isOpen) return null;
   
   return (
-    <>
-      <Card className="h-full flex flex-col">
-        <CardHeader className="pb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <CardTitle className="text-lg font-medium">{certification.type}</CardTitle>
-              <CardDescription>{certification.issuer}</CardDescription>
-            </div>
-            <StatusBadge status={certification.status} />
-          </div>
-        </CardHeader>
-        <CardContent className="flex-grow pb-2">
-          <div className="space-y-3">
-            {certification.certificationNumber && (
-              <div className="flex items-center text-sm">
-                <Clipboard className="h-4 w-4 mr-2 text-neutral-500" />
-                <span className="font-medium mr-2">Cert Number:</span>
-                {certification.certificationNumber}
-              </div>
-            )}
-            <div className="flex items-center text-sm">
-              <CalendarClock className="h-4 w-4 mr-2 text-neutral-500" />
-              <span className="font-medium mr-2">Expires:</span>
-              {formattedDate}
-              {daysUntilExpiry >= 0 && daysUntilExpiry <= 30 && (
-                <Badge variant="outline" className="ml-2 bg-yellow-50 text-yellow-800 border-yellow-300">
-                  {daysUntilExpiry} days left
-                </Badge>
-              )}
-              {daysUntilExpiry < 0 && (
-                <Badge variant="destructive" className="ml-2">
-                  Expired
-                </Badge>
-              )}
-            </div>
-            {certification.certificateFile && (
-              <div className="flex items-center mt-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="mr-2"
-                  onClick={() => setShowPdf(true)}
-                >
-                  <Eye className="h-4 w-4 mr-1" />
-                  View
-                </Button>
-                <a 
-                  href={certification.certificateFile} 
-                  download={`${certification.type}_${certification.issuer}_certificate.pdf`}
-                  className="inline-flex"
-                >
-                  <Button variant="outline" size="sm">
-                    <Download className="h-4 w-4 mr-1" />
-                    Download
-                  </Button>
-                </a>
-              </div>
-            )}
-          </div>
-        </CardContent>
-        <CardFooter className="pt-2 border-t flex justify-between">
-          <Button variant="ghost" size="sm" onClick={onArchive}>
-            <ArchiveIcon className="h-4 w-4 mr-1" />
-            Archive
-          </Button>
-          <div>
-            <Button variant="ghost" size="sm" className="text-red-500" onClick={onDelete}>
-              <Trash2 className="h-4 w-4 mr-1" />
-              Delete
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onEdit}>
-              <Edit className="h-4 w-4 mr-1" />
-              Edit
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-      
-      {/* PDF Viewer Dialog */}
-      {showPdf && certification.certificateFile && (
-        <Dialog open={showPdf} onOpenChange={setShowPdf}>
-          <DialogContent className="max-w-4xl h-[80vh]">
-            <DialogHeader>
-              <DialogTitle>Certificate Preview</DialogTitle>
-              <DialogDescription>
-                {certification.type} issued by {certification.issuer}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex-grow h-full">
-              <PDFViewer
-                pdfUrl={`/api/files/certifications/${certification.certificateFile?.split('/').pop()}`}
-                width="100%"
-                height="70vh"
-                fileName={`${certification.type} Certificate.pdf`}
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-4xl h-[80vh]">
+        <DialogHeader>
+          <DialogTitle>Certificate Preview</DialogTitle>
+          <DialogDescription>
+            {certification.type} issued by {certification.issuer}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex-grow h-full">
+          {certification.certificateFile && (
+            <PDFViewer
+              pdfUrl={`/api/files/certifications/${certification.certificateFile.split('/').pop()}`}
+              width="100%"
+              height="70vh"
+              fileName={`${certification.type} Certificate.pdf`}
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -541,6 +455,7 @@ export default function CertificationsPage() {
   const [editingCertification, setEditingCertification] = useState<CertificationType | null>(null);
   const [deletingCertification, setDeletingCertification] = useState<CertificationType | null>(null);
   const [archivingCertification, setArchivingCertification] = useState<CertificationType | null>(null);
+  const [viewingCertification, setViewingCertification] = useState<CertificationType | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -667,68 +582,178 @@ export default function CertificationsPage() {
         </Button>
       </div>
       
-      {/* Search and filters */}
-      <div className="mb-6 flex flex-col lg:flex-row justify-between gap-4">
-        <div className="flex items-center w-full lg:w-auto">
-          <div className="relative w-full lg:w-80">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-neutral-500" />
-            <Input 
-              className="pl-10"
-              placeholder="Search certifications..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+      {/* Tab filters */}
+      <div className="mb-6">
+        <div className="inline-flex items-center rounded-lg shadow-sm border p-1 mb-4">
+          <Button 
+            variant={activeTab === "all" ? "default" : "ghost"}
+            className="rounded-md"
+            onClick={() => setActiveTab("all")}
+          >
+            All {certifications && <Badge className="ml-1" variant="outline">{certifications.length}</Badge>}
+          </Button>
+          <Button 
+            variant={activeTab === "current" ? "default" : "ghost"}
+            className="rounded-md"
+            onClick={() => setActiveTab("current")}
+          >
+            Current {certifications && <Badge className="ml-1" variant="outline">{certifications?.filter(c => c.status === "current").length}</Badge>}
+          </Button>
+          <Button 
+            variant={activeTab === "renewal" ? "default" : "ghost"}
+            className="rounded-md"
+            onClick={() => setActiveTab("renewal")}
+          >
+            Renewal Due {certifications && <Badge className="ml-1" variant="outline">{certifications?.filter(c => c.status === "renewal_due").length}</Badge>}
+          </Button>
+          <Button 
+            variant={activeTab === "expired" ? "default" : "ghost"}
+            className="rounded-md"
+            onClick={() => setActiveTab("expired")}
+          >
+            Expired {certifications && <Badge className="ml-1" variant="outline">{certifications?.filter(c => c.status === "expired").length}</Badge>}
+          </Button>
+          <Button 
+            variant={activeTab === "archived" ? "default" : "ghost"}
+            className="rounded-md"
+            onClick={() => setActiveTab("archived")}
+          >
+            Archived {certifications && <Badge className="ml-1" variant="outline">{certifications?.filter(c => c.status === "archived").length}</Badge>}
+          </Button>
         </div>
         
-        <div className="flex items-center">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="current">Current</TabsTrigger>
-              <TabsTrigger value="renewal">Renewal Due</TabsTrigger>
-              <TabsTrigger value="expired">Expired</TabsTrigger>
-              <TabsTrigger value="archived">Archived</TabsTrigger>
-            </TabsList>
-          </Tabs>
+        <div className="relative mb-4 max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-neutral-500" />
+          <Input 
+            className="pl-10"
+            placeholder="Search certifications..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
         </div>
       </div>
       
-      {/* Certification cards */}
+      {/* Certification table */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(3)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-6 w-3/4 mb-2" />
-                <Skeleton className="h-4 w-1/2" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-4 w-3/4 mb-2" />
-                <Skeleton className="h-4 w-1/2" />
-              </CardContent>
-              <CardFooter>
-                <Skeleton className="h-8 w-full" />
-              </CardFooter>
-            </Card>
-          ))}
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Certification Type</TableHead>
+                <TableHead>Issuer</TableHead>
+                <TableHead>Certification Number</TableHead>
+                <TableHead>Expires</TableHead>
+                <TableHead>Certificate</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...Array(3)].map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-24" /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       ) : error ? (
         <div className="bg-red-50 p-4 rounded-md text-red-800">
           <p>Error loading certifications. Please try again later.</p>
         </div>
       ) : filteredCertifications && filteredCertifications.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCertifications.map((certification) => (
-            <CertificationCard
-              key={certification.id}
-              certification={certification}
-              onEdit={() => handleEdit(certification)}
-              onDelete={() => handleDelete(certification)}
-              onArchive={() => handleArchive(certification)}
-            />
-          ))}
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Certification Type</TableHead>
+                <TableHead>Issuer</TableHead>
+                <TableHead>Certification Number</TableHead>
+                <TableHead>Expires</TableHead>
+                <TableHead>Certificate</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredCertifications.map((certification) => {
+                // Calculate days until expiry
+                const expiryDate = certification.expiryDate instanceof Date 
+                  ? certification.expiryDate 
+                  : parseISO(certification.expiryDate as unknown as string);
+                const daysUntilExpiry = differenceInDays(expiryDate, new Date());
+                
+                // Determine status badge
+                let statusBadge;
+                if (certification.status === "current") {
+                  statusBadge = <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle className="h-3 w-3 mr-1" /> Current</Badge>;
+                } else if (certification.status === "renewal_due") {
+                  statusBadge = <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100"><AlertTriangle className="h-3 w-3 mr-1" /> Renewal Due</Badge>;
+                } else if (certification.status === "expired") {
+                  statusBadge = <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><AlertTriangle className="h-3 w-3 mr-1" /> Expired</Badge>;
+                } else if (certification.status === "archived") {
+                  statusBadge = <Badge className="bg-neutral-100 text-neutral-800 hover:bg-neutral-100"><ArchiveIcon className="h-3 w-3 mr-1" /> Archived</Badge>;
+                }
+                
+                return (
+                  <TableRow key={certification.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        {statusBadge}
+                        <span>{certification.type}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{certification.issuer}</TableCell>
+                    <TableCell>{certification.certificationNumber || "-"}</TableCell>
+                    <TableCell>
+                      {format(expiryDate, "MMM d, yyyy")}
+                      {daysUntilExpiry <= 30 && daysUntilExpiry > 0 && (
+                        <div className="text-xs text-yellow-600 font-medium">
+                          {daysUntilExpiry} days left
+                        </div>
+                      )}
+                      {daysUntilExpiry <= 0 && (
+                        <div className="text-xs text-red-600 font-medium">
+                          Expired
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {certification.certificateFile ? (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => setViewingCertification(certification)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" /> View
+                        </Button>
+                      ) : (
+                        <Badge variant="outline">No file</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="icon" onClick={() => handleEdit(certification)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        {certification.status !== "archived" && (
+                          <Button variant="outline" size="icon" onClick={() => handleArchive(certification)}>
+                            <ArchiveIcon className="h-4 w-4" />
+                          </Button>
+                        )}
+                        <Button variant="outline" size="icon" onClick={() => handleDelete(certification)}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       ) : (
         <div className="text-center py-12 bg-neutral-50 rounded-lg">
@@ -819,6 +844,13 @@ export default function CertificationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      {/* Certificate Viewer Dialog */}
+      <CertificateViewerDialog
+        isOpen={!!viewingCertification}
+        onClose={() => setViewingCertification(null)}
+        certification={viewingCertification}
+      />
     </div>
   );
 }
