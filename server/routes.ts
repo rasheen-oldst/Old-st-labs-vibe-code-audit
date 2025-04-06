@@ -681,9 +681,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         filePath = req.file.path;
       }
       
+      // Ensure status is a valid enum value
+      let status: "current" | "renewal_due" | "expired" | "archived";
+      if (parsedBody.status === "current" || parsedBody.status === "renewal_due" || 
+          parsedBody.status === "expired" || parsedBody.status === "archived") {
+        status = parsedBody.status;
+      } else {
+        // Default to current if invalid status
+        status = "current";
+      }
+      
       // Create a certification record for the user's company
       const certificationData = {
         ...parsedBody,
+        status, // Use the validated status
         certificateFile: filePath,
         companyId: req.user!.companyId,
         createdBy: req.user!.id,
@@ -744,8 +755,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Handle the uploaded file if present
+      // Ensure status is a valid enum value
+      let status: "current" | "renewal_due" | "expired" | "archived";
+      if (parsedBody.status === "current" || parsedBody.status === "renewal_due" || 
+          parsedBody.status === "expired" || parsedBody.status === "archived") {
+        status = parsedBody.status;
+      } else {
+        // Default to current if invalid status
+        status = "current";
+      }
+      
       let updateData: any = {
         ...parsedBody,
+        status, // Use the validated status
         updatedBy: req.user!.id
       };
       

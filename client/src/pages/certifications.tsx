@@ -125,8 +125,11 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
     resolver: zodResolver(certificationFormSchema),
     defaultValues: initialData 
       ? {
-          ...initialData,
+          type: initialData.type || '',
+          issuer: initialData.issuer || '',
+          certificationNumber: initialData.certificationNumber || '',
           expiryDate: initialData.expiryDate ? format(new Date(initialData.expiryDate), 'yyyy-MM-dd') : '',
+          status: initialData.status || 'current',
         } 
       : {
           type: '',
@@ -295,6 +298,14 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
                     <Input
                       type="date"
                       {...field}
+                      onChange={(e) => {
+                        field.onChange(e.target.value);
+                        // Also update the status based on the new date
+                        if (e.target.value) {
+                          const newStatus = getStatusFromDate(e.target.value);
+                          form.setValue('status', newStatus);
+                        }
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -490,10 +501,21 @@ export default function CertificationsPage() {
   // Archive mutation
   const archiveMutation = useMutation({
     mutationFn: async (certification: CertificationType) => {
-      await apiRequest('PUT', `/api/certifications/${certification.id}`, {
-        ...certification,
-        status: 'archived'
-      });
+      const formData = new FormData();
+      
+      // Add necessary fields to the form data
+      formData.append('type', certification.type);
+      formData.append('issuer', certification.issuer);
+      formData.append('certificationNumber', certification.certificationNumber || '');
+      formData.append('expiryDate', certification.expiryDate ? new Date(certification.expiryDate).toISOString() : '');
+      formData.append('status', 'archived');
+      
+      // Include the certificate file if it exists
+      if (certification.certificateFile) {
+        formData.append('certificateFile', certification.certificateFile);
+      }
+      
+      await apiRequest('PUT', `/api/certifications/${certification.id}`, formData, true);
     },
     onSuccess: () => {
       toast({

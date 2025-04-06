@@ -310,6 +310,12 @@ export const insertCertificationSchema = createInsertSchema(certifications).pick
   status: true,
   createdBy: true,
   updatedBy: true,
+}).transform((data) => {
+  // If expiryDate is a string, convert it to a Date object
+  if (typeof data.expiryDate === 'string') {
+    data.expiryDate = new Date(data.expiryDate);
+  }
+  return data;
 });
 
 export type Director = z.infer<typeof directorSchema>;
