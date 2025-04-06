@@ -32,7 +32,7 @@ const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/web
 
 const companyFormSchema = insertCompanySchema.extend({
   directors: z.array(directorSchema).default([]),
-  twitter: z.string().optional(),
+  twitter: z.string().optional().nullable().transform(val => val || ""),
   logoFile: z
     .instanceof(File)
     .refine((file) => file.size <= MAX_FILE_SIZE, {
@@ -43,7 +43,24 @@ const companyFormSchema = insertCompanySchema.extend({
     })
     .optional()
     .nullable(),
-}).partial();
+}).partial().transform(data => ({
+  ...data,
+  name: data.name || "",
+  organizationType: data.organizationType || "",
+  description: data.description || "",
+  industry: data.industry || "",
+  website: data.website || "",
+  phone: data.phone || "",
+  address: data.address || "",
+  city: data.city || "",
+  state: data.state || "",
+  zipCode: data.zipCode || "",
+  country: data.country || "",
+  linkedin: data.linkedin || "",
+  facebook: data.facebook || "",
+  instagram: data.instagram || "",
+  tiktok: data.tiktok || "",
+}));
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
@@ -104,7 +121,7 @@ export default function OrganisationProfile() {
     defaultValues: {
       uniqueId: "",
       name: "",
-      organizationType: undefined,
+      organizationType: "",
       description: "",
       industry: "",
       website: "",
@@ -138,7 +155,7 @@ export default function OrganisationProfile() {
       const formData: CompanyFormValues = {
         uniqueId: company.uniqueId || "",
         name: company.name || "",
-        organizationType: company.organizationType || undefined,
+        organizationType: company.organizationType || "",
         description: company.description || "",
         industry: company.industry || "",
         website: company.website || "",
@@ -487,7 +504,7 @@ export default function OrganisationProfile() {
       
       {/* Collapsible Form Cards */}
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="w-full max-w-full">
           {/* Organisation Information Form */}
           <Card className={`mb-4 w-full ${expandOrgInfo ? "" : "hover:bg-accent/40 h-14"}`}>
             <CardHeader 
@@ -581,7 +598,7 @@ export default function OrganisationProfile() {
                           <FormLabel>Organisation Type</FormLabel>
                           <Select
                             onValueChange={field.onChange}
-                            defaultValue={field.value}
+                            value={field.value || ""}
                             disabled={!canEdit}
                           >
                             <FormControl>
@@ -1043,33 +1060,41 @@ export default function OrganisationProfile() {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium">Current Directors</h4>
-                      {form.getValues("directors")?.length > 0 ? (
-                        <div className="space-y-2">
-                          {form.getValues("directors").map((director, index) => (
-                            <div key={index} className="flex justify-between items-center p-2 border rounded-md">
-                              <div className="flex items-center gap-2">
-                                <UserRound className="h-4 w-4 text-neutral-400" />
-                                <div>
-                                  <p className="text-sm font-medium">{director.name}</p>
-                                  <p className="text-xs text-neutral-500">{director.email}</p>
-                                </div>
+                      <FormField
+                        control={form.control}
+                        name="directors"
+                        render={({ field }) => (
+                          <>
+                            {field.value && field.value.length > 0 ? (
+                              <div className="space-y-2">
+                                {field.value.map((director, index) => (
+                                  <div key={index} className="flex justify-between items-center p-2 border rounded-md">
+                                    <div className="flex items-center gap-2">
+                                      <UserRound className="h-4 w-4 text-neutral-400" />
+                                      <div>
+                                        <p className="text-sm font-medium">{director.name}</p>
+                                        <p className="text-xs text-neutral-500">{director.email}</p>
+                                      </div>
+                                    </div>
+                                    {canEdit && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeDirector(index)}
+                                        type="button"
+                                      >
+                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                ))}
                               </div>
-                              {canEdit && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => removeDirector(index)}
-                                  type="button"
-                                >
-                                  <Trash2 className="h-4 w-4 text-red-500" />
-                                </Button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">No directors added yet.</p>
-                      )}
+                            ) : (
+                              <p className="text-sm text-muted-foreground">No directors added yet.</p>
+                            )}
+                          </>
+                        )}
+                      />
                     </div>
                     
                     {canEdit && (
