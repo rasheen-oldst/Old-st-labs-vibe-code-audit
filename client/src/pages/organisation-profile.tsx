@@ -489,7 +489,7 @@ export default function OrganisationProfile() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           {/* Organisation Information Form */}
-          <Card className={`mb-4 ${expandOrgInfo ? "" : "hover:bg-accent/40"}`}>
+          <Card className={`mb-4 w-full ${expandOrgInfo ? "" : "hover:bg-accent/40 h-14"}`}>
             <CardHeader 
               className={`cursor-pointer ${expandOrgInfo ? "pb-3" : "pb-2"}`}
               onClick={() => setExpandOrgInfo(!expandOrgInfo)}
@@ -697,7 +697,7 @@ export default function OrganisationProfile() {
           </Card>
           
           {/* Company Address Form */}
-          <Card className={`mb-4 ${expandAddress ? "" : "hover:bg-accent/40"}`}>
+          <Card className={`mb-4 w-full ${expandAddress ? "" : "hover:bg-accent/40 h-14"}`}>
             <CardHeader 
               className={`cursor-pointer ${expandAddress ? "pb-3" : "pb-2"}`}
               onClick={() => setExpandAddress(!expandAddress)}
@@ -705,7 +705,7 @@ export default function OrganisationProfile() {
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center">
                   <MapPin className="mr-2 h-5 w-5" />
-                  <span>Company Address</span>
+                  <span>Organisation Address</span>
                 </div>
                 {canEdit && (
                   <Button 
@@ -838,7 +838,7 @@ export default function OrganisationProfile() {
           </Card>
           
           {/* Social Media Form */}
-          <Card className={`mb-4 ${expandSocialMedia ? "" : "hover:bg-accent/40"}`}>
+          <Card className={`mb-4 w-full ${expandSocialMedia ? "" : "hover:bg-accent/40 h-14"}`}>
             <CardHeader 
               className={`cursor-pointer ${expandSocialMedia ? "pb-3" : "pb-2"}`}
               onClick={() => setExpandSocialMedia(!expandSocialMedia)}
@@ -1003,7 +1003,7 @@ export default function OrganisationProfile() {
           
           {/* Directors Form - Only for Limited Companies */}
           {company && company.organizationType === "Limited Company" && (
-            <Card className={`mb-4 ${expandDirectors ? "" : "hover:bg-accent/40"}`}>
+            <Card className={`mb-4 w-full ${expandDirectors ? "" : "hover:bg-accent/40 h-14"}`}>
               <CardHeader 
                 className={`cursor-pointer ${expandDirectors ? "pb-3" : "pb-2"}`}
                 onClick={() => setExpandDirectors(!expandDirectors)}
