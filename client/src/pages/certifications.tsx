@@ -560,7 +560,7 @@ export default function CertificationsPage() {
   });
   
   // Filter certifications
-  const filteredCertifications = certifications?.filter((certification) => {
+  const filteredCertifications = certifications?.filter((certification: CertificationType) => {
     // Skip archived certifications unless explicitly showing them
     if (!showArchived && certification.status === "archived") return false;
     
@@ -718,50 +718,29 @@ export default function CertificationsPage() {
             </TableHeader>
             <TableBody>
               {filteredCertifications.map((certification) => {
+                // Log the entire certification object to see all properties
+                console.log(`Certification ${certification.id} complete data:`, certification);
+                
                 // Calculate days until expiry
                 let expiryDate: Date;
                 let daysUntilExpiry = 0;
                 
                 // Use a safer approach to handle the date
                 try {
-                  if (!certification.expiryDate) {
-                    // If there's no expiry date at all, use a default date in the future
-                    // to avoid showing as expired
-                    const futureDate = new Date();
-                    futureDate.setFullYear(futureDate.getFullYear() + 1);
-                    expiryDate = futureDate;
-                  } else if (certification.expiryDate instanceof Date) {
-                    // If it's already a Date object, use it directly
-                    expiryDate = certification.expiryDate;
-                  } else {
-                    // Handle string date from API - could be ISO format or other
-                    const dateStr = String(certification.expiryDate);
-                    
-                    // Debug log to see what's coming from the API
-                    console.log(`Raw expiry date from API for ${certification.type}:`, certification.expiryDate, 
-                                `Type:`, typeof certification.expiryDate);
-                    
-                    if (dateStr.includes('T')) {
-                      // Looks like an ISO format date
-                      expiryDate = parseISO(dateStr);
-                    } else {
-                      // Try regular date parsing
-                      expiryDate = new Date(dateStr);
-                    }
-                    
-                    console.log(`Parsed date for ${certification.type}:`, expiryDate);
-                    
-                    // Validate the parsed date
-                    if (isNaN(expiryDate.getTime())) {
-                      throw new Error(`Invalid date format: ${dateStr}`);
-                    }
+                  // All certifications must have a valid expiryDate
+                  // Convert the expiryDate to a Date object regardless of format
+                  expiryDate = new Date(certification.expiryDate);
+                  
+                  // Validate the parsed date
+                  if (isNaN(expiryDate.getTime())) {
+                    throw new Error(`Invalid date format for certification ${certification.id}: ${certification.expiryDate}`);
                   }
                   
                   // Calculate days until expiry (positive if date is in future, negative if in past)
                   daysUntilExpiry = differenceInDays(expiryDate, new Date());
                 } catch (error) {
                   console.error("Error parsing date for certification:", certification.id, error);
-                  // In case of parsing error, use today's date
+                  // In case of parsing error, use today's date as fallback
                   expiryDate = new Date();
                   daysUntilExpiry = 0;
                 }
