@@ -659,6 +659,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
       }
       
+      // Calculate status based on expiry date if status not explicitly set
+      // or if not archived
+      if (parsedBody.expiryDate && parsedBody.status !== 'archived') {
+        const today = new Date();
+        const expiryDate = new Date(parsedBody.expiryDate);
+        const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry < 0) {
+          parsedBody.status = 'expired';
+        } else if (daysUntilExpiry <= 30) {
+          parsedBody.status = 'renewal_due';
+        } else {
+          parsedBody.status = 'current';
+        }
+      }
+      
       // Get the uploaded file path if present
       let filePath = null;
       if (req.file) {
@@ -710,6 +726,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let parsedBody = { ...req.body };
       if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Calculate status based on expiry date if not archived
+      if (parsedBody.expiryDate && parsedBody.status !== 'archived') {
+        const today = new Date();
+        const expiryDate = new Date(parsedBody.expiryDate);
+        const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry < 0) {
+          parsedBody.status = 'expired';
+        } else if (daysUntilExpiry <= 30) {
+          parsedBody.status = 'renewal_due';
+        } else {
+          parsedBody.status = 'current';
+        }
       }
       
       // Handle the uploaded file if present

@@ -162,8 +162,10 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
       const formData = new FormData();
       
       // Set the status based on the expiry date
-      const calculatedStatus = getStatusFromDate(data.expiryDate);
-      const status = data.status || calculatedStatus;
+      // When editing, preserve archived status, otherwise calculate new status
+      const status = (isEditing && initialData?.status === "archived") 
+        ? "archived" 
+        : getStatusFromDate(data.expiryDate);
       
       // Add all form fields to formData
       formData.append('type', data.type);
@@ -339,31 +341,48 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
                   <div className="flex items-center justify-center flex-col">
                     {filePreview ? (
                       <div className="w-full">
-                        <div className="bg-neutral-100 rounded-md p-2 mb-4">
-                          {filePreview.startsWith('data:application/pdf') ? (
-                            <div className="h-40 flex items-center justify-center bg-neutral-50 rounded p-4">
-                              <FileText className="h-20 w-20 text-neutral-400" />
-                              <p className="text-sm text-neutral-500 mt-2">PDF Document</p>
-                            </div>
-                          ) : (
-                            <img 
-                              src={filePreview} 
-                              alt="Certificate preview" 
-                              className="h-40 mx-auto object-contain" 
-                            />
-                          )}
+                        <div className="bg-neutral-100 rounded-md p-4 mb-4 text-center">
+                          <FileText className="h-10 w-10 text-neutral-400 mx-auto mb-2" />
+                          <p className="text-sm text-neutral-600 mb-4">Certificate file uploaded</p>
+                          
+                          <div className="flex gap-2 justify-center mb-4">
+                            {initialData?.certificateFile && (
+                              <>
+                                <a 
+                                  href={`/api/files/certifications/${typeof initialData.certificateFile === 'string' && initialData.certificateFile.includes('/') 
+                                    ? initialData.certificateFile.split('/').pop() 
+                                    : initialData.certificateFile}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground"
+                                >
+                                  <Eye className="h-4 w-4 mr-1" /> View
+                                </a>
+                                <a 
+                                  href={`/api/files/certifications/${typeof initialData.certificateFile === 'string' && initialData.certificateFile.includes('/') 
+                                    ? initialData.certificateFile.split('/').pop() 
+                                    : initialData.certificateFile}`}
+                                  download={`${initialData.type || 'Certificate'}.pdf`}
+                                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground"
+                                >
+                                  <Download className="h-4 w-4 mr-1" /> Download
+                                </a>
+                              </>
+                            )}
+                          </div>
+                          
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => {
+                              form.setValue('certificateFile', undefined);
+                              setFilePreview(null);
+                            }}
+                          >
+                            Remove & Upload Different File
+                          </Button>
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full"
-                          onClick={() => {
-                            form.setValue('certificateFile', undefined);
-                            setFilePreview(null);
-                          }}
-                        >
-                          Remove & Upload Different File
-                        </Button>
                       </div>
                     ) : (
                       <>
