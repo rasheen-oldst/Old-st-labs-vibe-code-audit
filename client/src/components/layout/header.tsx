@@ -36,15 +36,21 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   const [searchResults, setSearchResults] = useState<{ type: string; title: string; link: string }[]>([]);
   
   // Fetch company data
-  const { data: companyData } = useQuery({
+  const { data: companyData, isLoading: isCompanyLoading } = useQuery({
     queryKey: ["/api/companies", user?.companyId],
     queryFn: async () => {
       if (!user?.companyId) return null;
       const response = await fetch(`/api/companies/${user.companyId}`);
-      if (!response.ok) return null;
-      return await response.json();
+      if (!response.ok) {
+        console.error('Failed to fetch company data:', response.statusText);
+        return null;
+      }
+      const data = await response.json();
+      console.log('Company data fetched:', data);
+      return data;
     },
-    enabled: !!user?.companyId
+    enabled: !!user?.companyId,
+    staleTime: 60000, // Cache for 1 minute
   });
 
   // Update page title based on current location
@@ -97,19 +103,20 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
         </button>
         
         <div className="flex items-center space-x-3">
-          <Avatar className="h-10 w-10">
-            {user?.companyId && companyData && (
+          <Avatar className="h-10 w-10 border border-neutral-200">
+            {user?.companyId && companyData?.logo && (
               <AvatarImage 
-                src={companyData?.logo || ""} 
-                alt={companyData?.name || "Organisation logo"} 
+                src={companyData.logo} 
+                alt={companyData.name || "Organisation logo"} 
+                className="object-contain p-0.5"
               />
             )}
-            <AvatarFallback className="text-sm">
+            <AvatarFallback className="text-sm font-medium bg-primary/10 text-primary">
               {companyData?.name?.substring(0, 2).toUpperCase() || "OP"}
             </AvatarFallback>
           </Avatar>
           <h1 className="text-lg font-semibold text-neutral-800 hidden sm:block">
-            {companyData?.name || "Organisation"} <span>Operations Hub</span>
+            {companyData?.name || "Organisation"} <span className="font-normal">Operations Hub</span>
           </h1>
         </div>
       </div>
