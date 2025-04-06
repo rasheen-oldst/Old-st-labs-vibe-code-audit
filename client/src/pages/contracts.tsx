@@ -67,7 +67,19 @@ function calculateContractStatus(contract: Contract): "current" | "expiring_soon
   }
   
   const today = new Date();
-  const expiryDate = new Date(contract.expiryDate);
+  
+  // Handle both Date objects and string dates
+  let expiryDate: Date;
+  if (typeof contract.expiryDate === 'string') {
+    expiryDate = new Date(contract.expiryDate);
+  } else if (contract.expiryDate instanceof Date) {
+    expiryDate = contract.expiryDate;
+  } else {
+    // Default to current date if somehow invalid
+    console.warn("Invalid expiry date format in contract", contract);
+    expiryDate = new Date();
+  }
+  
   const thirtyDaysFromNow = new Date();
   thirtyDaysFromNow.setDate(today.getDate() + 30);
   
@@ -450,10 +462,18 @@ export default function Contracts() {
         return;
       }
       
+      // Calculate status based on expiry date (similar to how certifications work)
+      const status = calculateContractStatus({
+        ...values,
+        expiryDate: values.expiryDate || new Date(),
+        status: "current" // Default status
+      });
+      
       // Set company ID and user ID
       formData.append('companyId', String(user?.companyId));
       formData.append('createdBy', String(user?.id));
       formData.append('updatedBy', String(user?.id));
+      formData.append('status', status);
       
       // Append form fields to FormData
       Object.entries(values).forEach(([key, value]) => {
@@ -465,10 +485,17 @@ export default function Contracts() {
         } else if (key === 'paymentMilestones' && value) {
           formData.append('paymentMilestones', JSON.stringify(value));
         } else if (key === 'startDate' || key === 'expiryDate') {
-          formData.append(key, value ? value.toISOString() : '');
+          // Ensure we have a string representation of the date
+          if (value instanceof Date) {
+            formData.append(key, value.toISOString());
+          } else if (typeof value === 'string') {
+            formData.append(key, value);
+          } else {
+            formData.append(key, '');
+          }
         } else if (key === 'autoRenew') {
           formData.append(key, value ? 'true' : 'false');
-        } else if (value !== undefined && value !== null) {
+        } else if (value !== undefined && value !== null && key !== 'status') { // Skip status as we set it above
           formData.append(key, String(value));
         }
       });
@@ -494,6 +521,22 @@ export default function Contracts() {
     
     const formData = new FormData();
     
+    // Calculate status based on expiry date (similar to how certifications work)
+    // But preserve archived status if it's already archived
+    let status = "current";
+    
+    if (selectedContract.status === "archived") {
+      status = "archived";
+    } else {
+      status = calculateContractStatus({
+        ...values,
+        expiryDate: values.expiryDate || new Date(),
+        status: "current" // Default status
+      });
+    }
+    
+    formData.append('status', status);
+    
     // Append form fields to FormData
     Object.entries(values).forEach(([key, value]) => {
       if (key === 'contractFile' && value instanceof FileList && value.length > 0) {
@@ -501,10 +544,17 @@ export default function Contracts() {
       } else if (key === 'paymentMilestones' && value) {
         formData.append('paymentMilestones', JSON.stringify(value));
       } else if (key === 'startDate' || key === 'expiryDate') {
-        formData.append(key, value ? value.toISOString() : '');
+        // Ensure we have a string representation of the date
+        if (value instanceof Date) {
+          formData.append(key, value.toISOString());
+        } else if (typeof value === 'string') {
+          formData.append(key, value);
+        } else {
+          formData.append(key, '');
+        }
       } else if (key === 'autoRenew') {
         formData.append(key, value ? 'true' : 'false');
-      } else if (value !== undefined && value !== null) {
+      } else if (value !== undefined && value !== null && key !== 'status') { // Skip status as we set it above
         formData.append(key, String(value));
       }
     });
