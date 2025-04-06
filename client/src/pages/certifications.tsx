@@ -203,8 +203,8 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
       }
       
       // Invalidate and force refresh the data
-      queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
-      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      await queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
       
       // Call onSuccess callback
       onSuccess();
@@ -467,9 +467,12 @@ export default function CertificationsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   
   // Fetch certifications data
-  const { data: certifications, isLoading, error } = useQuery<CertificationType[]>({
+  const { data: certifications, isLoading, error, refetch } = useQuery<CertificationType[]>({
     queryKey: ['/api/certifications'],
     enabled: !!user,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    staleTime: 0 // Always consider data stale to force refetch
   });
   
   // Delete mutation
@@ -477,7 +480,7 @@ export default function CertificationsPage() {
     mutationFn: async (id: number) => {
       await apiRequest('DELETE', `/api/certifications/${id}`);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast({
         title: "Certification deleted",
         description: "The certification has been successfully deleted."
@@ -485,8 +488,8 @@ export default function CertificationsPage() {
       setDeletingCertification(null);
       
       // Force a complete refetch
-      queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
-      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      await refetch();
     },
     onError: (error) => {
       console.error('Error deleting certification:', error);
@@ -517,7 +520,7 @@ export default function CertificationsPage() {
       
       await apiRequest('PUT', `/api/certifications/${certification.id}`, formData, true);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast({
         title: "Certification archived",
         description: "The certification has been successfully archived."
@@ -525,8 +528,8 @@ export default function CertificationsPage() {
       setArchivingCertification(null);
       
       // Force a complete refetch
-      queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
-      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      await refetch();
     },
     onError: (error) => {
       console.error('Error archiving certification:', error);
@@ -590,6 +593,8 @@ export default function CertificationsPage() {
   const handleFormSuccess = () => {
     setShowForm(false);
     setEditingCertification(null);
+    // Force a refetch of the data
+    refetch();
   };
   
   return (
