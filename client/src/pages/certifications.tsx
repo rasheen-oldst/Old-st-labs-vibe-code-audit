@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Certification as CertificationType } from "@shared/schema";
-import { PDFViewer } from "@/components/pdf-viewer";
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -412,59 +412,16 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
   );
 }
 
-// Certificate Viewer Dialog Component
-function CertificateViewerDialog({ 
-  isOpen, 
-  onClose, 
-  certification 
-}: { 
-  isOpen: boolean; 
-  onClose: () => void; 
-  certification: CertificationType | null 
-}) {
-  if (!certification || !isOpen) return null;
+// Helper function to safely extract the filename from a certification file path
+function getCertificateFileName(certificateFile: string | null): string | null {
+  if (!certificateFile) return null;
   
-  // Safe extract the filename
-  const getFileName = () => {
-    if (!certification.certificateFile) return null;
-    
-    if (typeof certification.certificateFile === 'string') {
-      const parts = certification.certificateFile.split('/');
-      return parts.length > 1 ? parts[parts.length - 1] : certification.certificateFile;
-    }
-    
-    return certification.certificateFile;
-  };
+  if (typeof certificateFile === 'string') {
+    const parts = certificateFile.split('/');
+    return parts.length > 1 ? parts[parts.length - 1] : certificateFile;
+  }
   
-  const fileName = getFileName();
-  
-  return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl h-[80vh]">
-        <DialogHeader>
-          <DialogTitle>Certificate Preview</DialogTitle>
-          <DialogDescription>
-            {certification.type} issued by {certification.issuer}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex-grow h-full">
-          {fileName ? (
-            <PDFViewer
-              pdfUrl={`/api/files/certifications/${fileName}`}
-              width="100%"
-              height="70vh"
-              fileName={`${certification.type} Certificate.pdf`}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-[50vh]">
-              <FileText className="h-20 w-20 text-neutral-300 mb-4" />
-              <p className="text-neutral-500">No certificate file available</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  return certificateFile;
 }
 
 export default function CertificationsPage() {
@@ -474,7 +431,6 @@ export default function CertificationsPage() {
   const [editingCertification, setEditingCertification] = useState<CertificationType | null>(null);
   const [deletingCertification, setDeletingCertification] = useState<CertificationType | null>(null);
   const [archivingCertification, setArchivingCertification] = useState<CertificationType | null>(null);
-  const [viewingCertification, setViewingCertification] = useState<CertificationType | null>(null);
   const [activeTab, setActiveTab] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -641,15 +597,7 @@ export default function CertificationsPage() {
           </Button>
         </div>
         
-        <div className="relative mb-4 max-w-md">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-neutral-500" />
-          <Input 
-            className="pl-10"
-            placeholder="Search certifications..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
+
       </div>
       
       {/* Certification table */}
@@ -755,13 +703,16 @@ export default function CertificationsPage() {
                     </TableCell>
                     <TableCell>
                       {certification.certificateFile ? (
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={() => setViewingCertification(certification)}
+                        <a 
+                          href={`/api/files/certifications/${typeof certification.certificateFile === 'string' && certification.certificateFile.includes('/') 
+                            ? certification.certificateFile.split('/').pop() 
+                            : certification.certificateFile}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground"
                         >
                           <Eye className="h-4 w-4 mr-1" /> View
-                        </Button>
+                        </a>
                       ) : (
                         <Badge variant="outline">No file</Badge>
                       )}
@@ -877,12 +828,7 @@ export default function CertificationsPage() {
         </AlertDialogContent>
       </AlertDialog>
       
-      {/* Certificate Viewer Dialog */}
-      <CertificateViewerDialog
-        isOpen={!!viewingCertification}
-        onClose={() => setViewingCertification(null)}
-        certification={viewingCertification}
-      />
+
     </div>
   );
 }
