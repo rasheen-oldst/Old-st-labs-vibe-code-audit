@@ -887,17 +887,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/contracts", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
     try {
+      console.log("Creating contract with body:", req.body);
+      console.log("File:", req.file);
+      
       // Parse the form data including any paymentMilestones JSON
       let parsedBody = { ...req.body };
       
       // Handle file upload
       if (req.file) {
         parsedBody.contractFile = req.file.path;
+        console.log("File path set:", parsedBody.contractFile);
       }
       
       // Convert date strings to Date objects
       if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      if (parsedBody.startDate && typeof parsedBody.startDate === 'string') {
+        parsedBody.startDate = new Date(parsedBody.startDate);
       }
       
       // Parse payment milestones if provided as string
@@ -950,6 +958,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.put("/api/contracts/:id", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
     try {
+      console.log("Updating contract with body:", req.body);
+      console.log("File:", req.file);
+
       const contractId = parseInt(req.params.id);
       const contract = await storage.getContract(contractId);
       
@@ -976,11 +987,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         parsedBody.contractFile = req.file.path;
+        console.log("File path set:", parsedBody.contractFile);
       }
       
       // Convert date strings to Date objects
       if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      if (parsedBody.startDate && typeof parsedBody.startDate === 'string') {
+        parsedBody.startDate = new Date(parsedBody.startDate);
       }
       
       // Parse payment milestones if provided as string

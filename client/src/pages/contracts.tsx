@@ -435,24 +435,58 @@ export default function Contracts() {
   
   // Handle form submissions
   const onAddSubmit = (values: z.infer<typeof formSchema>) => {
-    const formData = new FormData();
+    console.log("Form submitted with values:", values);
     
-    // Append form fields to FormData
-    Object.entries(values).forEach(([key, value]) => {
-      if (key === 'contractFile' && value instanceof FileList && value.length > 0) {
-        formData.append('contractFile', value[0]);
-      } else if (key === 'paymentMilestones' && value) {
-        formData.append('paymentMilestones', JSON.stringify(value));
-      } else if (key === 'startDate' || key === 'expiryDate') {
-        formData.append(key, value ? value.toISOString() : '');
-      } else if (key === 'autoRenew') {
-        formData.append(key, value ? 'true' : 'false');
-      } else if (value !== undefined && value !== null) {
-        formData.append(key, String(value));
+    try {
+      const formData = new FormData();
+      
+      // Ensure required fields are present
+      if (!values.name || !values.type || !values.counterpartyName || !values.startDate || !values.expiryDate) {
+        toast({
+          title: "Missing required fields",
+          description: "Please fill in all required fields marked with *",
+          variant: "destructive",
+        });
+        return;
       }
-    });
-    
-    createContractMutation.mutate(formData);
+      
+      // Set company ID and user ID
+      formData.append('companyId', String(user?.companyId));
+      formData.append('createdBy', String(user?.id));
+      formData.append('updatedBy', String(user?.id));
+      
+      // Append form fields to FormData
+      Object.entries(values).forEach(([key, value]) => {
+        console.log(`Processing field ${key}:`, value);
+        
+        if (key === 'contractFile' && value instanceof FileList && value.length > 0) {
+          console.log("Appending file:", value[0].name);
+          formData.append('contractFile', value[0]);
+        } else if (key === 'paymentMilestones' && value) {
+          formData.append('paymentMilestones', JSON.stringify(value));
+        } else if (key === 'startDate' || key === 'expiryDate') {
+          formData.append(key, value ? value.toISOString() : '');
+        } else if (key === 'autoRenew') {
+          formData.append(key, value ? 'true' : 'false');
+        } else if (value !== undefined && value !== null) {
+          formData.append(key, String(value));
+        }
+      });
+      
+      // Log FormData contents for debugging (FormData can't be directly console.logged)
+      for (const pair of formData.entries()) {
+        console.log(`${pair[0]}: ${pair[1]}`);
+      }
+      
+      createContractMutation.mutate(formData);
+    } catch (error) {
+      console.error("Error in form submission:", error);
+      toast({
+        title: "Form submission error",
+        description: error instanceof Error ? error.message : "An unexpected error occurred",
+        variant: "destructive",
+      });
+    }
   };
   
   const onEditSubmit = (values: z.infer<typeof formSchema>) => {
@@ -959,7 +993,10 @@ export default function Contracts() {
                             <Input
                               type="file"
                               accept=".pdf"
-                              onChange={(e) => onChange(e.target.files)}
+                              onChange={(e) => {
+                                console.log("File input changed:", e.target.files);
+                                onChange(e.target.files);
+                              }}
                               {...fieldProps}
                             />
                           </FormControl>

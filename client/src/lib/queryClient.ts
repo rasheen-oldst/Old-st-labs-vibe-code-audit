@@ -16,10 +16,19 @@ export async function apiRequest(
   const headers: Record<string, string> = {};
   let body: any = undefined;
   
+  console.log(`API Request: ${method} ${url}`, data);
+  
   if (data) {
     if (isFormData) {
       // Don't set Content-Type for FormData, browser will set it with boundary
       body = data as FormData;
+      // Log FormData entries for debugging
+      if (body instanceof FormData) {
+        console.log("FormData contents:");
+        for (const entry of Array.from(body.entries())) {
+          console.log(`  ${entry[0]}: ${entry[1]}`);
+        }
+      }
     } else {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(data);
