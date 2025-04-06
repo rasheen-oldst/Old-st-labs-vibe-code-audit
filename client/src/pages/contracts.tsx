@@ -254,10 +254,10 @@ export default function Contracts() {
       counterpartyContact: "",
       counterpartyEmail: "",
       counterpartyPhone: "",
-      startDate: undefined,
-      expiryDate: undefined,
+      startDate: new Date(),
+      expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)), // 1 year from now
       value: undefined,
-      currency: "USD",
+      currency: "GBP",
       autoRenew: false,
       renewalPeriod: undefined,
       noticePeriod: undefined,
@@ -282,10 +282,10 @@ export default function Contracts() {
       counterpartyContact: "",
       counterpartyEmail: "",
       counterpartyPhone: "",
-      startDate: undefined,
-      expiryDate: undefined,
+      startDate: new Date(),
+      expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)), // 1 year from now
       value: undefined,
-      currency: "USD",
+      currency: "GBP",
       autoRenew: false,
       renewalPeriod: undefined,
       noticePeriod: undefined,
@@ -559,9 +559,9 @@ export default function Contracts() {
   };
   
   // Format currency
-  const formatCurrency = (value: number | null | undefined, currency = "USD") => {
+  const formatCurrency = (value: number | null | undefined, currency = "GBP") => {
     if (value === null || value === undefined) return "-";
-    return new Intl.NumberFormat('en-US', { 
+    return new Intl.NumberFormat('en-GB', { 
       style: 'currency', 
       currency, 
       minimumFractionDigits: 0,
@@ -627,9 +627,7 @@ export default function Contracts() {
                     <TableHead>Name</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Counterparty</TableHead>
-                    <TableHead>Start Date</TableHead>
                     <TableHead>Expiry Date</TableHead>
-                    <TableHead>Value</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="w-[160px]">Actions</TableHead>
                   </TableRow>
@@ -642,13 +640,7 @@ export default function Contracts() {
                         <TableCell className="font-medium">{contract.name}</TableCell>
                         <TableCell>{contract.type}</TableCell>
                         <TableCell>{contract.counterpartyName}</TableCell>
-                        <TableCell>{format(new Date(contract.startDate), "MMM d, yyyy")}</TableCell>
                         <TableCell>{format(new Date(contract.expiryDate), "MMM d, yyyy")}</TableCell>
-                        <TableCell>
-                          {contract.value 
-                            ? formatCurrency(Number(contract.value), contract.currency)
-                            : "-"}
-                        </TableCell>
                         <TableCell>
                           <StatusBadge status={status} />
                         </TableCell>
