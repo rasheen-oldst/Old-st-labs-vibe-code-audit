@@ -395,6 +395,54 @@ export default function CompanyProfile() {
                 <p className="mt-1">{company.description}</p>
               </div>
             )}
+            
+            {/* Social Media Profiles (show only if at least one is available) */}
+            {(company.linkedin || company.facebook || company.instagram || company.twitter || company.tiktok) && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium text-neutral-500">Social Media</h4>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {company.linkedin && (
+                    <a href={company.linkedin} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <Linkedin className="h-4 w-4" /> LinkedIn
+                      </Badge>
+                    </a>
+                  )}
+                  
+                  {company.twitter && (
+                    <a href={company.twitter} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <Twitter className="h-4 w-4" /> Twitter/X
+                      </Badge>
+                    </a>
+                  )}
+                  
+                  {company.facebook && (
+                    <a href={company.facebook} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <Facebook className="h-4 w-4" /> Facebook
+                      </Badge>
+                    </a>
+                  )}
+                  
+                  {company.instagram && (
+                    <a href={company.instagram} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <Instagram className="h-4 w-4" /> Instagram
+                      </Badge>
+                    </a>
+                  )}
+                  
+                  {company.tiktok && (
+                    <a href={company.tiktok} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <SiTiktok className="h-3 w-3" /> TikTok
+                      </Badge>
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
