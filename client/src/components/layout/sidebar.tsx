@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
-import { Insurance } from "@shared/schema";
+import { Insurance, Certification } from "@shared/schema";
 import {
   Building,
   FileText,
@@ -38,10 +38,20 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     enabled: !!user,
   });
 
+  // Fetch certifications to check for alerts
+  const { data: certifications } = useQuery<Certification[]>({
+    queryKey: ["/api/certifications"],
+    enabled: !!user,
+  });
+
   // Count insurances needing attention (renewal due or expired, but not archived)
   const alertInsurances = insurances?.filter(insurance => 
-    (insurance.status === "renewal_due" || insurance.status === "expired") && 
-    insurance.status !== "archived"
+    insurance.status === "renewal_due" || insurance.status === "expired"
+  ) || [];
+  
+  // Count certifications needing attention (renewal due or expired, but not archived)
+  const alertCertifications = certifications?.filter(certification => 
+    certification.status === "renewal_due" || certification.status === "expired"
   ) || [];
 
   // Close sidebar on navigation in mobile view
@@ -91,6 +101,12 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       path: "/certifications",
       label: "Certifications",
       icon: <FileCheck className="h-5 w-5" />,
+      badge: alertCertifications.length > 0 ? (
+        <Badge variant="destructive" className="flex items-center h-5 ml-2 px-1.5 py-0">
+          <AlertTriangle className="h-3 w-3 mr-1" />
+          {alertCertifications.length}
+        </Badge>
+      ) : undefined,
     },
     {
       path: "/documents",
