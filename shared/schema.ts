@@ -67,6 +67,7 @@ export const companies = pgTable("companies", {
   linkedin: text("linkedin"),
   facebook: text("facebook"),
   instagram: text("instagram"),
+  twitter: text("twitter"),
   tiktok: text("tiktok"),
   // SIC codes (for Limited Companies)
   sicCodes: text("sic_codes").array(),
@@ -93,6 +94,7 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   linkedin: true,
   facebook: true,
   instagram: true,
+  twitter: true,
   tiktok: true,
   // SIC codes
   sicCodes: true,
