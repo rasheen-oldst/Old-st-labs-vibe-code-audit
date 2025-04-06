@@ -199,8 +199,9 @@ function CertificationForm({ initialData, onSuccess, onCancel, isEditing = false
         });
       }
       
-      // Invalidate queries to refresh the data
+      // Invalidate and force refresh the data
       queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
       
       // Call onSuccess callback
       onSuccess();
@@ -471,7 +472,10 @@ export default function CertificationsPage() {
         description: "The certification has been successfully deleted."
       });
       setDeletingCertification(null);
+      
+      // Force a complete refetch
       queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
     },
     onError: (error) => {
       console.error('Error deleting certification:', error);
@@ -497,7 +501,10 @@ export default function CertificationsPage() {
         description: "The certification has been successfully archived."
       });
       setArchivingCertification(null);
+      
+      // Force a complete refetch
       queryClient.invalidateQueries({ queryKey: ['/api/certifications'] });
+      queryClient.refetchQueries({ queryKey: ['/api/certifications'] });
     },
     onError: (error) => {
       console.error('Error archiving certification:', error);
