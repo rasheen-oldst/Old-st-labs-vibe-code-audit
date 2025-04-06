@@ -8,14 +8,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertCompanySchema, Company, directorSchema, type Director } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { 
   Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, 
   Facebook, Instagram, ChevronDown, ChevronUp, Plus, Trash2, Edit, Save, X, UserRound,
-  AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle
+  AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle, Leaf
 } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -111,6 +112,7 @@ export default function CompanyProfile() {
   const [expandSocialMedia, setExpandSocialMedia] = useState<boolean>(false);
   const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
   const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
+  const [expandESG, setExpandESG] = useState<boolean>(false);
   
   // Set up form
   const form = useForm<CompanyFormValues>({
@@ -137,6 +139,16 @@ export default function CompanyProfile() {
       logo: "",
       logoFile: undefined,
       sicCodes: [],
+      // ESG criteria
+      isCarbonNeutral: false,
+      isFemaleOwned: false,
+      isLGBTOwned: false,
+      isVeteranBusiness: false,
+      isSmallBusiness: false,
+      isMinorityOwned: false,
+      isDbsChecked: false,
+      isIso14001: false,
+      isSocialValueBusiness: false,
     },
   });
   
@@ -177,6 +189,16 @@ export default function CompanyProfile() {
         directors: directors,
         sicCodes: sicCodes,
         logo: company.logo || "",
+        // ESG criteria
+        isCarbonNeutral: (company as any).isCarbonNeutral || false,
+        isFemaleOwned: (company as any).isFemaleOwned || false,
+        isLGBTOwned: (company as any).isLGBTOwned || false,
+        isVeteranBusiness: (company as any).isVeteranBusiness || false,
+        isSmallBusiness: (company as any).isSmallBusiness || false,
+        isMinorityOwned: (company as any).isMinorityOwned || false,
+        isDbsChecked: (company as any).isDbsChecked || false,
+        isIso14001: (company as any).isIso14001 || false,
+        isSocialValueBusiness: (company as any).isSocialValueBusiness || false,
       };
       
       form.reset(formData);
@@ -234,6 +256,7 @@ export default function CompanyProfile() {
       setExpandSocialMedia(false);
       setExpandSicCodes(false);
       setExpandDirectors(false);
+      setExpandESG(false);
       
       toast({
         title: "Organisation profile updated",
@@ -1127,6 +1150,279 @@ export default function CompanyProfile() {
                   
                   {/* Save Button */}
                   {expandDirectors && canEdit && (
+                    <Button 
+                      type="submit" 
+                      className="w-full mt-6"
+                      disabled={updateCompany.isPending}
+                    >
+                      {updateCompany.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  )}
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+
+          {/* ESG Criteria Card */}
+          <Card className="w-full mb-6">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center">
+                  <Leaf className="mr-2 h-5 w-5" />
+                  <span>Environmental, Social and Governance</span>
+                </div>
+                {canEdit && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => setExpandESG(!expandESG)}
+                    type="button"
+                  >
+                    {expandESG ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </Button>
+                )}
+              </CardTitle>
+              <CardDescription>
+                Sustainability and social responsibility criteria
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {expandESG ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="isCarbonNeutral"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Carbon Neutral</FormLabel>
+                              <FormDescription>
+                                Organization has achieved carbon neutrality
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isFemaleOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Female Owned Enterprise</FormLabel>
+                              <FormDescription>
+                                At least 51% owned by women
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isLGBTOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>LGBT Owned</FormLabel>
+                              <FormDescription>
+                                LGBT+ owned and operated business
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isVeteranBusiness"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Veteran Business</FormLabel>
+                              <FormDescription>
+                                Owned by military veterans
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isSmallBusiness"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Small Business</FormLabel>
+                              <FormDescription>
+                                Qualifies as a small/medium enterprise
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isMinorityOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Minority Owned Business</FormLabel>
+                              <FormDescription>
+                                At least 51% owned by ethnic minorities
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isDbsChecked"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>DBS Checked</FormLabel>
+                              <FormDescription>
+                                Key staff have current DBS checks
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isIso14001"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>ISO 14001 Certified</FormLabel>
+                              <FormDescription>
+                                Has ISO 14001 environmental certification
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="isSocialValueBusiness"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Social Value Business</FormLabel>
+                              <FormDescription>
+                                Provides measurable social impact
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  ) : (
+                    /* Display summary of selected ESG criteria when collapsed */
+                    <div className="text-sm text-muted-foreground">
+                      {company && (
+                        <div className="flex flex-wrap gap-2">
+                          {(company as any).isCarbonNeutral && <Badge variant="outline">Carbon Neutral</Badge>}
+                          {(company as any).isFemaleOwned && <Badge variant="outline">Female Owned</Badge>}
+                          {(company as any).isLGBTOwned && <Badge variant="outline">LGBT Owned</Badge>}
+                          {(company as any).isVeteranBusiness && <Badge variant="outline">Veteran Business</Badge>}
+                          {(company as any).isSmallBusiness && <Badge variant="outline">Small Business</Badge>}
+                          {(company as any).isMinorityOwned && <Badge variant="outline">Minority Owned</Badge>}
+                          {(company as any).isDbsChecked && <Badge variant="outline">DBS Checked</Badge>}
+                          {(company as any).isIso14001 && <Badge variant="outline">ISO 14001</Badge>}
+                          {(company as any).isSocialValueBusiness && <Badge variant="outline">Social Value</Badge>}
+                          {!((company as any).isCarbonNeutral || 
+                            (company as any).isFemaleOwned || 
+                            (company as any).isLGBTOwned || 
+                            (company as any).isVeteranBusiness || 
+                            (company as any).isSmallBusiness || 
+                            (company as any).isMinorityOwned || 
+                            (company as any).isDbsChecked || 
+                            (company as any).isIso14001 || 
+                            (company as any).isSocialValueBusiness) && 
+                            "No ESG criteria selected"}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* Save Button */}
+                  {expandESG && canEdit && (
                     <Button 
                       type="submit" 
                       className="w-full mt-6"

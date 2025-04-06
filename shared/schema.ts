@@ -74,7 +74,18 @@ export const companies = pgTable("companies", {
   // Directors information (array of objects with name and email)
   directors: jsonb("directors").default([]).notNull(),
   // Logo and images
-  logo: text("logo")
+  logo: text("logo"),
+  
+  // Environmental, Social and Governance criteria
+  isCarbonNeutral: boolean("is_carbon_neutral").default(false),
+  isFemaleOwned: boolean("is_female_owned").default(false),
+  isLGBTOwned: boolean("is_lgbt_owned").default(false),
+  isVeteranBusiness: boolean("is_veteran_business").default(false),
+  isSmallBusiness: boolean("is_small_business").default(false),
+  isMinorityOwned: boolean("is_minority_owned").default(false),
+  isDbsChecked: boolean("is_dbs_checked").default(false),
+  isIso14001: boolean("is_iso_14001").default(false),
+  isSocialValueBusiness: boolean("is_social_value_business").default(false)
 });
 
 export const insertCompanySchema = createInsertSchema(companies).pick({
@@ -102,6 +113,16 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   directors: true,
   // Logo
   logo: true,
+  // ESG criteria
+  isCarbonNeutral: true,
+  isFemaleOwned: true,
+  isLGBTOwned: true,
+  isVeteranBusiness: true,
+  isSmallBusiness: true,
+  isMinorityOwned: true,
+  isDbsChecked: true,
+  isIso14001: true,
+  isSocialValueBusiness: true,
 });
 
 // Document model
