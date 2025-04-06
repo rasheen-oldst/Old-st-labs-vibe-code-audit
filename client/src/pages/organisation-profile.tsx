@@ -294,7 +294,7 @@ export default function OrganisationProfile() {
   }
   
   return (
-    <div>
+    <div className="w-full">
       <div className="mb-6">
         <h2 className="text-xl font-semibold text-neutral-800 mb-1">Organisation Profile</h2>
         <p className="text-neutral-500">View and manage your organisation details</p>
@@ -503,7 +503,7 @@ export default function OrganisationProfile() {
       )}
       
       {/* Collapsible Form Cards */}
-      <Form {...form}>
+      <Form {...form} className="w-full">
         <form onSubmit={form.handleSubmit(onSubmit)} className="w-full max-w-full">
           {/* Organisation Information Form */}
           <Card className={`mb-4 w-full ${expandOrgInfo ? "" : "hover:bg-accent/40 h-14"}`}>
@@ -542,8 +542,8 @@ export default function OrganisationProfile() {
             </CardHeader>
             
             {expandOrgInfo && (
-              <CardContent>
-                <div className="space-y-4">
+              <CardContent className="w-full">
+                <div className="space-y-4 w-full">
                   {/* Logo Upload */}
                   <div className="flex flex-col items-center mb-4">
                     <div className="mb-2">
@@ -750,8 +750,8 @@ export default function OrganisationProfile() {
             </CardHeader>
             
             {expandAddress && (
-              <CardContent>
-                <div className="space-y-4">
+              <CardContent className="w-full">
+                <div className="space-y-4 w-full">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
@@ -891,8 +891,8 @@ export default function OrganisationProfile() {
             </CardHeader>
             
             {expandSocialMedia && (
-              <CardContent>
-                <div className="space-y-4">
+              <CardContent className="w-full">
+                <div className="space-y-4 w-full">
                   <Alert className="bg-blue-50 border-blue-200">
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertTitle className="text-blue-700 text-sm">Tip</AlertTitle>
@@ -1056,8 +1056,8 @@ export default function OrganisationProfile() {
               </CardHeader>
               
               {expandDirectors && (
-                <CardContent>
-                  <div className="space-y-4">
+                <CardContent className="w-full">
+                  <div className="space-y-4 w-full">
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium">Current Directors</h4>
                       <FormField
