@@ -737,6 +737,10 @@ export default function CertificationsPage() {
                     // Handle string date from API - could be ISO format or other
                     const dateStr = String(certification.expiryDate);
                     
+                    // Debug log to see what's coming from the API
+                    console.log(`Raw expiry date from API for ${certification.type}:`, certification.expiryDate, 
+                                `Type:`, typeof certification.expiryDate);
+                    
                     if (dateStr.includes('T')) {
                       // Looks like an ISO format date
                       expiryDate = parseISO(dateStr);
@@ -744,6 +748,8 @@ export default function CertificationsPage() {
                       // Try regular date parsing
                       expiryDate = new Date(dateStr);
                     }
+                    
+                    console.log(`Parsed date for ${certification.type}:`, expiryDate);
                     
                     // Validate the parsed date
                     if (isNaN(expiryDate.getTime())) {
