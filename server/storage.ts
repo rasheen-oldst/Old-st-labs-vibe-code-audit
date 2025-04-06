@@ -5,7 +5,8 @@ import {
   vendors, type Vendor, type InsertVendor, 
   activities, type Activity, type InsertActivity, 
   sessions, type Session, type InsertSession,
-  insurances, type Insurance, type InsertInsurance
+  insurances, type Insurance, type InsertInsurance,
+  certifications, type Certification, type InsertCertification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
@@ -74,6 +75,13 @@ export interface IStorage {
   updateInsurance(id: number, insurance: Partial<InsertInsurance>): Promise<Insurance | undefined>;
   deleteInsurance(id: number): Promise<boolean>;
   
+  // Certification methods
+  getCertification(id: number): Promise<Certification | undefined>;
+  getCertificationsByCompany(companyId: number): Promise<Certification[]>;
+  createCertification(certification: InsertCertification): Promise<Certification>;
+  updateCertification(id: number, certification: Partial<InsertCertification>): Promise<Certification | undefined>;
+  deleteCertification(id: number): Promise<boolean>;
+  
   // Session methods
   createSession(session: InsertSession): Promise<Session>;
   getSession(id: number): Promise<Session | undefined>;
@@ -99,6 +107,7 @@ export class MemStorage implements IStorage {
   private activities: Map<number, Activity>;
   private sessions: Map<number, Session>;
   private insurances: Map<number, Insurance>;
+  private certifications: Map<number, Certification>;
   
   sessionStore: any; // Using any for session store type
   
@@ -109,6 +118,7 @@ export class MemStorage implements IStorage {
   activityCurrentId: number;
   sessionCurrentId: number;
   insuranceCurrentId: number;
+  certificationCurrentId: number;
 
   constructor() {
     this.users = new Map();
@@ -118,6 +128,7 @@ export class MemStorage implements IStorage {
     this.activities = new Map();
     this.sessions = new Map();
     this.insurances = new Map();
+    this.certifications = new Map();
     
     this.userCurrentId = 1;
     this.companyCurrentId = 1;
@@ -126,6 +137,7 @@ export class MemStorage implements IStorage {
     this.activityCurrentId = 1;
     this.sessionCurrentId = 1;
     this.insuranceCurrentId = 1;
+    this.certificationCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -562,6 +574,90 @@ export class MemStorage implements IStorage {
   async deleteInsurance(id: number): Promise<boolean> {
     return this.insurances.delete(id);
   }
+  
+  // Certification methods
+  async getCertification(id: number): Promise<Certification | undefined> {
+    return this.certifications.get(id);
+  }
+  
+  async getCertificationsByCompany(companyId: number): Promise<Certification[]> {
+    return Array.from(this.certifications.values()).filter(
+      (certification) => certification.companyId === companyId
+    );
+  }
+  
+  async createCertification(insertCertification: InsertCertification): Promise<Certification> {
+    const id = this.certificationCurrentId++;
+    const now = new Date();
+    
+    // Calculate certification status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertCertification.status || "current";
+    
+    if (!insertCertification.status && insertCertification.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertCertification.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const certification: Certification = {
+      ...insertCertification,
+      id,
+      status,
+      createdAt: now,
+      updatedAt: now,
+      // Ensure optional fields are set to null if not provided
+      certificationNumber: insertCertification.certificationNumber || null,
+      certificateFile: insertCertification.certificateFile || null,
+      createdBy: insertCertification.createdBy || null,
+      updatedBy: insertCertification.updatedBy || null
+    };
+    
+    this.certifications.set(id, certification);
+    return certification;
+  }
+  
+  async updateCertification(id: number, certificationData: Partial<InsertCertification>): Promise<Certification | undefined> {
+    const existingCertification = this.certifications.get(id);
+    if (!existingCertification) return undefined;
+    
+    // If expiry date is changing, recalculate status if not manually set
+    if (certificationData.expiryDate && !certificationData.status) {
+      const today = new Date();
+      const expiryDate = new Date(certificationData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        certificationData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        certificationData.status = "renewal_due";
+      } else {
+        certificationData.status = "current";
+      }
+    }
+    
+    const updatedCertification = { 
+      ...existingCertification, 
+      ...certificationData,
+      updatedAt: new Date()
+    };
+    
+    this.certifications.set(id, updatedCertification);
+    return updatedCertification;
+  }
+  
+  async deleteCertification(id: number): Promise<boolean> {
+    return this.certifications.delete(id);
+  }
 }
 
 // Database implementation
@@ -893,6 +989,82 @@ export class DatabaseStorage implements IStorage {
   
   async deleteInsurance(id: number): Promise<boolean> {
     const result = await db.delete(insurances).where(eq(insurances.id, id));
+    return !!result;
+  }
+  
+  // Certification methods
+  async getCertification(id: number): Promise<Certification | undefined> {
+    const [certification] = await db.select().from(certifications).where(eq(certifications.id, id));
+    return certification || undefined;
+  }
+  
+  async getCertificationsByCompany(companyId: number): Promise<Certification[]> {
+    return await db.select().from(certifications).where(eq(certifications.companyId, companyId));
+  }
+  
+  async createCertification(insertCertification: InsertCertification): Promise<Certification> {
+    const now = new Date();
+    
+    // Calculate certification status based on expiry date
+    let status: "current" | "renewal_due" | "expired" | "archived" = insertCertification.status || "current";
+    
+    if (!insertCertification.status && insertCertification.expiryDate) {
+      const today = new Date();
+      const expiryDate = new Date(insertCertification.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        status = "renewal_due";
+      } else {
+        status = "current";
+      }
+    }
+    
+    const [certification] = await db.insert(certifications)
+      .values({
+        ...insertCertification,
+        status,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
+    
+    return certification;
+  }
+  
+  async updateCertification(id: number, certificationData: Partial<InsertCertification>): Promise<Certification | undefined> {
+    // If expiry date is changing, recalculate status if not manually set
+    if (certificationData.expiryDate && !certificationData.status) {
+      const today = new Date();
+      const expiryDate = new Date(certificationData.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      if (expiryDate < today) {
+        certificationData.status = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        certificationData.status = "renewal_due";
+      } else {
+        certificationData.status = "current";
+      }
+    }
+    
+    const [certification] = await db.update(certifications)
+      .set({
+        ...certificationData,
+        updatedAt: new Date()
+      })
+      .where(eq(certifications.id, id))
+      .returning();
+    
+    return certification || undefined;
+  }
+  
+  async deleteCertification(id: number): Promise<boolean> {
+    const result = await db.delete(certifications).where(eq(certifications.id, id));
     return !!result;
   }
 }

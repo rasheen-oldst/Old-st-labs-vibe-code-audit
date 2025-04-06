@@ -204,7 +204,7 @@ export const activities = pgTable("activities", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   action: text("action").notNull(),
   details: text("details"),
-  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance"] }).notNull(),
+  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance", "certification"] }).notNull(),
   entityId: integer("entity_id"),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
@@ -282,4 +282,36 @@ export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 export type Insurance = typeof insurances.$inferSelect;
 export type InsertInsurance = z.infer<typeof insertInsuranceSchema>;
+// Certification model
+export const certifications = pgTable("certifications", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // e.g. "ISO 9001:2015", "ISO 14001:2015", etc.
+  issuer: text("issuer").notNull(), // Certification body name
+  certificationNumber: text("certification_number"),
+  expiryDate: timestamp("expiry_date", { mode: "date" }).notNull(),
+  certificateFile: text("certificate_file"), // Path or data URL to the uploaded certificate
+  status: text("status", { 
+    enum: ["current", "renewal_due", "expired", "archived"] 
+  }).notNull().default("current"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+  updatedBy: integer("updated_by").references(() => users.id)
+});
+
+export const insertCertificationSchema = createInsertSchema(certifications).pick({
+  companyId: true,
+  type: true,
+  issuer: true,
+  certificationNumber: true,
+  expiryDate: true,
+  certificateFile: true,
+  status: true,
+  createdBy: true,
+  updatedBy: true,
+});
+
 export type Director = z.infer<typeof directorSchema>;
+export type Certification = typeof certifications.$inferSelect;
+export type InsertCertification = z.infer<typeof insertCertificationSchema>;

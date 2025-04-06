@@ -8,6 +8,7 @@ import { Insurance } from "@shared/schema";
 import {
   Building,
   FileText,
+  FileCheck,
   LayoutDashboard,
   LogOut,
   Route,
@@ -85,6 +86,11 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
           {alertInsurances.length}
         </Badge>
       ) : undefined,
+    },
+    {
+      path: "/certifications",
+      label: "Certifications",
+      icon: <FileCheck className="h-5 w-5" />,
     },
     {
       path: "/documents",

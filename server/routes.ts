@@ -571,6 +571,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Certification Routes
+  app.get("/api/certifications", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see certifications for their company
+      const certifications = await storage.getCertificationsByCompany(req.user.companyId);
+      res.json(certifications);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch certifications" });
+    }
+  });
+  
+  app.get("/api/certifications/:id", isAuthenticated, async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to view this certification
+      if (certification.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this certification" });
+      }
+      
+      res.json(certification);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch certification" });
+    }
+  });
+  
+  app.post("/api/certifications", isUser, async (req, res) => {
+    try {
+      // Create a certification record for the user's company
+      const certificationData = {
+        ...req.body,
+        companyId: req.user.companyId,
+        createdBy: req.user.id,
+        updatedBy: req.user.id
+      };
+      
+      const certification = await storage.createCertification(certificationData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Added certification: ${certification.type} (${certification.issuer})`,
+        entityType: "certification",
+        entityId: certification.id
+      });
+      
+      res.status(201).json(certification);
+    } catch (error) {
+      console.error("Error creating certification:", error);
+      res.status(500).json({ message: "Failed to create certification" });
+    }
+  });
+  
+  app.put("/api/certifications/:id", isUser, async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to update this certification
+      if (certification.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this certification" });
+      }
+      
+      // Update the certification
+      const updatedCertification = await storage.updateCertification(certificationId, {
+        ...req.body,
+        updatedBy: req.user.id
+      });
+      
+      if (updatedCertification) {
+        // Log activity
+        await storage.createActivity({
+          userId: req.user.id,
+          action: "updated",
+          details: `Updated certification: ${updatedCertification.type} (${updatedCertification.issuer})`,
+          entityType: "certification",
+          entityId: certificationId
+        });
+        
+        return res.json(updatedCertification);
+      }
+      
+      res.status(500).json({ message: "Failed to update certification" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update certification" });
+    }
+  });
+  
+  app.delete("/api/certifications/:id", isUser, async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to delete this certification
+      if (certification.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this certification" });
+      }
+      
+      await storage.deleteCertification(certificationId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted certification: ${certification.type} (${certification.issuer})`,
+        entityType: "certification",
+        entityId: certificationId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+  
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {
     try {
