@@ -466,6 +466,32 @@ export default function CompanyProfile() {
                 </div>
               </div>
             )}
+            
+            {/* ESG Criteria (show if any are selected) */}
+            {((company as any).isCarbonNeutral || 
+              (company as any).isFemaleOwned || 
+              (company as any).isLGBTOwned || 
+              (company as any).isVeteranBusiness || 
+              (company as any).isSmallBusiness || 
+              (company as any).isMinorityOwned || 
+              (company as any).isDbsChecked || 
+              (company as any).isIso14001 || 
+              (company as any).isSocialValueBusiness) && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium text-neutral-500">ESG Criteria</h4>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {(company as any).isCarbonNeutral && <Badge variant="outline" className="bg-green-50">Carbon Neutral</Badge>}
+                  {(company as any).isFemaleOwned && <Badge variant="outline" className="bg-purple-50">Female Owned</Badge>}
+                  {(company as any).isLGBTOwned && <Badge variant="outline" className="bg-pink-50">LGBT Owned</Badge>}
+                  {(company as any).isVeteranBusiness && <Badge variant="outline" className="bg-blue-50">Veteran Business</Badge>}
+                  {(company as any).isSmallBusiness && <Badge variant="outline" className="bg-yellow-50">Small Business</Badge>}
+                  {(company as any).isMinorityOwned && <Badge variant="outline" className="bg-orange-50">Minority Owned</Badge>}
+                  {(company as any).isDbsChecked && <Badge variant="outline" className="bg-gray-50">DBS Checked</Badge>}
+                  {(company as any).isIso14001 && <Badge variant="outline" className="bg-teal-50">ISO 14001</Badge>}
+                  {(company as any).isSocialValueBusiness && <Badge variant="outline" className="bg-indigo-50">Social Value</Badge>}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
