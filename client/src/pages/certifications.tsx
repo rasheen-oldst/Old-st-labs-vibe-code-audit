@@ -424,6 +424,20 @@ function CertificateViewerDialog({
 }) {
   if (!certification || !isOpen) return null;
   
+  // Safe extract the filename
+  const getFileName = () => {
+    if (!certification.certificateFile) return null;
+    
+    if (typeof certification.certificateFile === 'string') {
+      const parts = certification.certificateFile.split('/');
+      return parts.length > 1 ? parts[parts.length - 1] : certification.certificateFile;
+    }
+    
+    return certification.certificateFile;
+  };
+  
+  const fileName = getFileName();
+  
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-4xl h-[80vh]">
@@ -434,13 +448,18 @@ function CertificateViewerDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex-grow h-full">
-          {certification.certificateFile && (
+          {fileName ? (
             <PDFViewer
-              pdfUrl={`/api/files/certifications/${certification.certificateFile.split('/').pop()}`}
+              pdfUrl={`/api/files/certifications/${fileName}`}
               width="100%"
               height="70vh"
               fileName={`${certification.type} Certificate.pdf`}
             />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-[50vh]">
+              <FileText className="h-20 w-20 text-neutral-300 mb-4" />
+              <p className="text-neutral-500">No certificate file available</p>
+            </div>
           )}
         </div>
       </DialogContent>
