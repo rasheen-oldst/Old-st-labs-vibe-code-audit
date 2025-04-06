@@ -700,10 +700,23 @@ export default function CertificationsPage() {
             <TableBody>
               {filteredCertifications.map((certification) => {
                 // Calculate days until expiry
-                const expiryDate = certification.expiryDate instanceof Date 
-                  ? certification.expiryDate 
-                  : parseISO(certification.expiryDate as unknown as string);
-                const daysUntilExpiry = differenceInDays(expiryDate, new Date());
+                let expiryDate: Date;
+                let daysUntilExpiry = 0;
+                
+                try {
+                  if (!certification.expiryDate) {
+                    expiryDate = new Date(); // Default to today if no date
+                  } else if (certification.expiryDate instanceof Date) {
+                    expiryDate = certification.expiryDate;
+                  } else {
+                    expiryDate = parseISO(String(certification.expiryDate));
+                  }
+                  
+                  daysUntilExpiry = differenceInDays(expiryDate, new Date());
+                } catch (error) {
+                  console.error("Error parsing date:", error);
+                  expiryDate = new Date(); // Default to today if parsing error
+                }
                 
                 // Determine status badge
                 let statusBadge;
