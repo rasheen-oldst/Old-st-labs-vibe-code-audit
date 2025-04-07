@@ -1380,6 +1380,15 @@ export class DatabaseStorage implements IStorage {
     const existingDoc = await this.getBusinessDocument(id);
     if (!existingDoc) return undefined;
     
+    // Increment major version number when the document is edited
+    // Extract the current version number
+    let currentVersion = existingDoc.version || "1.0";
+    let versionParts = currentVersion.split(".");
+    let majorVersion = parseInt(versionParts[0]);
+    
+    // Increment the major version for each edit
+    let newVersion = `${majorVersion + 1}.0`;
+    
     // If status is changing to Published and no review date is set, add a default one
     if (docData.status === "Published" && !docData.reviewDate && existingDoc.status !== "Published") {
       const reviewDateObj = new Date();
@@ -1390,6 +1399,7 @@ export class DatabaseStorage implements IStorage {
     const [document] = await db.update(businessDocuments)
       .set({
         ...docData,
+        version: newVersion,
         updatedAt: new Date()
       })
       .where(eq(businessDocuments.id, id))
