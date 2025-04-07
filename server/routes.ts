@@ -1840,8 +1840,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Company information not found" });
       }
       
-      // Import OpenAI at runtime
-      const OpenAI = require("openai");
+      // Import OpenAI dynamically
+      const { default: OpenAI } = await import("openai");
       const openai = new OpenAI({ 
         baseURL: "https://api.x.ai/v1", 
         apiKey: process.env.XAI_API_KEY 

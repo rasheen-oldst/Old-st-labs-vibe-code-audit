@@ -11,7 +11,7 @@ import {
   businessDocuments, type BusinessDocument, type InsertBusinessDocument
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
+import { eq, and, desc, sql, isNull, is, not, lt, gt, like, lte } from "drizzle-orm";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 import connectPg from "connect-pg-simple";
@@ -1253,6 +1253,220 @@ export class DatabaseStorage implements IStorage {
     return !!result;
   }
   
+  // Business Document methods
+  async getBusinessDocument(id: number): Promise<BusinessDocument | undefined> {
+    const [document] = await db.select().from(businessDocuments).where(eq(businessDocuments.id, id));
+    return document || undefined;
+  }
+
+  async getBusinessDocumentByDocId(documentId: string): Promise<BusinessDocument | undefined> {
+    const [document] = await db.select().from(businessDocuments).where(eq(businessDocuments.documentId, documentId));
+    return document || undefined;
+  }
+
+  async getBusinessDocumentsByCompany(companyId: number): Promise<BusinessDocument[]> {
+    return await db.select().from(businessDocuments).where(eq(businessDocuments.companyId, companyId));
+  }
+
+  async getBusinessDocumentsByStatus(companyId: number, status: "Draft" | "Published" | "Archived"): Promise<BusinessDocument[]> {
+    return await db.select().from(businessDocuments)
+      .where(and(
+        eq(businessDocuments.companyId, companyId),
+        eq(businessDocuments.status, status)
+      ));
+  }
+
+  async getBusinessDocumentsByType(companyId: number, type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other"): Promise<BusinessDocument[]> {
+    return await db.select().from(businessDocuments)
+      .where(and(
+        eq(businessDocuments.companyId, companyId),
+        eq(businessDocuments.type, type)
+      ));
+  }
+
+  async getBusinessDocumentsDueForReview(companyId: number): Promise<BusinessDocument[]> {
+    const today = new Date();
+    return await db.select().from(businessDocuments)
+      .where(and(
+        eq(businessDocuments.companyId, companyId),
+        eq(businessDocuments.status, "Published"),
+        lte(businessDocuments.reviewDate, today)
+      ));
+  }
+
+  async generateUniqueDocumentId(documentType: string): Promise<string> {
+    // Create a prefix based on document type
+    let prefix = "DOC";
+    
+    switch (documentType) {
+      case "Strategy":
+        prefix = "STR";
+        break;
+      case "Policy":
+        prefix = "POL";
+        break;
+      case "Procedure":
+        prefix = "PROC";
+        break;
+      case "Checklist":
+        prefix = "CHK";
+        break;
+      case "Form":
+        prefix = "FRM";
+        break;
+      case "Manual":
+        prefix = "MAN";
+        break;
+      case "Plan":
+        prefix = "PLN";
+        break;
+      case "Report":
+        prefix = "RPT";
+        break;
+      case "Template":
+        prefix = "TMPL";
+        break;
+      default:
+        prefix = "DOC";
+    }
+    
+    // Find the highest current number for this prefix
+    const existingDocs = await db.select()
+      .from(businessDocuments)
+      .where(like(businessDocuments.documentId, `${prefix}-%`));
+    
+    let maxNumber = 0;
+    
+    for (const doc of existingDocs) {
+      const match = doc.documentId.match(/^.*-(\d+)$/);
+      if (match && match[1]) {
+        const number = parseInt(match[1], 10);
+        if (number > maxNumber) {
+          maxNumber = number;
+        }
+      }
+    }
+    
+    // Generate new ID with incremented number
+    return `${prefix}-${String(maxNumber + 1).padStart(3, '0')}`;
+  }
+
+  async createBusinessDocument(insertDoc: InsertBusinessDocument): Promise<BusinessDocument> {
+    if (!insertDoc.documentId) {
+      // Generate a document ID if one isn't provided
+      insertDoc.documentId = await this.generateUniqueDocumentId(insertDoc.type);
+    }
+    
+    const now = new Date();
+    let reviewDate = new Date(now);
+    reviewDate.setDate(reviewDate.getDate() + 364); // Set review date to one year minus one day
+    
+    const [document] = await db.insert(businessDocuments)
+      .values({
+        ...insertDoc,
+        version: "1.0",
+        status: "Draft",
+        createdAt: now,
+        updatedAt: now,
+        reviewDate: reviewDate
+      })
+      .returning();
+    
+    return document;
+  }
+
+  async updateBusinessDocument(id: number, docData: Partial<InsertBusinessDocument>): Promise<BusinessDocument | undefined> {
+    const [document] = await db.update(businessDocuments)
+      .set({
+        ...docData,
+        updatedAt: new Date()
+      })
+      .where(eq(businessDocuments.id, id))
+      .returning();
+    
+    return document || undefined;
+  }
+
+  async deleteBusinessDocument(id: number): Promise<boolean> {
+    const result = await db.delete(businessDocuments).where(eq(businessDocuments.id, id));
+    return !!result;
+  }
+
+  async publishBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const doc = await this.getBusinessDocument(id);
+    if (!doc) return undefined;
+    
+    const now = new Date();
+    let reviewDate = new Date(now);
+    reviewDate.setDate(reviewDate.getDate() + 364); // Set review date to one year minus one day
+    
+    const [updatedDoc] = await db.update(businessDocuments)
+      .set({
+        status: "Published",
+        publishedAt: now,
+        reviewDate: reviewDate,
+        updatedAt: now,
+        updatedBy: userId
+      })
+      .where(eq(businessDocuments.id, id))
+      .returning();
+    
+    return updatedDoc || undefined;
+  }
+
+  async archiveBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const doc = await this.getBusinessDocument(id);
+    if (!doc) return undefined;
+    
+    const [updatedDoc] = await db.update(businessDocuments)
+      .set({
+        status: "Archived",
+        updatedAt: new Date(),
+        updatedBy: userId
+      })
+      .where(eq(businessDocuments.id, id))
+      .returning();
+    
+    return updatedDoc || undefined;
+  }
+
+  async revertToDraft(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const doc = await this.getBusinessDocument(id);
+    if (!doc) return undefined;
+    
+    const [updatedDoc] = await db.update(businessDocuments)
+      .set({
+        status: "Draft",
+        updatedAt: new Date(),
+        updatedBy: userId
+      })
+      .where(eq(businessDocuments.id, id))
+      .returning();
+    
+    return updatedDoc || undefined;
+  }
+
+  async createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const doc = await this.getBusinessDocument(id);
+    if (!doc) return undefined;
+    
+    // Create a new version by incrementing the version number
+    const currentVersion = parseFloat(doc.version) || 1.0;
+    const newVersion = (Math.floor(currentVersion) + 1).toString() + ".0";
+    
+    const [updatedDoc] = await db.update(businessDocuments)
+      .set({
+        version: newVersion,
+        status: "Draft",
+        updatedAt: new Date(),
+        updatedBy: userId
+      })
+      .where(eq(businessDocuments.id, id))
+      .returning();
+    
+    return updatedDoc || undefined;
+  }
+
   // Vendor methods
   async getVendor(id: number): Promise<Vendor | undefined> {
     const [vendor] = await db.select().from(vendors).where(eq(vendors.id, id));
