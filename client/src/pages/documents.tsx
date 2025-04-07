@@ -234,10 +234,11 @@ export default function Documents() {
     if (businessStatusFilter && businessStatusFilter !== "all") {
       if (businessStatusFilter === "ReviewDue") {
         // Check if document is published and review date is due (today or earlier)
-        matchesStatus = doc.status === "Published" && 
+        matchesStatus = doc.status.toLowerCase() === "published" && 
           (doc.reviewDate ? new Date(doc.reviewDate) <= new Date() : false);
       } else {
-        matchesStatus = doc.status === businessStatusFilter;
+        // Case insensitive comparison
+        matchesStatus = doc.status.toLowerCase() === businessStatusFilter.toLowerCase();
       }
     }
     
@@ -284,14 +285,17 @@ export default function Documents() {
   
   // Format business document status for display
   const formatBusinessStatus = (status: string) => {
-    switch (status) {
-      case "Draft":
+    // Convert status to lowercase for case-insensitive comparison
+    const statusLower = status.toLowerCase();
+    
+    switch (statusLower) {
+      case "draft":
         return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Draft</Badge>;
-      case "Published":
+      case "published":
         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Published</Badge>;
-      case "ReviewDue":
+      case "reviewdue":
         return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Review Due</Badge>;
-      case "Archived":
+      case "archived":
         return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">Archived</Badge>;
       default:
         return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">{status}</Badge>;
