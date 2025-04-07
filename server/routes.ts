@@ -8,6 +8,7 @@ import { sendInvitationEmail } from "./email";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
@@ -1893,6 +1894,44 @@ Keep the content professional, clear, and concise.
     }
   });
 
+  // Generate and download a PDF of a business document
+  app.get("/api/business-documents/:id/pdf", isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Users can only generate PDFs for documents from their company
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      // Generate PDF file
+      const pdfPath = await generateDocumentPdf(document);
+      
+      // Set filename for download
+      const filename = `${document.documentId}-v${document.version}.pdf`;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "downloaded",
+        details: `Downloaded PDF of document: ${document.title}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      // Send the file
+      res.download(pdfPath, filename);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      res.status(500).json({ message: "Failed to generate PDF" });
+    }
+  });
+  
   const httpServer = createServer(app);
   return httpServer;
 }

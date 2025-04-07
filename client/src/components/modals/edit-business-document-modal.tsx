@@ -27,12 +27,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BusinessDocument } from "@shared/schema";
-import { Loader2 } from "lucide-react";
+import { Loader2, Download } from "lucide-react";
 import { format, parse } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { CalendarIcon } from "lucide-react";
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 
 // Document edit form schema
 const formSchema = z.object({
@@ -301,38 +303,68 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
                 <FormItem>
                   <FormLabel>Document Content</FormLabel>
                   <FormControl>
-                    <Textarea 
-                      placeholder="Enter document content..." 
-                      className="min-h-[200px]"
-                      {...field}
-                    />
+                    <div className="min-h-[300px] border rounded-md">
+                      <ReactQuill 
+                        theme="snow"
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Enter document content..."
+                        modules={{
+                          toolbar: [
+                            ['bold', 'italic', 'underline'],
+                            [{'header': 1}, {'header': 2}],
+                            [{'list': 'ordered'}, {'list': 'bullet'}],
+                            ['clean']
+                          ]
+                        }}
+                        className="h-[250px]"
+                      />
+                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-              >
-                Cancel
-              </Button>
-              <Button 
-                type="submit" 
-                disabled={updateBusinessDocument.isPending}
-              >
-                {updateBusinessDocument.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    Updating...
-                  </>
-                ) : (
-                  "Update Document"
-                )}
-              </Button>
+            <DialogFooter className="flex items-center justify-between">
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mr-2"
+                  onClick={() => {
+                    if (document) {
+                      window.open(`/api/business-documents/${document.id}/pdf`, '_blank');
+                    }
+                  }}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download PDF
+                </Button>
+              </div>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  className="mr-2"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={updateBusinessDocument.isPending}
+                >
+                  {updateBusinessDocument.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Updating...
+                    </>
+                  ) : (
+                    "Update Document"
+                  )}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </Form>

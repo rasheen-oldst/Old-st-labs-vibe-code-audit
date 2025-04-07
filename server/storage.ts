@@ -1380,6 +1380,9 @@ export class DatabaseStorage implements IStorage {
     const existingDoc = await this.getBusinessDocument(id);
     if (!existingDoc) return undefined;
     
+    // Archive the previous version of the document
+    await this.archiveBusinessDocument(id, docData.updatedBy || 0);
+    
     // Increment major version number when the document is edited
     // Extract the current version number
     let currentVersion = existingDoc.version || "1.0";
@@ -1404,6 +1407,17 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(businessDocuments.id, id))
       .returning();
+    
+    // Create a PDF of the updated document for record-keeping
+    try {
+      const { generateDocumentPdf } = require('./pdf-generator');
+      if (document) {
+        await generateDocumentPdf(document);
+      }
+    } catch (error) {
+      console.error("Error generating PDF for updated document:", error);
+      // Continue even if PDF generation fails
+    }
     
     return document || undefined;
   }
