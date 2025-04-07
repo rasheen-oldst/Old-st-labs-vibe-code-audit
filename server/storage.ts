@@ -1392,18 +1392,23 @@ export class DatabaseStorage implements IStorage {
     // Increment the major version for each edit
     let newVersion = `${majorVersion + 1}.0`;
     
-    // If status is changing to Published and no review date is set, add a default one
-    if (docData.status === "Published" && !docData.reviewDate && existingDoc.status !== "Published") {
+    // Set a default review date for the published document if not provided
+    if (!docData.reviewDate) {
       const reviewDateObj = new Date();
-      reviewDateObj.setDate(reviewDateObj.getDate() + 364);
+      reviewDateObj.setDate(reviewDateObj.getDate() + 364); // Set to one year minus one day
       docData.reviewDate = reviewDateObj;
     }
+    
+    // Always set the new version to Published status when updated
+    const now = new Date();
     
     const [document] = await db.update(businessDocuments)
       .set({
         ...docData,
         version: newVersion,
-        updatedAt: new Date()
+        status: "Published", // Set status to Published for the new version
+        publishedAt: now,
+        updatedAt: now
       })
       .where(eq(businessDocuments.id, id))
       .returning();
