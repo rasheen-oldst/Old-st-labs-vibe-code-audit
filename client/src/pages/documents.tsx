@@ -49,8 +49,8 @@ export default function Documents() {
   const { toast } = useToast();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterType, setFilterType] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
   const [documentToDelete, setDocumentToDelete] = useState<number | null>(null);
   
   // Fetch documents
@@ -98,11 +98,11 @@ export default function Documents() {
       matchesSearch = doc.name.toLowerCase().includes(searchTerm.toLowerCase());
     }
     
-    if (filterType) {
+    if (filterType && filterType !== "all") {
       matchesType = doc.type === filterType;
     }
     
-    if (filterStatus) {
+    if (filterStatus && filterStatus !== "all") {
       matchesStatus = doc.status === filterStatus;
     }
     
@@ -168,7 +168,7 @@ export default function Documents() {
             </div>
             <div className="flex gap-2">
               <div className="w-40">
-                <Select value={filterType || ""} onValueChange={(value) => setFilterType(value || null)}>
+                <Select value={filterType} onValueChange={(value) => setFilterType(value)}>
                   <SelectTrigger>
                     <div className="flex items-center">
                       <Filter className="mr-2 h-4 w-4" />
@@ -176,7 +176,7 @@ export default function Documents() {
                     </div>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Types</SelectItem>
+                    <SelectItem value="all">All Types</SelectItem>
                     {documentTypes.map((type) => (
                       <SelectItem key={type} value={type}>{formatType(type)}</SelectItem>
                     ))}
@@ -184,7 +184,7 @@ export default function Documents() {
                 </Select>
               </div>
               <div className="w-40">
-                <Select value={filterStatus || ""} onValueChange={(value) => setFilterStatus(value || null)}>
+                <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value)}>
                   <SelectTrigger>
                     <div className="flex items-center">
                       <Filter className="mr-2 h-4 w-4" />
@@ -192,7 +192,7 @@ export default function Documents() {
                     </div>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Statuses</SelectItem>
+                    <SelectItem value="all">All Statuses</SelectItem>
                     {documentStatuses.map((status) => (
                       <SelectItem key={status} value={status}>
                         {status.charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
@@ -308,11 +308,11 @@ export default function Documents() {
               <FileText className="mx-auto h-12 w-12 text-neutral-300" />
               <h3 className="mt-4 text-lg font-medium text-neutral-700">No documents found</h3>
               <p className="mt-1 text-neutral-500">
-                {searchTerm || filterType || filterStatus ? 
+                {searchTerm || filterType !== "all" || filterStatus !== "all" ? 
                   "Try adjusting your search or filters" : 
                   "Upload your first document to get started"}
               </p>
-              {canEdit && (!searchTerm && !filterType && !filterStatus) && (
+              {canEdit && (!searchTerm && filterType === "all" && filterStatus === "all") && (
                 <Button 
                   onClick={() => setIsUploadModalOpen(true)}
                   className="mt-4"
