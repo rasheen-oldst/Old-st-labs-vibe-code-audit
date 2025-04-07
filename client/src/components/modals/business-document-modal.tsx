@@ -44,7 +44,7 @@ const formSchema = z.object({
     "Template", 
     "Other"
   ]),
-  content: z.string().min(10, "Content must be at least 10 characters"),
+  content: z.string().min(1), // Minimal validation since we'll check in onSubmit
   isoStandard: z.enum([
     "ISO 9001", 
     "ISO 14001", 
@@ -94,6 +94,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       // Use generated content if available and AI is enabled
       const finalContent = (useAI && generatedContent) ? generatedContent : data.content;
 
+      // Create form data with the correct content
       const formData = {
         ...data,
         content: finalContent
@@ -152,7 +153,26 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // Handle form submission
   const onSubmit = (data: FormValues) => {
-    createBusinessDocument.mutate(data);
+    // Use generated content if AI is enabled
+    const finalContent = (useAI && generatedContent) ? generatedContent : data.content;
+    
+    // Validate content length
+    if (finalContent.length < 10) {
+      toast({
+        title: "Invalid content",
+        description: "Document content must be at least 10 characters",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Make sure form data includes the content
+    form.setValue("content", finalContent);
+    
+    createBusinessDocument.mutate({
+      ...data,
+      content: finalContent
+    });
   };
 
   // Handle AI generation
@@ -354,20 +374,30 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               <FormField
                 control={form.control}
                 name="content"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Document Content</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder="Enter document content..." 
-                        className="min-h-[200px]"
-                        {...field}
-                        value={useAI && generatedContent ? generatedContent : field.value}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                render={({ field }) => {
+                  // Update form content when AI content is generated and AI is enabled
+                  if (useAI && generatedContent && field.value !== generatedContent) {
+                    // We need to use setTimeout to ensure this happens after render
+                    setTimeout(() => {
+                      form.setValue("content", generatedContent);
+                    }, 0);
+                  }
+                  
+                  return (
+                    <FormItem>
+                      <FormLabel>Document Content</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Enter document content..." 
+                          className="min-h-[200px]"
+                          {...field}
+                          value={useAI && generatedContent ? generatedContent : field.value}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
 
               <DialogFooter>
