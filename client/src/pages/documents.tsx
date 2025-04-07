@@ -110,8 +110,14 @@ export default function Documents() {
   });
   
   // Get unique document types and statuses for filters
-  const documentTypes = documents?.length ? [...new Set(documents.map(doc => doc.type))] : [];
-  const documentStatuses = documents?.length ? [...new Set(documents.map(doc => doc.status))] : [];
+  const documentTypes = documents?.length 
+    ? documents.map(doc => doc.type)
+        .filter((value, index, self) => self.indexOf(value) === index)
+    : [];
+  const documentStatuses = documents?.length 
+    ? documents.map(doc => doc.status)
+        .filter((value, index, self) => self.indexOf(value) === index)
+    : [];
   
   // Format document status for display
   const formatStatus = (status: string) => {
@@ -178,7 +184,7 @@ export default function Documents() {
                   <SelectContent>
                     <SelectItem value="all">All Types</SelectItem>
                     {documentTypes.map((type) => (
-                      <SelectItem key={type} value={type}>{formatType(type)}</SelectItem>
+                      <SelectItem key={type} value={type || "unknown"}>{formatType(type || "unknown")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -194,8 +200,8 @@ export default function Documents() {
                   <SelectContent>
                     <SelectItem value="all">All Statuses</SelectItem>
                     {documentStatuses.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {status.charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
+                      <SelectItem key={status} value={status || "unknown"}>
+                        {status ? status.charAt(0).toUpperCase() + status.replace('_', ' ').slice(1) : "Unknown"}
                       </SelectItem>
                     ))}
                   </SelectContent>
