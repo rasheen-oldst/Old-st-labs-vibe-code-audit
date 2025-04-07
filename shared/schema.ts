@@ -258,7 +258,8 @@ export const insertInsuranceSchema = createInsertSchema(insurances).pick({
 // Define Director schema
 export const directorSchema = z.object({
   name: z.string().optional(),
-  email: z.string().optional()
+  email: z.string().optional(),
+  position: z.string().optional()
 });
 
 // Type definitions

@@ -308,7 +308,8 @@ export default function CompanyProfile() {
       ...currentDirectors, 
       { 
         name: "", 
-        email: "" 
+        email: "",
+        position: ""
       }
     ]);
   };
@@ -1156,6 +1157,20 @@ export default function CompanyProfile() {
                               </FormItem>
                             )}
                           />
+                          
+                          <FormField
+                            control={form.control}
+                            name={`directors.${index}.position`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Position</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="CEO, CFO, Director, etc." {...field} disabled={!canEdit} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
                         </div>
                       ))}
                       
@@ -1172,6 +1187,31 @@ export default function CompanyProfile() {
                         </Button>
                       )}
                     </>
+                  )}
+                  
+                  {!expandDirectors && (
+                    <div className="space-y-2">
+                      {form.getValues("directors")?.length ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {form.getValues("directors").map((director, index) => (
+                            <div key={index} className="flex flex-col p-3 border rounded-md">
+                              <div className="flex items-center mb-1">
+                                <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
+                                <span className="font-medium">{director.name || "Unnamed Director"}</span>
+                              </div>
+                              {director.position && (
+                                <span className="text-sm text-muted-foreground ml-6">{director.position}</span>
+                              )}
+                              {director.email && (
+                                <span className="text-sm text-muted-foreground mt-1 ml-6">{director.email}</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No directors added yet.</p>
+                      )}
+                    </div>
                   )}
                   
                   {/* Save Button */}
