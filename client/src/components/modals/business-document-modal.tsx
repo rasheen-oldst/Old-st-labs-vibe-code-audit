@@ -45,7 +45,15 @@ const formSchema = z.object({
     "Other"
   ]),
   content: z.string().min(10, "Content must be at least 10 characters"),
-  isoStandard: z.string().optional(),
+  isoStandard: z.enum([
+    "ISO 9001", 
+    "ISO 14001", 
+    "ISO 27001", 
+    "ISO 45001", 
+    "ISO 22301", 
+    "ISO 50001", 
+    "None"
+  ]).default("None"),
   isPubliclyAvailable: z.boolean().default(false),
   useAI: z.boolean().default(false)
 });
@@ -70,7 +78,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       title: "",
       type: "Policy",
       content: "",
-      isoStandard: "",
+      isoStandard: "None",
       isPubliclyAvailable: false,
       useAI: false
     }
@@ -238,10 +246,26 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   name="isoStandard"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>ISO Standard (Optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g., ISO 9001:2015" {...field} />
-                      </FormControl>
+                      <FormLabel>ISO Standard</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select ISO standard" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ISO 9001">ISO 9001 - Quality Management</SelectItem>
+                          <SelectItem value="ISO 14001">ISO 14001 - Environmental Management</SelectItem>
+                          <SelectItem value="ISO 27001">ISO 27001 - Information Security</SelectItem>
+                          <SelectItem value="ISO 45001">ISO 45001 - Occupational Health &amp; Safety</SelectItem>
+                          <SelectItem value="ISO 22301">ISO 22301 - Business Continuity</SelectItem>
+                          <SelectItem value="ISO 50001">ISO 50001 - Energy Management</SelectItem>
+                          <SelectItem value="None">None</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormDescription>
                         Which ISO standard is this document compliant with?
                       </FormDescription>

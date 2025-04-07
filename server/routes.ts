@@ -1566,8 +1566,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/business-documents", isUser, async (req, res) => {
     try {
+      // Auto-generate document ID based on document type
+      const documentType = req.body.type;
+      const documentId = await storage.generateUniqueDocumentId(documentType);
+      
+      // Set isoStandard to "None" if it's empty
+      const isoStandard = req.body.isoStandard === "" ? "None" : req.body.isoStandard;
+      
       const documentData = insertBusinessDocumentSchema.parse({
         ...req.body,
+        documentId,
+        isoStandard,
         companyId: req.user.companyId,
         createdBy: req.user.id,
         updatedBy: req.user.id
@@ -1824,17 +1833,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Mock response for now - this will be replaced with actual API call when XAI is configured
-      // In a real implementation, we would fetch company information and use it for context
-      const mockContent = `# ${title}\n\n## Introduction\nThis is a ${documentType.toLowerCase()} document${isoStandard ? ` compliant with ${isoStandard}` : ''}.\n\n## Purpose\nThe purpose of this document is to establish guidelines for the organization.\n\n## Scope\nThis document applies to all employees and contractors.\n\n## Responsibilities\n- Management is responsible for ensuring this document is followed\n- Employees are responsible for adhering to the requirements\n\n## Procedures\n1. First step\n2. Second step\n3. Third step\n\n## References\n- ISO Standards\n- Industry best practices`;
+      // Get company info for context
+      const company = await storage.getCompany(req.user.companyId);
       
-      // In the future, this would call the actual xAI API
-      setTimeout(() => {
-        res.json({ content: mockContent });
-      }, 1000);
+      if (!company) {
+        return res.status(404).json({ message: "Company information not found" });
+      }
+      
+      // Import OpenAI at runtime
+      const OpenAI = require("openai");
+      const openai = new OpenAI({ 
+        baseURL: "https://api.x.ai/v1", 
+        apiKey: process.env.XAI_API_KEY 
+      });
+      
+      // Build a prompt using the company profile as context
+      const prompt = `
+You are an expert at writing professional business documentation. 
+Create a ${documentType.toLowerCase()} document titled "${title}"${isoStandard && isoStandard !== "None" ? ` that is compliant with ${isoStandard}` : ""}.
+
+Here's information about the company to incorporate into the document:
+- Company name: ${company.name}
+- Description: ${company.description || "Not provided"}
+- Industry: ${company.industry || "Not provided"}
+- Organization type: ${company.organizationType || "Not provided"}
+
+Please format the document in markdown with the following sections:
+1. Title (as H1)
+2. Introduction - Brief description of the document purpose
+3. Scope - Who/what this applies to
+4. Responsibilities - Who is responsible for implementing and following this document
+5. Main content - The actual policy/procedure content
+6. References - Any references to standards or other documents
+
+Make the content specific to ${company.name} and their industry (${company.industry || "technology"}). 
+Keep the content professional, clear, and concise.
+`;
+
+      // Call the xAI API
+      const response = await openai.chat.completions.create({
+        model: "grok-2-1212",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 1500,
+      });
+      
+      const generatedContent = response.choices[0].message.content;
+      
+      res.json({ content: generatedContent });
     } catch (error) {
       console.error("Error generating document content:", error);
-      res.status(500).json({ message: "Failed to generate document content" });
+      res.status(500).json({ 
+        message: "Failed to generate document content", 
+        error: error.message 
+      });
     }
   });
 
