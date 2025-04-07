@@ -7,7 +7,8 @@ import {
   sessions, type Session, type InsertSession,
   insurances, type Insurance, type InsertInsurance,
   certifications, type Certification, type InsertCertification,
-  contracts, type Contract, type InsertContract
+  contracts, type Contract, type InsertContract,
+  businessDocuments, type BusinessDocument, type InsertBusinessDocument
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt } from "drizzle-orm";
@@ -109,6 +110,22 @@ export interface IStorage {
   updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined>;
   deleteContract(id: number): Promise<boolean>;
   
+  // Business Document methods
+  getBusinessDocument(id: number): Promise<BusinessDocument | undefined>;
+  getBusinessDocumentByDocId(documentId: string): Promise<BusinessDocument | undefined>;
+  getBusinessDocumentsByCompany(companyId: number): Promise<BusinessDocument[]>;
+  getBusinessDocumentsByStatus(companyId: number, status: string): Promise<BusinessDocument[]>;
+  getBusinessDocumentsByType(companyId: number, type: string): Promise<BusinessDocument[]>;
+  getBusinessDocumentsDueForReview(companyId: number): Promise<BusinessDocument[]>;
+  createBusinessDocument(document: InsertBusinessDocument): Promise<BusinessDocument>;
+  updateBusinessDocument(id: number, document: Partial<InsertBusinessDocument>): Promise<BusinessDocument | undefined>;
+  publishBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined>;
+  archiveBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined>;
+  revertToDraft(id: number, userId: number): Promise<BusinessDocument | undefined>;
+  createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined>;
+  deleteBusinessDocument(id: number): Promise<boolean>;
+  generateUniqueDocumentId(type: string): Promise<string>;
+  
   // Session store
   sessionStore: any; // Using any for session store type
 }
@@ -123,6 +140,7 @@ export class MemStorage implements IStorage {
   private insurances: Map<number, Insurance>;
   private certifications: Map<number, Certification>;
   private contracts: Map<number, Contract>;
+  private businessDocuments: Map<number, BusinessDocument>;
   
   sessionStore: any; // Using any for session store type
   
@@ -134,8 +152,9 @@ export class MemStorage implements IStorage {
   sessionCurrentId: number;
   insuranceCurrentId: number;
   certificationCurrentId: number;
-
   contractCurrentId: number;
+  businessDocumentCurrentId: number;
+  businessDocTypeCounts: Map<string, number>; // For generating doc IDs like POL-001
   
   constructor() {
     this.users = new Map();
@@ -147,6 +166,8 @@ export class MemStorage implements IStorage {
     this.insurances = new Map();
     this.certifications = new Map();
     this.contracts = new Map();
+    this.businessDocuments = new Map();
+    this.businessDocTypeCounts = new Map();
     
     this.userCurrentId = 1;
     this.companyCurrentId = 1;
@@ -157,6 +178,7 @@ export class MemStorage implements IStorage {
     this.insuranceCurrentId = 1;
     this.certificationCurrentId = 1;
     this.contractCurrentId = 1;
+    this.businessDocumentCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -770,6 +792,267 @@ export class MemStorage implements IStorage {
   
   async deleteContract(id: number): Promise<boolean> {
     return this.contracts.delete(id);
+  }
+  
+  // Business Document methods
+  async getBusinessDocument(id: number): Promise<BusinessDocument | undefined> {
+    return this.businessDocuments.get(id);
+  }
+  
+  async getBusinessDocumentByDocId(documentId: string): Promise<BusinessDocument | undefined> {
+    return Array.from(this.businessDocuments.values()).find(
+      (doc) => doc.documentId === documentId
+    );
+  }
+  
+  async getBusinessDocumentsByCompany(companyId: number): Promise<BusinessDocument[]> {
+    return Array.from(this.businessDocuments.values()).filter(
+      (doc) => doc.companyId === companyId
+    );
+  }
+  
+  async getBusinessDocumentsByStatus(companyId: number, status: "Draft" | "Published" | "Archived"): Promise<BusinessDocument[]> {
+    return Array.from(this.businessDocuments.values()).filter(
+      (doc) => doc.companyId === companyId && doc.status === status
+    );
+  }
+  
+  async getBusinessDocumentsByType(companyId: number, type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other"): Promise<BusinessDocument[]> {
+    return Array.from(this.businessDocuments.values()).filter(
+      (doc) => doc.companyId === companyId && doc.type === type
+    );
+  }
+  
+  async getBusinessDocumentsDueForReview(companyId: number): Promise<BusinessDocument[]> {
+    const today = new Date();
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    
+    return Array.from(this.businessDocuments.values()).filter(
+      (doc) => 
+        doc.companyId === companyId && 
+        doc.status === "Published" && 
+        doc.reviewDate && 
+        doc.reviewDate <= thirtyDaysFromNow
+    );
+  }
+  
+  // Generate a document ID based on type (e.g., POL-001, PROC-001)
+  async generateDocumentId(type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other"): Promise<string> {
+    const typePrefix = type === "Strategy" ? "STR" : 
+                       type === "Policy" ? "POL" :
+                       type === "Procedure" ? "PROC" :
+                       type === "Checklist" ? "CHK" :
+                       type === "Form" ? "FRM" :
+                       type === "Manual" ? "MAN" :
+                       type === "Plan" ? "PLN" :
+                       type === "Report" ? "RPT" :
+                       type === "Template" ? "TPL" :
+                       "OTH";
+                       
+    // Get the current count for this type or initialize to 0
+    const currentCount = this.businessDocTypeCounts.get(typePrefix) || 0;
+    
+    // Increment the count and update the map
+    const newCount = currentCount + 1;
+    this.businessDocTypeCounts.set(typePrefix, newCount);
+    
+    // Format the ID with leading zeros (e.g., POL-001)
+    const formattedCount = newCount.toString().padStart(3, '0');
+    return `${typePrefix}-${formattedCount}`;
+  }
+  
+  // For interface compatibility
+  async generateUniqueDocumentId(type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other"): Promise<string> {
+    return this.generateDocumentId(type);
+  }
+  
+  async createBusinessDocument(insertDoc: InsertBusinessDocument): Promise<BusinessDocument> {
+    const id = this.businessDocumentCurrentId++;
+    const now = new Date();
+    
+    // Generate document ID if not provided
+    let documentId = insertDoc.documentId;
+    if (!documentId) {
+      documentId = await this.generateDocumentId(insertDoc.type);
+    }
+    
+    // Calculate review date if not provided
+    let reviewDate = insertDoc.reviewDate || null;
+    // Use proper enum values for status
+    const status = insertDoc.status as "Draft" | "Published" | "Archived";
+    if (!reviewDate && status === "Published") {
+      // Default: review date is 364 days after publish date
+      const reviewDateObj = new Date(now);
+      reviewDateObj.setDate(reviewDateObj.getDate() + 364);
+      reviewDate = reviewDateObj;
+    }
+    
+    // Handle properties that might not be in the schema
+    const publiclyAvailable = 'publiclyAvailable' in insertDoc ? insertDoc.publiclyAvailable : false;
+    const relatedDocs = 'relatedDocuments' in insertDoc ? insertDoc.relatedDocuments : [];
+    const approvalSteps = 'approvalWorkflow' in insertDoc ? insertDoc.approvalWorkflow : [];
+    const approvalStatus = 'approvalStatus' in insertDoc ? insertDoc.approvalStatus : null;
+    const revisionHistory = 'revisionHistory' in insertDoc ? insertDoc.revisionHistory : [];
+    
+    const businessDocument: BusinessDocument = {
+      ...insertDoc,
+      id,
+      documentId,
+      createdAt: now,
+      updatedAt: now,
+      reviewDate,
+      // Set defaults for optional fields
+      publiclyAvailable: publiclyAvailable,
+      relatedDocuments: relatedDocs,
+      approvalWorkflow: approvalSteps,
+      approvalStatus: approvalStatus,
+      revisionHistory: revisionHistory
+    };
+    
+    this.businessDocuments.set(id, businessDocument);
+    return businessDocument;
+  }
+  
+  async updateBusinessDocument(id: number, docData: Partial<InsertBusinessDocument>): Promise<BusinessDocument | undefined> {
+    const existingDoc = this.businessDocuments.get(id);
+    if (!existingDoc) return undefined;
+    
+    // If status is changing to Published and no review date is set, add a default one
+    if (docData.status === "Published" && !docData.reviewDate && existingDoc.status !== "Published") {
+      const reviewDateObj = new Date();
+      reviewDateObj.setDate(reviewDateObj.getDate() + 364);
+      docData.reviewDate = reviewDateObj;
+    }
+    
+    const updatedDoc = {
+      ...existingDoc,
+      ...docData,
+      updatedAt: new Date()
+    };
+    
+    this.businessDocuments.set(id, updatedDoc);
+    return updatedDoc;
+  }
+  
+  async deleteBusinessDocument(id: number): Promise<boolean> {
+    return this.businessDocuments.delete(id);
+  }
+  
+  async publishBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const existingDoc = this.businessDocuments.get(id);
+    if (!existingDoc) return undefined;
+    
+    // Set review date to 364 days from now
+    const reviewDate = new Date();
+    reviewDate.setDate(reviewDate.getDate() + 364);
+    
+    // Add entry to revision history
+    const now = new Date();
+    const revisionEntry = {
+      date: now,
+      action: "published",
+      userId,
+      version: Array.isArray(existingDoc.revisionHistory) ? existingDoc.revisionHistory.length + 1 : 1
+    };
+    
+    const publishedDoc = {
+      ...existingDoc,
+      status: "Published" as "Draft" | "Published" | "Archived",
+      reviewDate,
+      updatedAt: now,
+      revisionHistory: Array.isArray(existingDoc.revisionHistory) ? 
+        [...existingDoc.revisionHistory, revisionEntry] : [revisionEntry]
+    };
+    
+    this.businessDocuments.set(id, publishedDoc);
+    return publishedDoc;
+  }
+  
+  async archiveBusinessDocument(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const existingDoc = this.businessDocuments.get(id);
+    if (!existingDoc) return undefined;
+    
+    // Add entry to revision history
+    const now = new Date();
+    const revisionEntry = {
+      date: now,
+      action: "archived",
+      userId,
+      version: Array.isArray(existingDoc.revisionHistory) ? existingDoc.revisionHistory.length + 1 : 1
+    };
+    
+    const archivedDoc = {
+      ...existingDoc,
+      status: "Archived" as "Draft" | "Published" | "Archived",
+      updatedAt: now,
+      revisionHistory: Array.isArray(existingDoc.revisionHistory) ? 
+        [...existingDoc.revisionHistory, revisionEntry] : [revisionEntry]
+    };
+    
+    this.businessDocuments.set(id, archivedDoc);
+    return archivedDoc;
+  }
+  
+  async revertToDraft(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const existingDoc = this.businessDocuments.get(id);
+    if (!existingDoc) return undefined;
+    
+    // Add entry to revision history
+    const now = new Date();
+    const revisionEntry = {
+      date: now,
+      action: "reverted to draft",
+      userId,
+      version: Array.isArray(existingDoc.revisionHistory) ? existingDoc.revisionHistory.length + 1 : 1
+    };
+    
+    const draftDoc = {
+      ...existingDoc,
+      status: "Draft" as "Draft" | "Published" | "Archived",
+      updatedAt: now,
+      revisionHistory: Array.isArray(existingDoc.revisionHistory) ? 
+        [...existingDoc.revisionHistory, revisionEntry] : [revisionEntry]
+    };
+    
+    this.businessDocuments.set(id, draftDoc);
+    return draftDoc;
+  }
+  
+  async createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined> {
+    const existingDoc = this.businessDocuments.get(id);
+    if (!existingDoc) return undefined;
+    
+    // Create a new document based on the existing one
+    const newId = this.businessDocumentCurrentId++;
+    const now = new Date();
+    
+    // Generate a version number for the documentId
+    const baseDocId = existingDoc.documentId.split('-v')[0];
+    const newVersionNum = Array.isArray(existingDoc.revisionHistory) ? existingDoc.revisionHistory.length + 1 : 1;
+    const newDocId = `${baseDocId}-v${newVersionNum}`;
+    
+    // Create revision entry
+    const revisionEntry = {
+      date: now,
+      action: "new version created",
+      userId,
+      version: newVersionNum
+    };
+    
+    const newDoc: BusinessDocument = {
+      ...existingDoc,
+      id: newId,
+      documentId: newDocId,
+      status: "Draft" as "Draft" | "Published" | "Archived",
+      createdAt: now,
+      updatedAt: now,
+      revisionHistory: Array.isArray(existingDoc.revisionHistory) ? 
+        [...existingDoc.revisionHistory, revisionEntry] : [revisionEntry]
+    };
+    
+    this.businessDocuments.set(newId, newDoc);
+    return newDoc;
   }
   
   // Admin analytics methods

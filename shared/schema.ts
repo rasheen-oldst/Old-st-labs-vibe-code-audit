@@ -391,3 +391,108 @@ export type InsertCertification = z.infer<typeof insertCertificationSchema>;
 export type Contract = typeof contracts.$inferSelect;
 export type InsertContract = z.infer<typeof insertContractSchema>;
 export type PaymentMilestone = z.infer<typeof paymentMilestoneSchema>;
+
+// Business Documents model for document management system
+export const businessDocuments = pgTable("business_documents", {
+  id: serial("id").primaryKey(),
+  documentId: text("document_id").notNull().unique(), // Unique document ID (e.g., POL-001)
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(),
+  type: text("type", { 
+    enum: ["Strategy", "Policy", "Procedure", "Checklist", "Form", "Manual", "Plan", "Report", "Template", "Other"] 
+  }).notNull(),
+  description: text("description"),
+  version: text("version").notNull().default("1.0"),
+  status: text("status", { 
+    enum: ["Draft", "Published", "Archived"] 
+  }).notNull().default("Draft"),
+  isoStandard: text("iso_standard", {
+    enum: ["ISO 9001", "ISO 14001", "ISO 27001", "ISO 45001", "ISO 22301", "ISO 50001", "None"]
+  }).default("None"),
+  publiclyAvailable: boolean("publicly_available").default(false),
+  filePath: text("file_path"), // Path to the document file
+  content: text("content"), // Document content (stored as HTML or markdown)
+  createdAt: timestamp("created_at").defaultNow(),
+  publishedAt: timestamp("published_at"),
+  reviewDate: timestamp("review_date"),
+  archivedAt: timestamp("archived_at"),
+  createdBy: integer("created_by").references(() => users.id),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by").references(() => users.id),
+  keywords: text("keywords").array().default([]),
+  category: text("category"),
+  department: text("department"),
+  relatedDocuments: jsonb("related_documents").default([]),
+  approvalWorkflow: jsonb("approval_workflow").default([]),
+  approvalStatus: jsonb("approval_status").default([]),
+  revisionHistory: jsonb("revision_history").default([])
+});
+
+export const insertBusinessDocumentSchema = createInsertSchema(businessDocuments).pick({
+  documentId: true,
+  companyId: true,
+  title: true,
+  type: true,
+  description: true,
+  version: true,
+  status: true,
+  isoStandard: true,
+  publiclyAvailable: true,
+  filePath: true,
+  content: true,
+  publishedAt: true,
+  reviewDate: true,
+  archivedAt: true,
+  createdBy: true,
+  updatedBy: true,
+  keywords: true,
+  category: true,
+  department: true,
+  relatedDocuments: true,
+  approvalWorkflow: true,
+  approvalStatus: true,
+  revisionHistory: true
+});
+
+// Define related document schema
+export const relatedDocumentSchema = z.object({
+  documentId: z.string(),
+  title: z.string(),
+  relationship: z.string()
+});
+
+// Define approval step schema
+export const approvalStepSchema = z.object({
+  stepNumber: z.number(),
+  approverRole: z.string(),
+  approverId: z.number().optional(),
+  approverName: z.string().optional(),
+  required: z.boolean().default(true)
+});
+
+// Define approval status schema
+export const approvalStatusSchema = z.object({
+  stepNumber: z.number(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  approverId: z.number().optional(),
+  approverName: z.string().optional(),
+  date: z.date().optional(),
+  comments: z.string().optional()
+});
+
+// Define revision history schema
+export const revisionHistorySchema = z.object({
+  version: z.string(),
+  date: z.date(),
+  author: z.number(), // userId
+  authorName: z.string(),
+  description: z.string(),
+  changes: z.array(z.string())
+});
+
+export type BusinessDocument = typeof businessDocuments.$inferSelect;
+export type InsertBusinessDocument = z.infer<typeof insertBusinessDocumentSchema>;
+export type RelatedDocument = z.infer<typeof relatedDocumentSchema>;
+export type ApprovalStep = z.infer<typeof approvalStepSchema>;
+export type ApprovalStatus = z.infer<typeof approvalStatusSchema>;
+export type RevisionHistory = z.infer<typeof revisionHistorySchema>;
