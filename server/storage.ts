@@ -1411,9 +1411,25 @@ export class DatabaseStorage implements IStorage {
     let reviewDate = new Date(now);
     reviewDate.setDate(reviewDate.getDate() + 364); // Set review date to one year minus one day
     
+    // Increment version number
+    let currentVersion = doc.version || "1.0";
+    let versionParts = currentVersion.split(".");
+    let majorVersion = parseInt(versionParts[0]);
+    let minorVersion = parseInt(versionParts[1] || "0");
+    
+    // For each publish, increment the minor version
+    minorVersion += 1;
+    if (minorVersion >= 10) {  // Roll over to next major version after 9 minor versions
+      majorVersion += 1;
+      minorVersion = 0;
+    }
+    
+    const newVersion = `${majorVersion}.${minorVersion}`;
+    
     const [updatedDoc] = await db.update(businessDocuments)
       .set({
         status: "Published",
+        version: newVersion,
         publishedAt: now,
         reviewDate: reviewDate,
         updatedAt: now,

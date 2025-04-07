@@ -422,7 +422,16 @@ export default function Documents() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end items-center space-x-1">
-                              <Button variant="ghost" size="icon" title="View">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                title="View"
+                                onClick={() => {
+                                  if (doc.filePath) {
+                                    window.open(`/${doc.filePath}`, '_blank');
+                                  }
+                                }}
+                              >
                                 <Eye className="h-4 w-4 text-primary" />
                               </Button>
                               <Button variant="ghost" size="icon" title="Download">
@@ -613,7 +622,84 @@ export default function Documents() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end items-center space-x-1">
-                              <Button variant="ghost" size="icon" title="View Document">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                title="View Document"
+                                onClick={() => {
+                                  // For business documents, create a new tab with the content
+                                  // since they're stored as content in the database
+                                  if (doc.content) {
+                                    const newWindow = window.open('', '_blank');
+                                    if (newWindow) {
+                                      newWindow.document.write(`
+                                        <html>
+                                          <head>
+                                            <title>${doc.title} - ${doc.documentId}</title>
+                                            <style>
+                                              body {
+                                                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+                                                line-height: 1.6;
+                                                color: #333;
+                                                max-width: 800px;
+                                                margin: 0 auto;
+                                                padding: 2rem;
+                                              }
+                                              h1, h2, h3, h4, h5, h6 {
+                                                margin-top: 1.5em;
+                                                margin-bottom: 0.5em;
+                                              }
+                                              p {
+                                                margin-bottom: 1em;
+                                              }
+                                              pre {
+                                                background: #f5f5f5;
+                                                padding: 1em;
+                                                border-radius: 5px;
+                                                overflow: auto;
+                                              }
+                                              code {
+                                                background: #f5f5f5;
+                                                padding: 0.2em 0.4em;
+                                                border-radius: 3px;
+                                              }
+                                              blockquote {
+                                                border-left: 4px solid #ddd;
+                                                padding-left: 1em;
+                                                color: #666;
+                                              }
+                                              .document-header {
+                                                border-bottom: 1px solid #eee;
+                                                margin-bottom: 2em;
+                                                padding-bottom: 1em;
+                                              }
+                                              .document-info {
+                                                font-size: 0.9em;
+                                                color: #666;
+                                                margin-bottom: 1em;
+                                              }
+                                            </style>
+                                          </head>
+                                          <body>
+                                            <div class="document-header">
+                                              <h1>${doc.title}</h1>
+                                              <div class="document-info">
+                                                <p>Document ID: ${doc.documentId}</p>
+                                                <p>Type: ${doc.type}</p>
+                                                <p>Version: ${doc.version}</p>
+                                                <p>Status: ${doc.status}</p>
+                                                ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                              </div>
+                                            </div>
+                                            ${doc.content}
+                                          </body>
+                                        </html>
+                                      `);
+                                      newWindow.document.close();
+                                    }
+                                  }
+                                }}
+                              >
                                 <Eye className="h-4 w-4 text-primary" />
                               </Button>
                               
