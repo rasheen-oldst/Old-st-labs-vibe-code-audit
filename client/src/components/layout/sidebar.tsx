@@ -144,11 +144,6 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     },
     {
       path: "/vendors",
-      label: "Vendors",
-      icon: <Users className="h-5 w-5" />,
-    },
-    {
-      path: "/supply-chain",
       label: "Supply Chain",
       icon: <Route className="h-5 w-5" />,
     },
