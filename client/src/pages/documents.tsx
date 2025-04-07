@@ -110,8 +110,8 @@ export default function Documents() {
   });
   
   // Get unique document types and statuses for filters
-  const documentTypes = [...new Set(documents?.map(doc => doc.type))];
-  const documentStatuses = [...new Set(documents?.map(doc => doc.status))];
+  const documentTypes = documents?.length ? [...new Set(documents.map(doc => doc.type))] : [];
+  const documentStatuses = documents?.length ? [...new Set(documents.map(doc => doc.status))] : [];
   
   // Format document status for display
   const formatStatus = (status: string) => {
