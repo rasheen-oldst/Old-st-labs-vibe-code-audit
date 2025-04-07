@@ -1376,6 +1376,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBusinessDocument(id: number, docData: Partial<InsertBusinessDocument>): Promise<BusinessDocument | undefined> {
+    // Get the existing document
+    const existingDoc = await this.getBusinessDocument(id);
+    if (!existingDoc) return undefined;
+    
+    // If status is changing to Published and no review date is set, add a default one
+    if (docData.status === "Published" && !docData.reviewDate && existingDoc.status !== "Published") {
+      const reviewDateObj = new Date();
+      reviewDateObj.setDate(reviewDateObj.getDate() + 364);
+      docData.reviewDate = reviewDateObj;
+    }
+    
     const [document] = await db.update(businessDocuments)
       .set({
         ...docData,

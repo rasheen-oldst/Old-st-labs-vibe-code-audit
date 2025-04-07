@@ -1617,8 +1617,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
       }
       
+      // Handle the review date if provided
+      let reviewDate = req.body.reviewDate ? new Date(req.body.reviewDate) : undefined;
+      
       const documentData = insertBusinessDocumentSchema.partial().parse({
         ...req.body,
+        reviewDate,
         updatedBy: req.user.id
       });
       

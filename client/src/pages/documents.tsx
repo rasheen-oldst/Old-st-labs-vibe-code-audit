@@ -52,6 +52,7 @@ import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
 import BusinessDocumentModal from "@/components/modals/business-document-modal";
+import EditBusinessDocumentModal from "@/components/modals/edit-business-document-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -69,6 +70,8 @@ export default function Documents() {
   const [businessStatusFilter, setBusinessStatusFilter] = useState<string>("all");
   const [documentToPublish, setDocumentToPublish] = useState<number | null>(null);
   const [documentToArchive, setDocumentToArchive] = useState<number | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [documentToEdit, setDocumentToEdit] = useState<BusinessDocument | null>(null);
   
   // Fetch regular documents
   const { 
@@ -229,7 +232,13 @@ export default function Documents() {
     }
     
     if (businessStatusFilter && businessStatusFilter !== "all") {
-      matchesStatus = doc.status === businessStatusFilter;
+      if (businessStatusFilter === "ReviewDue") {
+        // Check if document is published and review date is due (today or earlier)
+        matchesStatus = doc.status === "Published" && 
+          (doc.reviewDate ? new Date(doc.reviewDate) <= new Date() : false);
+      } else {
+        matchesStatus = doc.status === businessStatusFilter;
+      }
     }
     
     return matchesSearch && matchesType && matchesStatus;
@@ -280,6 +289,8 @@ export default function Documents() {
         return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Draft</Badge>;
       case "Published":
         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Published</Badge>;
+      case "ReviewDue":
+        return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Review Due</Badge>;
       case "Archived":
         return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">Archived</Badge>;
       default:
@@ -506,6 +517,17 @@ export default function Documents() {
               )}
             </CardHeader>
             <CardContent>
+              {/* Status Tabs */}
+              <Tabs defaultValue="all" className="mb-6">
+                <TabsList>
+                  <TabsTrigger value="all" onClick={() => setBusinessStatusFilter("all")}>All</TabsTrigger>
+                  <TabsTrigger value="Draft" onClick={() => setBusinessStatusFilter("Draft")}>Draft</TabsTrigger>
+                  <TabsTrigger value="Published" onClick={() => setBusinessStatusFilter("Published")}>Published</TabsTrigger>
+                  <TabsTrigger value="ReviewDue" onClick={() => setBusinessStatusFilter("ReviewDue")}>Review Due</TabsTrigger>
+                  <TabsTrigger value="Archived" onClick={() => setBusinessStatusFilter("Archived")}>Archived</TabsTrigger>
+                </TabsList>
+              </Tabs>
+                
               {/* Search and filters */}
               <div className="flex flex-col sm:flex-row gap-4 mb-6">
                 <div className="relative flex-1">
@@ -541,25 +563,6 @@ export default function Documents() {
                         <SelectItem value="Report">Report</SelectItem>
                         <SelectItem value="Template">Template</SelectItem>
                         <SelectItem value="Other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="w-40">
-                    <Select 
-                      value={businessStatusFilter} 
-                      onValueChange={(value) => setBusinessStatusFilter(value)}
-                    >
-                      <SelectTrigger>
-                        <div className="flex items-center">
-                          <Filter className="mr-2 h-4 w-4" />
-                          <SelectValue placeholder="Status" />
-                        </div>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Statuses</SelectItem>
-                        <SelectItem value="Draft">Draft</SelectItem>
-                        <SelectItem value="Published">Published</SelectItem>
-                        <SelectItem value="Archived">Archived</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -622,7 +625,13 @@ export default function Documents() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onSelect={(e) => {
+                                        e.preventDefault();
+                                        setDocumentToEdit(doc);
+                                        setIsEditModalOpen(true);
+                                      }}
+                                    >
                                       <FileEdit className="mr-2 h-4 w-4" />
                                       Edit document
                                     </DropdownMenuItem>
@@ -778,6 +787,16 @@ export default function Documents() {
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
         onClose={() => setIsBusinessDocModalOpen(false)}
+      />
+      
+      {/* Edit Business Document Modal */}
+      <EditBusinessDocumentModal
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setDocumentToEdit(null);
+        }}
+        document={documentToEdit}
       />
     </div>
   );
