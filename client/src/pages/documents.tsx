@@ -65,7 +65,7 @@ export default function Documents() {
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [documentToDelete, setDocumentToDelete] = useState<number | null>(null);
-  const [currentTab, setCurrentTab] = useState<string>("regular");
+  const [currentTab, setCurrentTab] = useState<string>("business");
   const [businessDocFilter, setBusinessDocFilter] = useState<string>("all");
   const [businessStatusFilter, setBusinessStatusFilter] = useState<string>("all");
   const [documentToPublish, setDocumentToPublish] = useState<number | null>(null);
@@ -319,7 +319,7 @@ export default function Documents() {
         </p>
       </div>
       
-      <Tabs defaultValue="regular" onValueChange={(val) => setCurrentTab(val)}>
+      <Tabs defaultValue="business" onValueChange={(val) => setCurrentTab(val)}>
         <TabsList className="mb-6">
           <TabsTrigger value="regular">General Documents</TabsTrigger>
           <TabsTrigger value="business">Business Documents</TabsTrigger>
