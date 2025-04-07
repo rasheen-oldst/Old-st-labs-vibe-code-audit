@@ -17,7 +17,9 @@ import {
   insertInsuranceSchema,
   insertCertificationSchema,
   insertContractSchema,
-  User
+  insertBusinessDocumentSchema,
+  User,
+  BusinessDocument
 } from "@shared/schema";
 
 /**
@@ -1526,6 +1528,313 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching login statistics:", error);
       res.status(500).json({ message: "Failed to fetch login statistics" });
+    }
+  });
+
+  // Business Document Routes
+  app.get("/api/business-documents", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see business documents for their company
+      const documents = await storage.getBusinessDocumentsByCompany(req.user.companyId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching business documents:", error);
+      res.status(500).json({ message: "Failed to fetch business documents" });
+    }
+  });
+
+  app.get("/api/business-documents/:id", isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Users can only view documents from their company
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      res.json(document);
+    } catch (error) {
+      console.error("Error fetching business document:", error);
+      res.status(500).json({ message: "Failed to fetch business document" });
+    }
+  });
+
+  app.post("/api/business-documents", isUser, async (req, res) => {
+    try {
+      const documentData = insertBusinessDocumentSchema.parse({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdBy: req.user.id,
+        updatedBy: req.user.id
+      });
+      
+      const document = await storage.createBusinessDocument(documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Created business document: ${document.title}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error creating business document:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create business document" });
+    }
+  });
+
+  app.put("/api/business-documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to update this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
+      }
+      
+      const documentData = insertBusinessDocumentSchema.partial().parse({
+        ...req.body,
+        updatedBy: req.user.id
+      });
+      
+      const updatedDocument = await storage.updateBusinessDocument(documentId, documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated business document: ${updatedDocument!.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(updatedDocument);
+    } catch (error) {
+      console.error("Error updating business document:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update business document" });
+    }
+  });
+
+  app.delete("/api/business-documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to delete this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this document" });
+      }
+      
+      await storage.deleteBusinessDocument(documentId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting business document:", error);
+      res.status(500).json({ message: "Failed to delete business document" });
+    }
+  });
+
+  // Publish a business document
+  app.post("/api/business-documents/:id/publish", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to publish this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to publish this document" });
+      }
+      
+      // Can only publish documents in draft status
+      if (document.status !== "Draft") {
+        return res.status(400).json({ message: "Only draft documents can be published" });
+      }
+      
+      const publishedDocument = await storage.publishBusinessDocument(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "published",
+        details: `Published business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(publishedDocument);
+    } catch (error) {
+      console.error("Error publishing business document:", error);
+      res.status(500).json({ message: "Failed to publish business document" });
+    }
+  });
+
+  // Archive a business document
+  app.post("/api/business-documents/:id/archive", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to archive this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to archive this document" });
+      }
+      
+      // Can only archive published documents
+      if (document.status !== "Published") {
+        return res.status(400).json({ message: "Only published documents can be archived" });
+      }
+      
+      const archivedDocument = await storage.archiveBusinessDocument(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "archived",
+        details: `Archived business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(archivedDocument);
+    } catch (error) {
+      console.error("Error archiving business document:", error);
+      res.status(500).json({ message: "Failed to archive business document" });
+    }
+  });
+
+  // Revert a business document to draft
+  app.post("/api/business-documents/:id/revert", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to revert this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to revert this document" });
+      }
+      
+      const revertedDocument = await storage.revertToDraft(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "reverted",
+        details: `Reverted business document to draft: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(revertedDocument);
+    } catch (error) {
+      console.error("Error reverting business document:", error);
+      res.status(500).json({ message: "Failed to revert business document" });
+    }
+  });
+
+  // Create a new version of a business document
+  app.post("/api/business-documents/:id/new-version", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to create a new version of this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
+      }
+      
+      const newVersionDocument = await storage.createNewVersion(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created_version",
+        details: `Created new version of business document: ${document.title}`,
+        entityType: "document",
+        entityId: newVersionDocument!.id
+      });
+      
+      res.json(newVersionDocument);
+    } catch (error) {
+      console.error("Error creating new version:", error);
+      res.status(500).json({ message: "Failed to create new version of business document" });
+    }
+  });
+
+  // AI Document Generation Route
+  app.post("/api/ai/generate-document", isUser, async (req, res) => {
+    try {
+      const { documentType, title, isoStandard } = req.body;
+      
+      if (!documentType || !title) {
+        return res.status(400).json({ message: "Document type and title are required" });
+      }
+      
+      // Check if xAI API key is configured
+      if (!process.env.XAI_API_KEY) {
+        return res.status(500).json({ 
+          message: "XAI_API_KEY is not configured. Document generation is not available." 
+        });
+      }
+      
+      // Mock response for now - this will be replaced with actual API call when XAI is configured
+      // In a real implementation, we would fetch company information and use it for context
+      const mockContent = `# ${title}\n\n## Introduction\nThis is a ${documentType.toLowerCase()} document${isoStandard ? ` compliant with ${isoStandard}` : ''}.\n\n## Purpose\nThe purpose of this document is to establish guidelines for the organization.\n\n## Scope\nThis document applies to all employees and contractors.\n\n## Responsibilities\n- Management is responsible for ensuring this document is followed\n- Employees are responsible for adhering to the requirements\n\n## Procedures\n1. First step\n2. Second step\n3. Third step\n\n## References\n- ISO Standards\n- Industry best practices`;
+      
+      // In the future, this would call the actual xAI API
+      setTimeout(() => {
+        res.json({ content: mockContent });
+      }, 1000);
+    } catch (error) {
+      console.error("Error generating document content:", error);
+      res.status(500).json({ message: "Failed to generate document content" });
     }
   });
 
