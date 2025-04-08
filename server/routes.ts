@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import { storage, generateUniqueId } from "./storage";
 import { setupAuth } from "./auth";
@@ -142,6 +143,9 @@ function isUser(req: Request, res: Response, next: Function) {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication routes
   setupAuth(app);
+  
+  // Serve static files from the uploads directory
+  app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
   
   // Public company profile route (accessible without authentication)
   app.get("/api/public/companies/:uniqueId", async (req, res) => {
