@@ -401,20 +401,36 @@ export default function CompanyProfile() {
               
               {/* Share profile button */}
               {company?.uniqueId && (
-                <div>
+                <div className="flex items-center justify-center">
+                  <a
+                    href={`${window.location.origin}/public/companies/${company.uniqueId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block mr-2"
+                  >
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      className="flex items-center gap-1"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      View Public Profile
+                    </Button>
+                  </a>
+                  
                   <Button 
-                    variant="outline" 
+                    variant="ghost" 
                     size="sm"
                     className="flex items-center gap-1"
                     onClick={() => setShowShareLink(!showShareLink)}
                   >
-                    <Share2 className="h-4 w-4" />
-                    Share Profile
+                    <Copy className="h-4 w-4" />
+                    Copy Link
                   </Button>
                   
                   {/* Share link dropdown */}
                   {showShareLink && (
-                    <div className="absolute z-10 mt-2 p-3 bg-white border rounded-md shadow-md">
+                    <div className="absolute z-10 mt-2 p-3 bg-white border rounded-md shadow-md right-5 sm:right-auto">
                       <p className="text-sm text-muted-foreground mb-2">Share this public profile with others:</p>
                       <div className="flex items-center gap-2 p-2 bg-gray-50 rounded mb-2">
                         <LinkIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
