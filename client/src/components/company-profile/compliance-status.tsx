@@ -24,28 +24,32 @@ const complianceTypes = [
 ];
 
 export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => {
-  // Fetch the company data (for ESG statuses)
+  // Fetch the company data (for ESG statuses) with refresh enabled
   const { data: company } = useQuery<any>({
     queryKey: [`/api/public/companies/${companyUniqueId}`],
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Fetch certifications 
+  // Fetch certifications with refresh enabled
   const { data: certifications = [] } = useQuery<any[]>({
     queryKey: [`/api/public/companies/${companyUniqueId}/certifications`],
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch insurances
+  // Fetch insurances with refresh enabled
   const { data: insurances = [] } = useQuery<any[]>({
     queryKey: [`/api/public/companies/${companyUniqueId}/insurances`],
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch documents
+  // Fetch documents with refresh enabled
   const { data: documents = [] } = useQuery<any[]>({
     queryKey: [`/api/public/companies/${companyUniqueId}/documents`],
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // Helper functions to determine status of each item
@@ -67,8 +71,11 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     }
     
     if (type === 'document') {
-      // Find relevant document
-      const doc = documents.find((d: any) => d.title.includes(key));
+      // Find relevant document - case insensitive search for better matching
+      const doc = documents.find((d: any) => {
+        const title = d.title || '';
+        return title.toLowerCase().includes(key.toLowerCase());
+      });
       return doc ? 'current' : 'none'; // If document exists, it's current
     }
     
@@ -111,29 +118,36 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     }
   };
 
+  // Log data to help debug policy document status
+  React.useEffect(() => {
+    if (documents.length > 0) {
+      console.log("Documents available for compliance check:", documents);
+    }
+  }, [documents]);
+
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-md font-medium">Compliance Status</CardTitle>
       </CardHeader>
       <CardContent>
-        <ul className="space-y-3">
+        <div className="space-y-3">
           {complianceTypes.map((item) => {
             const status = getComplianceStatus(item.type, item.key);
             const statusColor = getStatusColor(status);
             const statusLabel = getStatusLabel(status);
             
             return (
-              <li key={item.key} className="flex items-center justify-between">
+              <div key={item.key} className="grid grid-cols-[1fr,auto] items-center gap-2">
                 <span className="text-sm">{item.name}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-[100px] justify-end">
                   <Circle className={`h-3 w-3 fill-current ${statusColor}`} />
                   <span className="text-xs text-muted-foreground">{statusLabel}</span>
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       </CardContent>
     </Card>
   );
