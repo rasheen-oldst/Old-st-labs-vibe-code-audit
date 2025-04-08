@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Facebook, FileCheck, Instagram, Linkedin, MessageSquare, Twitter } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useState } from "react";
+import { ImageGallery } from "@/components/company-profile/image-gallery";
 
 // Form for supplier request
 const SupplierRequestForm = ({ companyId }: { companyId: string }) => {
@@ -235,6 +236,12 @@ export default function PublicProfilePage() {
                     <p className="text-muted-foreground">{company.industry}</p>
                   </div>
                 )}
+                
+                {/* Image Gallery Section */}
+                <div>
+                  <h3 className="text-lg font-medium mb-3">Company Gallery</h3>
+                  <ImageGallery companyId={company.id} isPublic={true} />
+                </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {company.website && (

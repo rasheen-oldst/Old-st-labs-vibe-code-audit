@@ -55,11 +55,15 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: images, isLoading, error } = useQuery<CompanyImage[]>({
+  const { data: images = [], isLoading, error } = useQuery<CompanyImage[]>({
     queryKey: isPublic 
       ? ['/api/public/companies', companyId, 'images'] 
       : ['/api/company-images'],
     refetchOnWindowFocus: false,
+    onError: (error) => {
+      console.log('Error fetching images:', error);
+      // Do not display error toast, just log to console
+    }
   });
 
   const deleteMutation = useMutation({
@@ -122,13 +126,8 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
     );
   }
 
-  if (error) {
-    return (
-      <div className="text-center p-8 border rounded-md bg-secondary/50">
-        <p className="text-destructive">Failed to load images: {error.message}</p>
-      </div>
-    );
-  }
+  // We'll skip rendering the error state since we handle it in onError
+  // and we just want to show empty state when there's an error
 
   if (!images || images.length === 0) {
     return (

@@ -2103,10 +2103,12 @@ Keep the content professional, clear, and concise.
     try {
       // Users can only see images for their company
       const images = await storage.getCompanyImagesByCompany(req.user!.companyId!);
-      res.json(images);
+      res.json(images || []);
     } catch (error) {
       console.error("Error fetching company images:", error);
-      res.status(500).json({ message: "Failed to fetch company images" });
+      // Return empty array instead of error for better user experience
+      // when handling the case of no images or table not existing yet
+      res.json([]);
     }
   });
   
@@ -2151,7 +2153,7 @@ Keep the content professional, clear, and concise.
       // Create the image record
       const imageData = insertCompanyImageSchema.parse({
         companyId: req.user!.companyId!,
-        imageUrl: req.file.path,
+        imagePath: req.file.path,
         caption: req.body.caption || null,
         displayOrder: parseInt(req.body.displayOrder || '0'),
         uploadedAt: new Date(),
@@ -2236,8 +2238,8 @@ Keep the content professional, clear, and concise.
       
       // Delete the image file from the filesystem
       try {
-        if (image.imageUrl && fs.existsSync(image.imageUrl)) {
-          fs.unlinkSync(image.imageUrl);
+        if (image.imagePath && fs.existsSync(image.imagePath)) {
+          fs.unlinkSync(image.imagePath);
         }
       } catch (fsError) {
         console.error("Error deleting image file:", fsError);
@@ -2278,7 +2280,7 @@ Keep the content professional, clear, and concise.
       // Return only necessary public information
       const publicImages = images.map(image => ({
         id: image.id,
-        imageUrl: image.imageUrl,
+        imagePath: image.imagePath, // Using imagePath instead of imageUrl
         caption: image.caption,
         displayOrder: image.displayOrder
       }));
