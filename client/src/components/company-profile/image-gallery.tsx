@@ -77,15 +77,26 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
 
   const uniqueId = getPublicCompanyUniqueId();
 
+  // Create more descriptive query key for debugging
+  const imageQueryKey = isPublic 
+    ? ['/api/public/companies', uniqueId || companyId, 'images'] 
+    : ['/api/company-images'];
+  
+  console.log('Image Gallery queryKey:', imageQueryKey);
+  console.log('isPublic:', isPublic, 'companyId:', companyId, 'uniqueId:', uniqueId);
+  
   const { data: images = [], isLoading, error } = useQuery<CompanyImage[]>({
-    queryKey: isPublic 
-      ? ['/api/public/companies', uniqueId || companyId, 'images'] 
-      : ['/api/company-images'],
+    queryKey: imageQueryKey,
     refetchOnWindowFocus: false,
     enabled: isPublic ? !!(uniqueId || companyId) : !!companyId,
     onError: (error) => {
-      console.log('Error fetching images:', error);
-      // Do not display error toast, just log to console
+      console.error('Error fetching images:', error);
+    },
+    onSuccess: (data) => {
+      console.log('Successfully fetched images:', data.length, 'images found');
+      if (data.length > 0) {
+        console.log('First image path:', data[0].imagePath);
+      }
     }
   });
 
@@ -196,9 +207,17 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                 <CardContent className="p-0">
                   <div className="relative group">
                     <img 
-                      src={image.imagePath} 
+                      src={isPublic ? 
+                        // For public URLs, make sure we're using absolute path from the server root
+                        (image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`) 
+                        : image.imagePath
+                      } 
                       alt={image.caption || 'Company image'} 
                       className="object-cover w-full h-[300px]"
+                      onError={(e) => {
+                        console.error("Image failed to load:", image.imagePath);
+                        e.currentTarget.src = "https://placehold.co/600x400/jpeg?text=Image+Unavailable";
+                      }}
                     />
                     {!isPublic && (
                       <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

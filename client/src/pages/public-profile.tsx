@@ -153,8 +153,11 @@ const SocialMediaLink = ({
 export default function PublicProfilePage() {
   // Parse the URL to get the company ID from the route params
   const path = window.location.pathname;
+  console.log("Public profile path:", path);
   const pathSegments = path.split('/');
+  console.log("Path segments:", pathSegments);
   const companyId = pathSegments[pathSegments.length - 1] || "";
+  console.log("Extracted company ID:", companyId);
   
   const { data: company, isLoading, error } = useQuery({
     queryKey: [`/api/public/companies/${companyId}`],

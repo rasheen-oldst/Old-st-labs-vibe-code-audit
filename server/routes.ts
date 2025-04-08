@@ -2291,13 +2291,35 @@ Keep the content professional, clear, and concise.
         console.log(`Sample image path: ${images[0].imagePath}`);
       }
       
-      // Return only necessary public information
-      const publicImages = images.map(image => ({
-        id: image.id,
-        imagePath: image.imagePath, // Using imagePath instead of imageUrl
-        caption: image.caption,
-        displayOrder: image.displayOrder
-      }));
+      // Return only necessary public information with normalized paths
+      const publicImages = images.map(image => {
+        // Ensure image paths are properly formatted for the client
+        let imagePath = image.imagePath;
+        
+        // Remove leading slash if present to avoid double slash
+        if (imagePath.startsWith('/')) {
+          imagePath = imagePath.substring(1);
+        }
+        
+        // Ensure it has the proper uploads path prefix
+        if (!imagePath.startsWith('uploads/')) {
+          imagePath = `uploads/${imagePath}`;
+        }
+        
+        console.log(`Processing image path: ${image.imagePath} -> ${imagePath}`);
+        
+        return {
+          id: image.id,
+          imagePath: imagePath,
+          caption: image.caption,
+          displayOrder: image.displayOrder
+        };
+      });
+      
+      console.log(`Sending ${publicImages.length} images to client`);
+      if (publicImages.length > 0) {
+        console.log(`First image path: ${publicImages[0].imagePath}`);
+      }
       
       res.json(publicImages);
     } catch (error) {
