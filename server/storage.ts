@@ -51,6 +51,7 @@ export interface IStorage {
   
   // Company methods
   getCompany(id: number): Promise<Company | undefined>;
+  getCompanyByUniqueId(uniqueId: string): Promise<Company | undefined>;
   getCompanies(): Promise<Company[]>;
   createCompany(company: InsertCompany): Promise<Company>;
   updateCompany(id: number, company: Partial<InsertCompany>): Promise<Company | undefined>;
@@ -293,6 +294,12 @@ export class MemStorage implements IStorage {
   // Company methods
   async getCompany(id: number): Promise<Company | undefined> {
     return this.companies.get(id);
+  }
+  
+  async getCompanyByUniqueId(uniqueId: string): Promise<Company | undefined> {
+    return Array.from(this.companies.values()).find(
+      (company) => company.uniqueId === uniqueId
+    );
   }
   
   async getCompanies(): Promise<Company[]> {
@@ -1188,6 +1195,11 @@ export class DatabaseStorage implements IStorage {
   // Company methods
   async getCompany(id: number): Promise<Company | undefined> {
     const [company] = await db.select().from(companies).where(eq(companies.id, id));
+    return company || undefined;
+  }
+  
+  async getCompanyByUniqueId(uniqueId: string): Promise<Company | undefined> {
+    const [company] = await db.select().from(companies).where(eq(companies.uniqueId, uniqueId));
     return company || undefined;
   }
   

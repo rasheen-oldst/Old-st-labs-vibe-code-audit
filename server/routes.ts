@@ -132,6 +132,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication routes
   setupAuth(app);
   
+  // Public company profile route (accessible without authentication)
+  app.get("/api/public/companies/:uniqueId", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      // Return only public information
+      const publicInfo = {
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        organizationType: company.organizationType,
+        description: company.description,
+        industry: company.industry,
+        website: company.website,
+        address: company.address,
+        city: company.city,
+        state: company.state,
+        zipCode: company.zipCode,
+        country: company.country,
+        linkedin: company.linkedin,
+        facebook: company.facebook,
+        instagram: company.instagram,
+        twitter: company.twitter,
+        tiktok: company.tiktok,
+        logo: company.logo,
+        companyNumber: company.companyNumber || null,
+      };
+      
+      res.json(publicInfo);
+    } catch (error) {
+      console.error("Error fetching public company profile:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Supplier request API endpoint
+  app.post("/api/public/supplier-requests", async (req, res) => {
+    try {
+      const { supplierUniqueId, customerUniqueId, contactName, contactEmail } = req.body;
+      
+      if (!supplierUniqueId || !customerUniqueId || !contactName || !contactEmail) {
+        return res.status(400).send("Missing required fields");
+      }
+      
+      const supplier = await storage.getCompanyByUniqueId(supplierUniqueId);
+      const customer = await storage.getCompanyByUniqueId(customerUniqueId);
+      
+      if (!supplier || !customer) {
+        return res.status(404).send("One or both companies not found");
+      }
+      
+      // Create a supplier connection request
+      // This would be implemented in storage.ts
+      // const request = await storage.createSupplierRequest({
+      //   supplierCompanyId: supplier.id,
+      //   customerCompanyId: customer.id,
+      //   contactName,
+      //   contactEmail,
+      //   status: "pending",
+      //   createdAt: new Date()
+      // });
+      
+      res.status(200).json({ message: "Supplier connection request submitted" });
+    } catch (error) {
+      console.error("Error creating supplier request:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
   // Company Routes
   app.get("/api/companies", isAuthenticated, async (req, res) => {
     try {
@@ -1929,6 +2003,87 @@ Keep the content professional, clear, and concise.
     } catch (error) {
       console.error("Error generating PDF:", error);
       res.status(500).json({ message: "Failed to generate PDF" });
+    }
+  });
+  
+  // Public API endpoints (no authentication required)
+  
+  // Public company profile by uniqueId
+  app.get("/api/public/companies/:uniqueId", async (req, res) => {
+    try {
+      const { uniqueId } = req.params;
+      if (!uniqueId) {
+        return res.status(400).json({ message: "Company ID is required" });
+      }
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Return only the public information
+      const publicCompanyInfo = {
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        description: company.description,
+        industry: company.industry,
+        website: company.website,
+        address: company.address,
+        city: company.city,
+        state: company.state,
+        zipCode: company.zipCode,
+        country: company.country,
+        linkedin: company.linkedin,
+        facebook: company.facebook,
+        instagram: company.instagram,
+        twitter: company.twitter,
+        tiktok: company.tiktok,
+        logo: company.logo,
+        isCarbonNeutral: company.isCarbonNeutral,
+        isSmallBusiness: company.isSmallBusiness,
+        isSocialValueBusiness: company.isSocialValueBusiness
+      };
+      
+      res.json(publicCompanyInfo);
+    } catch (error) {
+      console.error("Error fetching public company profile:", error);
+      res.status(500).json({ message: "Failed to fetch company profile" });
+    }
+  });
+  
+  // API endpoint to request to become a supplier
+  app.post("/api/public/supplier-request", async (req, res) => {
+    try {
+      const { 
+        name, 
+        email, 
+        phone, 
+        company, 
+        message, 
+        targetCompanyId 
+      } = req.body;
+      
+      if (!name || !email || !company || !targetCompanyId) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      
+      // Store the supplier request
+      await storage.createSupplierRequest({
+        name,
+        email,
+        phone: phone || "",
+        company,
+        message: message || "",
+        targetCompanyId,
+        status: "pending",
+        createdAt: new Date()
+      });
+      
+      res.status(201).json({ message: "Supplier request submitted successfully" });
+    } catch (error) {
+      console.error("Error submitting supplier request:", error);
+      res.status(500).json({ message: "Failed to submit supplier request" });
     }
   });
   

@@ -497,3 +497,24 @@ export type RelatedDocument = z.infer<typeof relatedDocumentSchema>;
 export type ApprovalStep = z.infer<typeof approvalStepSchema>;
 export type ApprovalStatus = z.infer<typeof approvalStatusSchema>;
 export type RevisionHistory = z.infer<typeof revisionHistorySchema>;
+
+// Supplier request model
+export const supplierRequests = pgTable("supplier_requests", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  company: text("company").notNull(),
+  message: text("message"),
+  targetCompanyId: integer("target_company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  updatedAt: timestamp("updated_at", { mode: "date" }),
+  processedBy: integer("processed_by").references(() => users.id),
+  processedAt: timestamp("processed_at", { mode: "date" })
+});
+
+export type InsertSupplierRequest = typeof supplierRequests.$inferInsert;
+export type SupplierRequest = typeof supplierRequests.$inferSelect;
+
+export const insertSupplierRequestSchema = createInsertSchema(supplierRequests);

@@ -3,6 +3,7 @@ import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
 import Dashboard from "@/pages/dashboard";
 import CompanyProfile from "@/pages/company-profile";
+import PublicProfile from "@/pages/public-profile";
 import Insurance from "@/pages/insurance";
 import Certifications from "@/pages/certifications";
 import Contracts from "@/pages/contracts";
@@ -20,6 +21,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/auth" component={AuthPage} />
+      <Route path="/public/companies/:uniqueId" component={PublicProfile} />
       <ProtectedRoute path="/" component={() => <Layout><Dashboard /></Layout>} />
       <ProtectedRoute path="/company" component={() => <Layout><CompanyProfile /></Layout>} />
       <ProtectedRoute path="/insurance" component={() => <Layout><Insurance /></Layout>} />

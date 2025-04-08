@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { 
   Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, 
   Facebook, Instagram, ChevronDown, ChevronUp, Plus, Trash2, Edit, Save, X, UserRound,
-  AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle, Leaf
+  AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle, Leaf, Share2, Link as LinkIcon, 
+  Copy, CheckCircle
 } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -113,6 +114,33 @@ export default function CompanyProfile() {
   const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
   const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
   const [expandESG, setExpandESG] = useState<boolean>(false);
+  
+  // Share link state and handlers
+  const [showShareLink, setShowShareLink] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  
+  const handleCopyLink = () => {
+    if (company?.uniqueId) {
+      const publicProfileUrl = `${window.location.origin}/public/companies/${company.uniqueId}`;
+      navigator.clipboard.writeText(publicProfileUrl)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+          toast({
+            title: "Link copied!",
+            description: "Public profile link copied to clipboard"
+          });
+        })
+        .catch(error => {
+          console.error("Failed to copy link: ", error);
+          toast({
+            title: "Failed to copy link",
+            description: "Please try again",
+            variant: "destructive"
+          });
+        });
+    }
+  };
   
   // Set up form
   const form = useForm<CompanyFormValues>({
@@ -353,17 +381,66 @@ export default function CompanyProfile() {
       {company && (
         <Card className="w-full">
           <CardContent className="pt-6">
-            <div className="flex items-center space-x-4 mb-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Organisation Logo"} />
-                <AvatarFallback className="text-lg">
-                  {company?.name?.substring(0, 2).toUpperCase() || "ORG"}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <h3 className="text-lg font-semibold">{company.name || "Your Organisation"}</h3>
-                <p className="text-sm text-muted-foreground">ID: {company.uniqueId || 'Loading...'}</p>
+            <div className="flex justify-between mb-4">
+              {/* Company logo and info */}
+              <div className="flex items-center space-x-4">
+                <Avatar className="h-16 w-16">
+                  <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Organisation Logo"} />
+                  <AvatarFallback className="text-lg">
+                    {company?.name?.substring(0, 2).toUpperCase() || "ORG"}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="text-lg font-semibold">{company.name || "Your Organisation"}</h3>
+                  <p className="text-sm text-muted-foreground">ID: {company.uniqueId || 'Loading...'}</p>
+                </div>
               </div>
+              
+              {/* Share profile button */}
+              {company?.uniqueId && (
+                <div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="flex items-center gap-1"
+                    onClick={() => setShowShareLink(!showShareLink)}
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Share Profile
+                  </Button>
+                  
+                  {/* Share link dropdown */}
+                  {showShareLink && (
+                    <div className="absolute z-10 mt-2 p-3 bg-white border rounded-md shadow-md">
+                      <p className="text-sm text-muted-foreground mb-2">Share this public profile with others:</p>
+                      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded mb-2">
+                        <LinkIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                        <span className="text-sm truncate max-w-[200px]">
+                          {`${window.location.origin}/public/companies/${company.uniqueId}`}
+                        </span>
+                      </div>
+                      <Button 
+                        variant="secondary" 
+                        size="sm" 
+                        className="w-full flex items-center justify-center gap-1"
+                        onClick={handleCopyLink}
+                      >
+                        {copied ? (
+                          <>
+                            <CheckCircle className="h-4 w-4" />
+                            Copied!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4" />
+                            Copy Link
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
