@@ -8,7 +8,8 @@ import {
   insurances, type Insurance, type InsertInsurance,
   certifications, type Certification, type InsertCertification,
   contracts, type Contract, type InsertContract,
-  businessDocuments, type BusinessDocument, type InsertBusinessDocument
+  businessDocuments, type BusinessDocument, type InsertBusinessDocument,
+  companyImages, type CompanyImage, type InsertCompanyImage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt, like, lte } from "drizzle-orm";
@@ -111,6 +112,13 @@ export interface IStorage {
   updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined>;
   deleteContract(id: number): Promise<boolean>;
   
+  // Company Image methods
+  getCompanyImage(id: number): Promise<CompanyImage | undefined>;
+  getCompanyImagesByCompany(companyId: number): Promise<CompanyImage[]>;
+  createCompanyImage(image: InsertCompanyImage): Promise<CompanyImage>;
+  updateCompanyImage(id: number, image: Partial<InsertCompanyImage>): Promise<CompanyImage | undefined>;
+  deleteCompanyImage(id: number): Promise<boolean>;
+  
   // Business Document methods
   getBusinessDocument(id: number): Promise<BusinessDocument | undefined>;
   getBusinessDocumentByDocId(documentId: string): Promise<BusinessDocument | undefined>;
@@ -126,6 +134,7 @@ export interface IStorage {
   createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined>;
   deleteBusinessDocument(id: number): Promise<boolean>;
   generateUniqueDocumentId(type: string): Promise<string>;
+
   
   // Session store
   sessionStore: any; // Using any for session store type
@@ -142,6 +151,7 @@ export class MemStorage implements IStorage {
   private certifications: Map<number, Certification>;
   private contracts: Map<number, Contract>;
   private businessDocuments: Map<number, BusinessDocument>;
+  private companyImages: Map<number, CompanyImage>;
   
   sessionStore: any; // Using any for session store type
   
@@ -155,6 +165,7 @@ export class MemStorage implements IStorage {
   certificationCurrentId: number;
   contractCurrentId: number;
   businessDocumentCurrentId: number;
+  companyImageCurrentId: number;
   businessDocTypeCounts: Map<string, number>; // For generating doc IDs like POL-001
   
   constructor() {
@@ -168,6 +179,7 @@ export class MemStorage implements IStorage {
     this.certifications = new Map();
     this.contracts = new Map();
     this.businessDocuments = new Map();
+    this.companyImages = new Map();
     this.businessDocTypeCounts = new Map();
     
     this.userCurrentId = 1;
@@ -180,6 +192,7 @@ export class MemStorage implements IStorage {
     this.certificationCurrentId = 1;
     this.contractCurrentId = 1;
     this.businessDocumentCurrentId = 1;
+    this.companyImageCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -799,6 +812,47 @@ export class MemStorage implements IStorage {
   
   async deleteContract(id: number): Promise<boolean> {
     return this.contracts.delete(id);
+  }
+  
+  // Company Images methods
+  async getCompanyImage(id: number): Promise<CompanyImage | undefined> {
+    return this.companyImages.get(id);
+  }
+  
+  async getCompanyImagesByCompany(companyId: number): Promise<CompanyImage[]> {
+    return Array.from(this.companyImages.values())
+      .filter(image => image.companyId === companyId)
+      .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+  }
+  
+  async createCompanyImage(insertImage: InsertCompanyImage): Promise<CompanyImage> {
+    const id = this.companyImageCurrentId++;
+    
+    const companyImage: CompanyImage = {
+      ...insertImage,
+      id,
+      uploadedAt: new Date(),
+      // Set default values for optional fields
+      caption: insertImage.caption || null,
+      displayOrder: insertImage.displayOrder || 0,
+      uploadedBy: insertImage.uploadedBy || null
+    };
+    
+    this.companyImages.set(id, companyImage);
+    return companyImage;
+  }
+  
+  async updateCompanyImage(id: number, imageData: Partial<InsertCompanyImage>): Promise<CompanyImage | undefined> {
+    const existingImage = this.companyImages.get(id);
+    if (!existingImage) return undefined;
+    
+    const updatedImage = { ...existingImage, ...imageData };
+    this.companyImages.set(id, updatedImage);
+    return updatedImage;
+  }
+  
+  async deleteCompanyImage(id: number): Promise<boolean> {
+    return this.companyImages.delete(id);
   }
   
   // Business Document methods
@@ -1888,6 +1942,45 @@ export class DatabaseStorage implements IStorage {
   
   async deleteContract(id: number): Promise<boolean> {
     const result = await db.delete(contracts).where(eq(contracts.id, id));
+    return !!result;
+  }
+  
+  // Company Image methods
+  async getCompanyImage(id: number): Promise<CompanyImage | undefined> {
+    const [image] = await db.select().from(companyImages).where(eq(companyImages.id, id));
+    return image || undefined;
+  }
+  
+  async getCompanyImagesByCompany(companyId: number): Promise<CompanyImage[]> {
+    return await db.select()
+      .from(companyImages)
+      .where(eq(companyImages.companyId, companyId))
+      .orderBy(companyImages.displayOrder);
+  }
+  
+  async createCompanyImage(insertImage: InsertCompanyImage): Promise<CompanyImage> {
+    const imageData = {
+      ...insertImage,
+      uploadedAt: new Date(),
+      // Set default values for optional fields
+      caption: insertImage.caption || null,
+      displayOrder: insertImage.displayOrder || 0
+    };
+    
+    const [image] = await db.insert(companyImages).values(imageData).returning();
+    return image;
+  }
+  
+  async updateCompanyImage(id: number, imageData: Partial<InsertCompanyImage>): Promise<CompanyImage | undefined> {
+    const [image] = await db.update(companyImages)
+      .set(imageData)
+      .where(eq(companyImages.id, id))
+      .returning();
+    return image || undefined;
+  }
+  
+  async deleteCompanyImage(id: number): Promise<boolean> {
+    const result = await db.delete(companyImages).where(eq(companyImages.id, id));
     return !!result;
   }
   

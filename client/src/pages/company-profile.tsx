@@ -27,6 +27,9 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ImageGallery } from "@/components/company-profile/image-gallery";
+import { CompanyImageForm } from "@/components/company-profile/image-upload-form";
 
 // Create a form schema
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -1583,6 +1586,38 @@ export default function CompanyProfile() {
                   )}
                 </form>
               </Form>
+            </CardContent>
+          </Card>
+          
+          {/* Company Image Gallery */}
+          <Card className="w-full mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>Company Image Gallery</span>
+              </CardTitle>
+              <CardDescription>
+                Upload and manage images of your business to showcase on your company profile
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue="gallery" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
+                  {canEdit && <TabsTrigger value="upload">Upload Images</TabsTrigger>}
+                </TabsList>
+                <TabsContent value="gallery">
+                  <ImageGallery companyId={user?.companyId} />
+                </TabsContent>
+                {canEdit && (
+                  <TabsContent value="upload">
+                    <CompanyImageForm 
+                      onSuccess={() => {}} 
+                      maxImages={10}
+                      currentCount={0}
+                    />
+                  </TabsContent>
+                )}
+              </Tabs>
             </CardContent>
           </Card>
         </div>

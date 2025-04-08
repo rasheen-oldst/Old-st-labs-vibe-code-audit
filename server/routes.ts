@@ -19,8 +19,10 @@ import {
   insertCertificationSchema,
   insertContractSchema,
   insertBusinessDocumentSchema,
+  insertCompanyImageSchema,
   User,
-  BusinessDocument
+  BusinessDocument,
+  CompanyImage
 } from "@shared/schema";
 
 /**
@@ -63,6 +65,8 @@ const storage_config = multer.diskStorage({
       destination += 'insurances/';
     } else if (req.path.includes('contracts')) {
       destination += 'contracts/';
+    } else if (req.path.includes('company-images')) {
+      destination += 'company-images/';
     } else {
       destination += 'general/';
     }
@@ -92,6 +96,13 @@ const uploadMiddleware = multer({
         return cb(null, true);
       }
       return cb(new Error('Only PDF files are allowed for certifications, insurances, and contracts'));
+    }
+    // Accept only image files for company images
+    if (req.path.includes('company-images')) {
+      if (file.mimetype.startsWith('image/')) {
+        return cb(null, true);
+      }
+      return cb(new Error('Only image files are allowed for company images'));
     }
     // Accept more file types for other uploads
     cb(null, true);
@@ -2084,6 +2095,198 @@ Keep the content professional, clear, and concise.
     } catch (error) {
       console.error("Error submitting supplier request:", error);
       res.status(500).json({ message: "Failed to submit supplier request" });
+    }
+  });
+  
+  // Company Images Routes
+  app.get("/api/company-images", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see images for their company
+      const images = await storage.getCompanyImagesByCompany(req.user!.companyId!);
+      res.json(images);
+    } catch (error) {
+      console.error("Error fetching company images:", error);
+      res.status(500).json({ message: "Failed to fetch company images" });
+    }
+  });
+  
+  app.get("/api/company-images/:id", isAuthenticated, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Users can only view images from their company
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this image" });
+      }
+      
+      res.json(image);
+    } catch (error) {
+      console.error("Error fetching company image:", error);
+      res.status(500).json({ message: "Failed to fetch company image" });
+    }
+  });
+  
+  // Upload company image route
+  app.post("/api/company-images", isUser, uploadMiddleware.single('image'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+      
+      // Count existing images for this company
+      const existingImages = await storage.getCompanyImagesByCompany(req.user!.companyId!);
+      
+      // Limit to 10 images per company
+      if (existingImages.length >= 10) {
+        return res.status(400).json({ 
+          message: "Maximum number of images reached (10). Please delete some images before uploading more." 
+        });
+      }
+      
+      // Create the image record
+      const imageData = insertCompanyImageSchema.parse({
+        companyId: req.user!.companyId!,
+        imageUrl: req.file.path,
+        caption: req.body.caption || null,
+        displayOrder: parseInt(req.body.displayOrder || '0'),
+        uploadedAt: new Date(),
+        uploadedBy: req.user!.id
+      });
+      
+      const image = await storage.createCompanyImage(imageData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "uploaded",
+        details: `Uploaded company image: ${image.caption || 'Untitled image'}`,
+        entityType: "company_image",
+        entityId: image.id
+      });
+      
+      res.status(201).json(image);
+    } catch (error) {
+      console.error("Error uploading company image:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to upload company image" });
+    }
+  });
+  
+  app.put("/api/company-images/:id", isUser, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Check if user has permission to update this image
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this image" });
+      }
+      
+      // Only allow updating caption and displayOrder
+      const imageData = insertCompanyImageSchema.partial().pick({
+        caption: true,
+        displayOrder: true
+      }).parse(req.body);
+      
+      const updatedImage = await storage.updateCompanyImage(imageId, imageData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated company image details: ${updatedImage!.caption || 'Untitled image'}`,
+        entityType: "company_image",
+        entityId: imageId
+      });
+      
+      res.json(updatedImage);
+    } catch (error) {
+      console.error("Error updating company image:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update company image" });
+    }
+  });
+  
+  app.delete("/api/company-images/:id", isUser, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Check if user has permission to delete this image
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this image" });
+      }
+      
+      // Delete the image file from the filesystem
+      try {
+        if (image.imageUrl && fs.existsSync(image.imageUrl)) {
+          fs.unlinkSync(image.imageUrl);
+        }
+      } catch (fsError) {
+        console.error("Error deleting image file:", fsError);
+        // Continue with deletion even if file removal fails
+      }
+      
+      await storage.deleteCompanyImage(imageId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted company image: ${image.caption || 'Untitled image'}`,
+        entityType: "company_image",
+        entityId: imageId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting company image:", error);
+      res.status(500).json({ message: "Failed to delete company image" });
+    }
+  });
+
+  // Add company images to public company profile endpoint
+  app.get("/api/public/companies/:uniqueId/images", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      // Fetch company images
+      const images = await storage.getCompanyImagesByCompany(company.id);
+      
+      // Return only necessary public information
+      const publicImages = images.map(image => ({
+        id: image.id,
+        imageUrl: image.imageUrl,
+        caption: image.caption,
+        displayOrder: image.displayOrder
+      }));
+      
+      res.json(publicImages);
+    } catch (error) {
+      console.error("Error fetching public company images:", error);
+      res.status(500).send("Server error");
     }
   });
   

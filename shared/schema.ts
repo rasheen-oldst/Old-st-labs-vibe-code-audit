@@ -518,3 +518,25 @@ export type InsertSupplierRequest = typeof supplierRequests.$inferInsert;
 export type SupplierRequest = typeof supplierRequests.$inferSelect;
 
 export const insertSupplierRequestSchema = createInsertSchema(supplierRequests);
+
+// Company Images model for organization gallery
+export const companyImages = pgTable("company_images", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  imagePath: text("image_path").notNull(),
+  caption: text("caption"),
+  displayOrder: integer("display_order").default(0), // For controlling image order in the carousel
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+  uploadedBy: integer("uploaded_by").references(() => users.id),
+});
+
+export const insertCompanyImageSchema = createInsertSchema(companyImages).pick({
+  companyId: true,
+  imagePath: true,
+  caption: true, 
+  displayOrder: true,
+  uploadedBy: true,
+});
+
+export type CompanyImage = typeof companyImages.$inferSelect;
+export type InsertCompanyImage = z.infer<typeof insertCompanyImageSchema>;
