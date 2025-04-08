@@ -159,6 +159,13 @@ export default function PublicProfilePage() {
   const companyId = pathSegments[pathSegments.length - 1] || "";
   console.log("Extracted company ID:", companyId);
   
+  // If we're on /public/companies/... path, redirect to the correct /companies/... path
+  if (path.startsWith('/public/companies/') && companyId) {
+    console.log("Redirecting to canonical URL...");
+    // Use window.history to avoid a full page reload
+    window.history.replaceState({}, '', `/companies/${companyId}`);
+  }
+  
   const { data: company, isLoading, error } = useQuery({
     queryKey: [`/api/public/companies/${companyId}`],
     queryFn: async () => {

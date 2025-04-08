@@ -22,6 +22,7 @@ function Router() {
     <Switch>
       <Route path="/auth" component={AuthPage} />
       <Route path="/public/companies/:uniqueId" component={PublicProfile} />
+      <Route path="/companies/:uniqueId" component={PublicProfile} />
       <ProtectedRoute path="/" component={() => <Layout><Dashboard /></Layout>} />
       <ProtectedRoute path="/company" component={() => <Layout><CompanyProfile /></Layout>} />
       <ProtectedRoute path="/insurance" component={() => <Layout><Insurance /></Layout>} />
