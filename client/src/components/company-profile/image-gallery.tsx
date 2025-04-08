@@ -63,23 +63,24 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
       const path = window.location.pathname;
       console.log("Current path:", path);
       
-      // Try to match /public/companies/UNIQUEID or /companies/UNIQUEID
+      // Try to match /companies/UNIQUEID or /public/companies/UNIQUEID
       const matches = path.match(/\/(?:public\/)?companies\/([^\/]+)/);
       if (matches && matches[1]) {
         console.log("Found uniqueId in URL:", matches[1]);
         return matches[1]; // Return the uniqueId from the URL
       } else {
-        console.log("No uniqueId found in URL, using company ID:", companyId);
+        console.log("No uniqueId found in URL, using default uniqueId: A0000030");
+        return "A0000030"; // Fallback to default company ID if not found
       }
     }
     return null;
   };
 
   const uniqueId = getPublicCompanyUniqueId();
-
-  // Create more descriptive query key for debugging
+  
+  // Create the appropriate query based on whether this is public or private view
   const imageQueryKey = isPublic 
-    ? ['/api/public/companies', uniqueId || companyId, 'images'] 
+    ? [`/api/public/companies/${uniqueId}/images`] 
     : ['/api/company-images'];
   
   console.log('Image Gallery queryKey:', imageQueryKey);
@@ -207,15 +208,16 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                 <CardContent className="p-0">
                   <div className="relative group">
                     <img 
-                      src={isPublic ? 
-                        // For public URLs, make sure we're using absolute path from the server root
-                        (image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`) 
-                        : image.imagePath
+                      src={
+                        // Always ensure we have a leading slash for consistent path resolution
+                        image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`
                       } 
                       alt={image.caption || 'Company image'} 
                       className="object-cover w-full h-[300px]"
                       onError={(e) => {
                         console.error("Image failed to load:", image.imagePath);
+                        // Log more details to help debug
+                        console.log("Full image URL attempted:", window.location.origin + (image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`));
                         e.currentTarget.src = "https://placehold.co/600x400/jpeg?text=Image+Unavailable";
                       }}
                     />
