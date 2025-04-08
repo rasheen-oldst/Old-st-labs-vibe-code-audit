@@ -2272,14 +2272,24 @@ Keep the content professional, clear, and concise.
   app.get("/api/public/companies/:uniqueId/images", async (req, res) => {
     try {
       const uniqueId = req.params.uniqueId;
+      console.log(`Fetching public images for company with uniqueId: ${uniqueId}`);
+      
       const company = await storage.getCompanyByUniqueId(uniqueId);
       
       if (!company) {
+        console.log(`Company not found with uniqueId: ${uniqueId}`);
         return res.status(404).send("Company not found");
       }
       
+      console.log(`Found company with ID: ${company.id}, name: ${company.name}`);
+      
       // Fetch company images
       const images = await storage.getCompanyImagesByCompany(company.id);
+      console.log(`Retrieved ${images.length} images for company ID ${company.id}`);
+      
+      if (images.length > 0) {
+        console.log(`Sample image path: ${images[0].imagePath}`);
+      }
       
       // Return only necessary public information
       const publicImages = images.map(image => ({
