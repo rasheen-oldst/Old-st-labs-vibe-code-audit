@@ -55,11 +55,28 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // For public view, we need to get the company's uniqueId from the route URL
+  // For non-public view, we use the company ID directly
+  const getPublicCompanyUniqueId = () => {
+    if (isPublic) {
+      // Get uniqueId from the current URL path if viewing a public profile
+      const path = window.location.pathname;
+      const matches = path.match(/\/public\/companies\/([^\/]+)/);
+      if (matches && matches[1]) {
+        return matches[1]; // Return the uniqueId from the URL
+      }
+    }
+    return null;
+  };
+
+  const uniqueId = getPublicCompanyUniqueId();
+
   const { data: images = [], isLoading, error } = useQuery<CompanyImage[]>({
     queryKey: isPublic 
-      ? ['/api/public/companies', companyId, 'images'] 
+      ? ['/api/public/companies', uniqueId || companyId, 'images'] 
       : ['/api/company-images'],
     refetchOnWindowFocus: false,
+    enabled: isPublic ? !!(uniqueId || companyId) : !!companyId,
     onError: (error) => {
       console.log('Error fetching images:', error);
       // Do not display error toast, just log to console

@@ -237,12 +237,6 @@ export default function PublicProfilePage() {
                   </div>
                 )}
                 
-                {/* Image Gallery Section */}
-                <div>
-                  <h3 className="text-lg font-medium mb-3">Company Gallery</h3>
-                  <ImageGallery companyId={company.id} isPublic={true} />
-                </div>
-                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {company.website && (
                     <div>
@@ -284,6 +278,12 @@ export default function PublicProfilePage() {
                     <SocialMediaLink url={company.twitter} icon={Twitter} label="Twitter" />
                     <SocialMediaLink url={company.tiktok} icon={SiTiktok} label="TikTok" />
                   </div>
+                </div>
+                
+                {/* Image Gallery Section - Moved below Connect section */}
+                <div className="mt-6">
+                  <h3 className="text-lg font-medium mb-3">Image Gallery</h3>
+                  <ImageGallery companyId={company.id} isPublic={true} />
                 </div>
               </CardContent>
             </Card>
