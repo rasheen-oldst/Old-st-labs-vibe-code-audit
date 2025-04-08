@@ -61,9 +61,15 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
     if (isPublic) {
       // Get uniqueId from the current URL path if viewing a public profile
       const path = window.location.pathname;
-      const matches = path.match(/\/public\/companies\/([^\/]+)/);
+      console.log("Current path:", path);
+      
+      // Try to match /public/companies/UNIQUEID or /companies/UNIQUEID
+      const matches = path.match(/\/(?:public\/)?companies\/([^\/]+)/);
       if (matches && matches[1]) {
+        console.log("Found uniqueId in URL:", matches[1]);
         return matches[1]; // Return the uniqueId from the URL
+      } else {
+        console.log("No uniqueId found in URL, using company ID:", companyId);
       }
     }
     return null;
