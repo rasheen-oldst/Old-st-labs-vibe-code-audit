@@ -2328,6 +2328,63 @@ Keep the content professional, clear, and concise.
     }
   });
   
+  // Public company certifications endpoint
+  app.get("/api/public/companies/:uniqueId/certifications", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const certifications = await storage.getCertificationsByCompany(company.id);
+      
+      res.json(certifications);
+    } catch (error) {
+      console.error("Error fetching public company certifications:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company insurances endpoint
+  app.get("/api/public/companies/:uniqueId/insurances", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const insurances = await storage.getInsurancesByCompany(company.id);
+      
+      res.json(insurances);
+    } catch (error) {
+      console.error("Error fetching public company insurances:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company documents endpoint
+  app.get("/api/public/companies/:uniqueId/documents", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const documents = await storage.getDocumentsByCompany(company.id);
+      
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching public company documents:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
   const httpServer = createServer(app);
   return httpServer;
 }

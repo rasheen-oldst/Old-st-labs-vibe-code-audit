@@ -7,6 +7,7 @@ import { ExternalLink, Facebook, FileCheck, Instagram, Linkedin, MessageSquare, 
 import { SiTiktok } from "react-icons/si";
 import { useState } from "react";
 import { ImageGallery } from "@/components/company-profile/image-gallery";
+import { ComplianceStatus } from "@/components/company-profile/compliance-status";
 
 // Form for supplier request
 const SupplierRequestForm = ({ companyId }: { companyId: string }) => {
@@ -304,13 +305,16 @@ export default function PublicProfilePage() {
             </div>
           </div>
           
-          {/* Side content - Supplier Request Form */}
+          {/* Side content - Supplier Request Form and Compliance Status */}
           <div className="w-full md:w-64 lg:w-80">
-            <Card>
+            <Card className="mb-6">
               <CardContent className="pt-6">
                 <SupplierRequestForm companyId={company.uniqueId} />
               </CardContent>
             </Card>
+            
+            {/* Compliance Status component */}
+            <ComplianceStatus companyUniqueId={company.uniqueId} />
           </div>
         </div>
       </div>
