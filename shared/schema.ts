@@ -540,3 +540,27 @@ export const insertCompanyImageSchema = createInsertSchema(companyImages).pick({
 
 export type CompanyImage = typeof companyImages.$inferSelect;
 export type InsertCompanyImage = z.infer<typeof insertCompanyImageSchema>;
+
+// AI Chat messages model
+export const aiChatMessages = pgTable("ai_chat_messages", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  query: text("query").notNull(), // User's question
+  response: text("response").notNull(), // AI response
+  createdAt: timestamp("created_at").defaultNow(),
+  isDeleted: boolean("is_deleted").default(false),
+  contextInfo: jsonb("context_info").default({}), // Store context used for generating response
+});
+
+export const insertAiChatMessageSchema = createInsertSchema(aiChatMessages).pick({
+  userId: true,
+  companyId: true,
+  query: true,
+  response: true,
+  contextInfo: true,
+  isDeleted: true,
+});
+
+export type AiChatMessage = typeof aiChatMessages.$inferSelect;
+export type InsertAiChatMessage = z.infer<typeof insertAiChatMessageSchema>;

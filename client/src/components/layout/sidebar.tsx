@@ -19,6 +19,7 @@ import {
   Shield,
   AlertTriangle,
   ScrollText,
+  MessageSquareText,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -111,6 +112,11 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       path: "/vendors",
       label: "Supply Chain",
       icon: <Route className="h-5 w-5" />,
+    },
+    {
+      path: "/ask-susan",
+      label: "Ask Susan",
+      icon: <MessageSquareText className="h-5 w-5" />,
     },
     {
       path: "/settings",

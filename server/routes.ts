@@ -10,6 +10,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
+import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
@@ -2416,6 +2417,73 @@ Keep the content professional, clear, and concise.
     } catch (error) {
       console.error("Error fetching public company business documents:", error);
       res.status(500).send("Server error");
+    }
+  });
+  
+  // AI Chat endpoints
+  
+  // Get AI chat response
+  app.post("/api/ai-chat", isAuthenticated, async (req, res) => {
+    try {
+      const { query } = req.body;
+      
+      if (!query) {
+        return res.status(400).json({ message: "Query is required" });
+      }
+      
+      const userId = req.user?.id;
+      const companyId = req.user?.companyId;
+      
+      if (!userId || !companyId) {
+        return res.status(400).json({ message: "User ID and Company ID are required" });
+      }
+      
+      const response = await generateAIResponse(query, companyId, userId);
+      res.json({ response });
+    } catch (error) {
+      console.error("Error generating AI response:", error);
+      res.status(500).json({ message: "Error generating AI response" });
+    }
+  });
+  
+  // Get chat history for current user
+  app.get("/api/ai-chat/history", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const companyId = req.user?.companyId;
+      
+      if (!userId || !companyId) {
+        return res.status(400).json({ message: "User ID and Company ID are required" });
+      }
+      
+      const history = await getChatHistory(userId, companyId);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching chat history:", error);
+      res.status(500).json({ message: "Error fetching chat history" });
+    }
+  });
+  
+  // Delete a specific chat message
+  app.delete("/api/ai-chat/:messageId", isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      
+      if (!messageId || !userId) {
+        return res.status(400).json({ message: "Message ID and User ID are required" });
+      }
+      
+      const success = await deleteMessage(messageId, userId);
+      
+      if (success) {
+        res.json({ success: true });
+      } else {
+        res.status(404).json({ message: "Message not found or could not be deleted" });
+      }
+    } catch (error) {
+      console.error("Error deleting chat message:", error);
+      res.status(500).json({ message: "Error deleting chat message" });
     }
   });
   
