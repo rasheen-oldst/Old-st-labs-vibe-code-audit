@@ -2424,17 +2424,22 @@ Keep the content professional, clear, and concise.
   
   // Get AI chat response
   app.post("/api/ai-chat", isAuthenticated, async (req, res) => {
+    console.log("=== AI CHAT REQUEST RECEIVED ===");
     try {
       const { query } = req.body;
+      console.log("Query received:", query ? "yes" : "no", "Type:", typeof query);
       
       if (!query) {
+        console.log("Invalid query format - query is empty or null");
         return res.status(400).json({ message: "Query is required" });
       }
       
       const userId = req.user?.id;
       const companyId = req.user?.companyId;
+      console.log("User ID:", userId, "Company ID:", companyId);
       
       if (!userId || !companyId) {
+        console.log("Missing user or company ID");
         return res.status(400).json({ message: "User ID and Company ID are required" });
       }
       
@@ -2447,7 +2452,9 @@ Keep the content professional, clear, and concise.
         });
       }
       
+      console.log("Calling AI service with query:", query.substring(0, 50) + (query.length > 50 ? "..." : ""));
       const response = await generateAIResponse(query, companyId, userId);
+      console.log("AI response received, length:", response ? response.length : 0);
       
       // Ensure the response is a valid string
       if (typeof response !== 'string') {

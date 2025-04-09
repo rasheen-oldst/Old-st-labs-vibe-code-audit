@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { db } from "./db";
-import { aiChatMessages, companies } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { aiChatMessages, companies, aiChatUsage } from "@shared/schema";
+import { eq, and, count, sql } from "drizzle-orm";
 
 if (!process.env.XAI_API_KEY) {
   console.error("XAI_API_KEY environment variable is not set");
@@ -30,6 +30,9 @@ export async function generateAIResponse(
       console.error("XAI_API_KEY environment variable is not set");
       throw new Error("API key missing");
     }
+    
+    // Increment the usage counter for this company
+    await incrementRequestCounter(companyId);
 
     // Get company context information for better responses
     const companyContext = await getCompanyContext(companyId);
@@ -167,14 +170,39 @@ async function storeMessage(
   response: string,
   contextInfo: any
 ) {
+  console.log("=== STORING AI CHAT MESSAGE ===");
+  console.log("User ID:", userId);
+  console.log("Company ID:", companyId);
+  console.log("Query:", query.substring(0, 50) + (query.length > 50 ? "..." : ""));
+  console.log("Response:", response.substring(0, 50) + (response.length > 50 ? "..." : ""));
   try {
-    await db.insert(aiChatMessages).values({
+    const result = await db.insert(aiChatMessages).values({
       userId,
       companyId,
       query,
       response,
       contextInfo
     });
+    console.log("Message stored successfully:", result);
+    
+    // Verify message was stored by checking if it exists in the database
+    const [storedMessage] = await db
+      .select()
+      .from(aiChatMessages)
+      .where(
+        and(
+          eq(aiChatMessages.userId, userId),
+          eq(aiChatMessages.companyId, companyId)
+        )
+      )
+      .orderBy(sql`${aiChatMessages.createdAt} DESC`)
+      .limit(1);
+      
+    if (storedMessage) {
+      console.log("Verified message was stored with ID:", storedMessage.id);
+    } else {
+      console.error("Failed to find stored message in database check");
+    }
   } catch (error) {
     console.error("Error storing AI message:", error);
   }
@@ -184,8 +212,28 @@ async function storeMessage(
  * Get chat history for a user
  */
 export async function getChatHistory(userId: number, companyId: number) {
+  console.log("=== FETCHING CHAT HISTORY ===");
+  console.log("User ID:", userId);
+  console.log("Company ID:", companyId);
+  
   try {
-    return await db
+    // First query to count total messages
+    const countResult = await db
+      .select({ count: count() })
+      .from(aiChatMessages)
+      .where(
+        and(
+          eq(aiChatMessages.userId, userId),
+          eq(aiChatMessages.companyId, companyId),
+          eq(aiChatMessages.isDeleted, false)
+        )
+      );
+    
+    const totalMessages = countResult[0]?.count || 0;
+    console.log(`Total messages for user: ${totalMessages}`);
+    
+    // Get messages
+    const history = await db
       .select()
       .from(aiChatMessages)
       .where(
@@ -195,7 +243,14 @@ export async function getChatHistory(userId: number, companyId: number) {
           eq(aiChatMessages.isDeleted, false)
         )
       )
-      .orderBy(aiChatMessages.createdAt);
+      .orderBy(sql`${aiChatMessages.createdAt} ASC`);
+    
+    console.log(`Retrieved ${history.length} messages successfully`);
+    if (history.length > 0) {
+      console.log("Latest message:", history[history.length - 1].query?.substring(0, 30) + "...");
+    }
+    
+    return history;
   } catch (error) {
     console.error("Error retrieving chat history:", error);
     return [];
@@ -219,6 +274,73 @@ export async function deleteMessage(messageId: number, userId: number) {
     return true;
   } catch (error) {
     console.error("Error deleting message:", error);
+    return false;
+  }
+}
+
+/**
+ * Increment the monthly AI chat usage counter for a company
+ * This is used for billing purposes to track usage
+ */
+async function incrementRequestCounter(companyId: number) {
+  try {
+    console.log("=== INCREMENTING AI CHAT USAGE COUNTER ===");
+    console.log("Company ID:", companyId);
+    
+    // Get the current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    console.log(`Current period: ${currentYear}-${currentMonth}`);
+    
+    // Check if there's an existing record for this company/month/year
+    const [existingRecord] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    if (existingRecord) {
+      // Update the existing record
+      console.log(`Found existing record with ID ${existingRecord.id}, count: ${existingRecord.requestCount}`);
+      
+      await db
+        .update(aiChatUsage)
+        .set({ 
+          requestCount: existingRecord.requestCount + 1,
+          lastUpdated: now
+        })
+        .where(eq(aiChatUsage.id, existingRecord.id));
+      
+      console.log(`Updated usage counter to ${existingRecord.requestCount + 1}`);
+    } else {
+      // Create a new record
+      console.log("No existing record found, creating new one");
+      
+      const result = await db
+        .insert(aiChatUsage)
+        .values({
+          companyId,
+          year: currentYear,
+          month: currentMonth,
+          requestCount: 1,
+          lastUpdated: now
+        })
+        .returning({ id: aiChatUsage.id });
+      
+      console.log(`Created new usage record with ID: ${result[0]?.id}`);
+    }
+    
+    return true;
+  } catch (error) {
+    // Log but don't fail the main operation
+    console.error("Error incrementing request counter:", error);
     return false;
   }
 }

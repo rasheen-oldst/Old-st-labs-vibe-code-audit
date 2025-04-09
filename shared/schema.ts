@@ -564,3 +564,29 @@ export const insertAiChatMessageSchema = createInsertSchema(aiChatMessages).pick
 
 export type AiChatMessage = typeof aiChatMessages.$inferSelect;
 export type InsertAiChatMessage = z.infer<typeof insertAiChatMessageSchema>;
+
+// AI Chat usage counter for billing purposes
+export const aiChatUsage = pgTable("ai_chat_usage", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  year: integer("year").notNull(), // e.g. 2025
+  month: integer("month").notNull(), // 1-12
+  requestCount: integer("request_count").default(0).notNull(),
+  lastUpdated: timestamp("last_updated").defaultNow()
+}, (table) => {
+  return {
+    // Create a unique constraint on companyId, year, and month to ensure one record per month per company
+    unq: unique().on(table.companyId, table.year, table.month)
+  };
+});
+
+export const insertAiChatUsageSchema = createInsertSchema(aiChatUsage).pick({
+  companyId: true,
+  year: true,
+  month: true,
+  requestCount: true,
+  lastUpdated: true,
+});
+
+export type AiChatUsage = typeof aiChatUsage.$inferSelect;
+export type InsertAiChatUsage = z.infer<typeof insertAiChatUsageSchema>;
