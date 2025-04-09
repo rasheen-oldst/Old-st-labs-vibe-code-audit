@@ -37,26 +37,22 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Add console log to check company data when it changes
+  // Add more specific console logs to check company data
   React.useEffect(() => {
     if (company) {
-      // Log the complete company object to debug
-      console.log("Company data fetched:", company);
+      // Show clearer log specifically for Carbon Neutral
+      console.log("CARBON NEUTRAL DEBUGGING");
+      console.log("is_carbon_neutral field:", company.is_carbon_neutral);
+      console.log("Type:", typeof company.is_carbon_neutral);
+      console.log("Strict equality check:", company.is_carbon_neutral === true);
+      console.log("String value check:", String(company.is_carbon_neutral));
       
-      // Try multiple ways to check if Carbon Neutral is true
-      const carbonNeutralStatus = Boolean(
-        company.isCarbonNeutral || 
-        company.iscarbonneutral || 
-        company.is_carbon_neutral
-      );
+      // Convert to real boolean and log
+      const carbonNeutralStatus = Boolean(company.is_carbon_neutral);
+      console.log("Boolean conversion:", carbonNeutralStatus);
       
-      console.log("Carbon Neutral status (for debugging):", 
-        "isCarbonNeutral:", company.isCarbonNeutral,
-        "iscarbonneutral:", company.iscarbonneutral,
-        "carbonNeutral:", company.carbonNeutral,
-        "is_carbon_neutral:", company.is_carbon_neutral,
-        "Final determined value:", carbonNeutralStatus
-      );
+      // IMPORTANT: This effect will run whenever company data changes
+      // So we can see in real-time when the checkbox is toggled
     }
   }, [company]);
 
@@ -90,88 +86,54 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Helper functions to determine status of each item based on the detailed rules
+  // Simple function to determine status of each item
   const getComplianceStatus = (type: string, key: string) => {
-    // Handle Carbon Neutral status based on ESG checkbox
+    // CARBON NEUTRAL STATUS
+    // Completely isolated from all other logic
     if (type === 'company' && key === 'isCarbonNeutral') {
-      // IMPORTANT: The actual field name in the database is is_carbon_neutral 
-      // We know this from looking at shared/schema.ts
+      // Ultra-direct approach
+      // Extract the value from the object with ?. to handle undefined safely
+      const carbonValue = company?.is_carbon_neutral;
       
-      // Direct strict equality check to ensure we only get true when it's truly true
-      // This is important - using "Boolean()" can convert other values to true
-      const isCarbonNeutralChecked = company?.is_carbon_neutral === true;
+      // Use === true to force a true boolean check, not truthy/falsy
+      const isChecked = carbonValue === true;
       
-      console.log(`Carbon Neutral Status Check:
-        - Raw value from database: ${company?.is_carbon_neutral}
-        - Type of value: ${typeof company?.is_carbon_neutral}
-        - Is checked: ${isCarbonNeutralChecked}`);
-      
-      // GREEN if checkbox is checked, GREY if not checked - per client requirement
-      return isCarbonNeutralChecked ? 'current' : 'none';
-    }
-    
-    // ISO Certifications (ISO 9001 & ISO 14001)
-    if (type === 'certification') {
-      // Find relevant certification - use exact type match
-      const cert = certifications.find((c: any) => c.type.includes(key));
-      
-      if (!cert) {
-        console.log(`No ${key} certification found`);
-        return 'none'; // No certification found = GREY
-      }
-      
-      console.log(`Found ${key} certification with status: ${cert.status}`);
-      
-      // Return exact status for proper color coding
-      // current = GREEN, renewal_due = AMBER, expired = RED
-      return cert.status || 'none';
-    }
-    
-    // Insurance handling (Professional Indemnity & Public Liability)
-    if (type === 'insurance') {
-      // Find relevant insurance
-      const insurance = insurances.find((i: any) => 
-        i.type.toLowerCase().includes(key.toLowerCase())
+      // Log values for debugging
+      console.log(`CARBON NEUTRAL: [${company?.uniqueId}]`, 
+        `Raw value: [${String(carbonValue)}]`, 
+        `Type: [${typeof carbonValue}]`, 
+        `Status: [${isChecked ? 'CHECKED/GREEN' : 'NOT CHECKED/GREY'}]`
       );
       
-      if (!insurance) {
-        console.log(`No ${key} insurance found - showing as RED`);
-        return 'expired'; // No insurance = RED (per requirements)
-      }
-      
-      console.log(`Found ${key} insurance with status: ${insurance.status}`);
-      
-      // Return exact insurance status
-      return insurance.status || 'none';
+      // Return the status based on the boolean check
+      return isChecked ? 'current' : 'none';
     }
     
-    // Policy Document handling (Privacy Policy & Supply Chain Policy)
+    // ISO Certifications
+    if (type === 'certification') {
+      const cert = certifications.find(c => c.type.includes(key));
+      return cert ? cert.status : 'none';
+    }
+    
+    // Insurance
+    if (type === 'insurance') {
+      const insurance = insurances.find(i => 
+        i.type.toLowerCase().includes(key.toLowerCase())
+      );
+      return insurance ? insurance.status : 'expired';
+    }
+    
+    // Policy documents
     if (type === 'document') {
-      // Find relevant business document by title - case insensitive search for better matching
-      const doc = businessDocuments.find((d: any) => {
-        const title = d.title || '';
-        const isMatch = title.toLowerCase().includes(key.toLowerCase());
-        return isMatch;
-      });
+      const doc = businessDocuments.find(d => 
+        d.title?.toLowerCase().includes(key.toLowerCase())
+      );
       
-      // Log the result of the search
-      console.log(`Business document search for "${key}": ${doc ? `Found (status: ${doc.status})` : 'Not found'}`);
+      if (!doc) return 'none';
       
-      if (!doc) {
-        return 'none'; // No document = GREY
-      }
-      
-      // Map document status to our compliance status format:
-      // Published = current/GREEN
-      // Draft = renewal_due/AMBER
-      // Archived = expired/RED
-      if (doc.status === 'Published') {
-        return 'current';
-      } else if (doc.status === 'Draft') {
-        return 'renewal_due';
-      } else if (doc.status === 'Archived') {
-        return 'expired';
-      }
+      if (doc.status === 'Published') return 'current';
+      if (doc.status === 'Draft') return 'renewal_due';
+      if (doc.status === 'Archived') return 'expired';
       
       return 'none';
     }
