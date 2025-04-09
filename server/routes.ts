@@ -2403,13 +2403,15 @@ Keep the content professional, clear, and concise.
         return res.status(404).send("Company not found");
       }
       
+      // Get all business documents for this company
       const documents = await storage.getBusinessDocumentsByCompany(company.id);
       
       // Log business documents for debugging
       console.log(`Found ${documents.length} business documents for company ${company.name}:`, 
         documents.map(doc => `${doc.title} (status: ${doc.status})`));
       
-      // Return all documents, including their status - filtering will be done on the client side
+      // For public API, only return published documents and specific fields
+      // We're returning all documents here with their status, and the client will filter based on status
       res.json(documents);
     } catch (error) {
       console.error("Error fetching public company business documents:", error);

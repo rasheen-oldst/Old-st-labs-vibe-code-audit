@@ -24,72 +24,123 @@ const complianceTypes = [
 ];
 
 export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => {
-  // Fetch the company data (for ESG statuses) with refresh enabled
+  // Determine if we're in a public view or logged-in view
+  const isPublicView = window.location.pathname.includes('/public/');
+  
+  // Fetch company data using the appropriate endpoint
   const { data: company } = useQuery<any>({
-    queryKey: [`/api/public/companies/${companyUniqueId}`],
+    queryKey: [isPublicView 
+      ? `/api/public/companies/${companyUniqueId}`
+      : `/api/companies/${companyUniqueId}`
+    ],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Fetch certifications with refresh enabled
+  // Fetch certifications using the appropriate endpoint
   const { data: certifications = [] } = useQuery<any[]>({
-    queryKey: [`/api/public/companies/${companyUniqueId}/certifications`],
+    queryKey: [isPublicView
+      ? `/api/public/companies/${companyUniqueId}/certifications`
+      : `/api/certifications`
+    ],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch insurances with refresh enabled
+  // Fetch insurances using the appropriate endpoint
   const { data: insurances = [] } = useQuery<any[]>({
-    queryKey: [`/api/public/companies/${companyUniqueId}/insurances`],
+    queryKey: [isPublicView
+      ? `/api/public/companies/${companyUniqueId}/insurances`
+      : `/api/insurances`
+    ],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Directly fetch policy data for the compliance check
+  // Fetch business documents (policies) using the appropriate endpoint
   const { data: businessDocuments = [] } = useQuery<any[]>({
-    queryKey: [`/api/business-documents`],
+    queryKey: [isPublicView
+      ? `/api/public/companies/${companyUniqueId}/business-documents`
+      : `/api/business-documents`
+    ],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Helper functions to determine status of each item
+  // Helper functions to determine status of each item based on the detailed rules
   const getComplianceStatus = (type: string, key: string) => {
+    // ISO Certifications (ISO 9001 & ISO 14001)
     if (type === 'certification') {
-      // Find relevant certification
+      // Find relevant certification - use exact type match
       const cert = certifications.find((c: any) => c.type.includes(key));
-      if (!cert) return 'none'; // No certification found
       
+      if (!cert) {
+        console.log(`No ${key} certification found`);
+        return 'none'; // No certification found = GREY
+      }
+      
+      console.log(`Found ${key} certification with status: ${cert.status}`);
+      
+      // Return exact status for proper color coding
+      // current = GREEN, renewal_due = AMBER, expired = RED
       return cert.status || 'none';
     }
     
+    // Insurance handling (Professional Indemnity & Public Liability)
     if (type === 'insurance') {
       // Find relevant insurance
-      const insurance = insurances.find((i: any) => i.type.includes(key));
-      if (!insurance) return 'none'; // No insurance found
+      const insurance = insurances.find((i: any) => 
+        i.type.toLowerCase().includes(key.toLowerCase())
+      );
       
+      if (!insurance) {
+        console.log(`No ${key} insurance found - showing as RED`);
+        return 'expired'; // No insurance = RED (per requirements)
+      }
+      
+      console.log(`Found ${key} insurance with status: ${insurance.status}`);
+      
+      // Return exact insurance status
       return insurance.status || 'none';
     }
     
+    // Policy Document handling (Privacy Policy & Supply Chain Policy)
     if (type === 'document') {
       // Find relevant business document by title - case insensitive search for better matching
       const doc = businessDocuments.find((d: any) => {
         const title = d.title || '';
-        // Log each document comparison to help debug
-        console.log(`Comparing business document "${title}" with key "${key}" - match: ${title.toLowerCase().includes(key.toLowerCase())}`);
         return title.toLowerCase().includes(key.toLowerCase());
       });
       
       // Log the result of the search
       console.log(`Business document search for "${key}": ${doc ? `Found (status: ${doc.status})` : 'Not found'}`);
       
-      // Published business documents are considered "current"
-      return doc && doc.status === 'Published' ? 'current' : 'none';
+      if (!doc) {
+        return 'none'; // No document = GREY
+      }
+      
+      // Map document status to our compliance status format:
+      // Published = current/GREEN
+      // Draft = renewal_due/AMBER
+      // Archived = expired/RED
+      if (doc.status === 'Published') {
+        return 'current';
+      } else if (doc.status === 'Draft') {
+        return 'renewal_due';
+      } else if (doc.status === 'Archived') {
+        return 'expired';
+      }
+      
+      return 'none';
     }
     
+    // Carbon Neutral status from company ESG data
     if (type === 'company' && company) {
-      // Check ESG properties from company data
-      // Use any type to handle dynamic property access
-      return (company as any)[key] === true ? 'current' : 'none';
+      const value = (company as any)[key];
+      console.log(`Checking company ESG property ${key}: ${value}`);
+      
+      // Carbon Neutral is GREEN if true, GREY if false/not set
+      return value === true ? 'current' : 'none';
     }
     
     return 'none';
