@@ -36,6 +36,14 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
+  
+  // Add console log to check company data when it changes
+  React.useEffect(() => {
+    if (company) {
+      console.log("Company data fetched:", company);
+      console.log("Carbon Neutral status:", company.isCarbonNeutral);
+    }
+  }, [company]);
 
   // Fetch certifications using the appropriate endpoint
   const { data: certifications = [] } = useQuery<any[]>({
@@ -106,10 +114,15 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     
     // Policy Document handling (Privacy Policy & Supply Chain Policy)
     if (type === 'document') {
+      // Debug: Log all business documents to check what we're working with
+      console.log("All business documents:", businessDocuments.map(d => `${d.title} (${d.status})`));
+      
       // Find relevant business document by title - case insensitive search for better matching
       const doc = businessDocuments.find((d: any) => {
         const title = d.title || '';
-        return title.toLowerCase().includes(key.toLowerCase());
+        const isMatch = title.toLowerCase().includes(key.toLowerCase());
+        console.log(`Checking document: "${title}" against search key "${key}" - Match: ${isMatch}`);
+        return isMatch;
       });
       
       // Log the result of the search
