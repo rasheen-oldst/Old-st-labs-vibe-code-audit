@@ -67,12 +67,40 @@ export async function generateAIResponse(
         max_tokens: 1024,
       });
 
-      const response = completion.choices[0]?.message?.content || "I'm sorry, I couldn't generate a response at this time.";
+      // Get the response content
+      let response = completion.choices[0]?.message?.content || "I'm sorry, I couldn't generate a response at this time.";
+      
+      // Clean the response for safe storage and transmission
+      response = response
+        .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Remove control characters
+        .replace(/^\s+|\s+$/g, ''); // Trim whitespace
+        
+      console.log("Raw AI response received successfully, length:", response.length);
 
-      // Store the message in the database
-      await storeMessage(userId, companyId, query, response, companyContext);
-
-      return response;
+      try {
+        // Verify we can serialize without issues before storing
+        JSON.stringify({ test: response });
+        
+        // Store the message in the database
+        await storeMessage(userId, companyId, query, response, companyContext);
+        
+        return response;
+      } catch (jsonError) {
+        console.error("Response cannot be serialized to JSON:", jsonError);
+        // Return a safe response
+        const safeResponse = "I received your question, but encountered an issue formatting my response. Please try a different question.";
+        
+        // Still try to store the issue
+        await storeMessage(
+          userId, 
+          companyId, 
+          query, 
+          safeResponse + " (Original response had serialization issues)", 
+          companyContext
+        );
+        
+        return safeResponse;
+      }
     } catch (error: unknown) {
       console.error("xAI API error:", error);
       

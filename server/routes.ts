@@ -2473,12 +2473,29 @@ Keep the content professional, clear, and concise.
       const sanitizedResponse = response.replace(/<[^>]*>?/gm, '');
       
       try {
+        // Log the sanitized response for debugging
+        console.log("AI Response (sanitized):", sanitizedResponse.substring(0, 100) + "...");
+        
         // Ensure JSON.stringify works on the response to avoid JSON parsing issues
-        const responseTester = JSON.stringify({ response: sanitizedResponse });
+        const responseObj = { response: sanitizedResponse };
+        const responseTester = JSON.stringify(responseObj);
+        console.log("Response JSON test succeeded");
+        
+        // Double check the response for any potentially problematic characters
+        let cleanedResponse = sanitizedResponse;
+        if (sanitizedResponse.includes('\u0000') || sanitizedResponse.includes('\u0001')) {
+          console.warn("Response contains control characters that may cause issues");
+          // Remove control characters
+          cleanedResponse = sanitizedResponse.replace(/[\u0000-\u001F]/g, ' ');
+        }
         
         // Successfully return the AI response - use explicit content-type header
         res.setHeader('Content-Type', 'application/json');
-        res.status(200).json({ response: sanitizedResponse });
+        res.setHeader('Cache-Control', 'no-cache');
+        
+        // Use a fully validated approach
+        const jsonResponse = JSON.stringify({ response: cleanedResponse });
+        res.status(200).send(jsonResponse);
       } catch (jsonError) {
         console.error("JSON serialization error:", jsonError);
         return res.status(500).json({ 
