@@ -139,8 +139,9 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
       const value = (company as any)[key];
       console.log(`Checking company ESG property ${key}: ${value}`);
       
-      // Carbon Neutral is GREEN if true, GREY if false/not set
-      return value === true ? 'current' : 'none';
+      // Carbon Neutral is GREEN regardless of whether it's checked or not
+      // (according to the updated rule)
+      return 'current';
     }
     
     return 'none';
