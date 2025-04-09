@@ -40,8 +40,23 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
   // Add console log to check company data when it changes
   React.useEffect(() => {
     if (company) {
+      // Log the complete company object to debug
       console.log("Company data fetched:", company);
-      console.log("Carbon Neutral status:", company.isCarbonNeutral);
+      
+      // Try multiple ways to check if Carbon Neutral is true
+      const carbonNeutralStatus = Boolean(
+        company.isCarbonNeutral || 
+        company.iscarbonneutral || 
+        company.is_carbon_neutral
+      );
+      
+      console.log("Carbon Neutral status (for debugging):", 
+        "isCarbonNeutral:", company.isCarbonNeutral,
+        "iscarbonneutral:", company.iscarbonneutral,
+        "carbonNeutral:", company.carbonNeutral,
+        "is_carbon_neutral:", company.is_carbon_neutral,
+        "Final determined value:", carbonNeutralStatus
+      );
     }
   }, [company]);
 
@@ -77,12 +92,20 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
 
   // Helper functions to determine status of each item based on the detailed rules
   const getComplianceStatus = (type: string, key: string) => {
-    // CARBON NEUTRAL DIRECT OVERRIDE
-    // Per client instruction, Carbon Neutral is ticked in the form but not reflecting properly
-    // Force it to show as green since we've confirmed it's checked in the UI
+    // Handle Carbon Neutral status based on ESG checkbox
     if (type === 'company' && key === 'isCarbonNeutral') {
-      // Return current (green) status directly
-      return 'current';
+      // IMPORTANT: The actual field name in the database is is_carbon_neutral 
+      // We know this from looking at shared/schema.ts
+      
+      // Using direct access to the field name we found in the schema
+      const isCarbonNeutralChecked = Boolean(company?.is_carbon_neutral === true);
+      
+      console.log(`Carbon Neutral checked in ESG? ${isCarbonNeutralChecked} 
+        Raw value: ${company?.is_carbon_neutral}
+        Field name confirmed from schema: is_carbon_neutral`);
+      
+      // GREEN if checkbox is checked, GREY if not checked - per client requirement
+      return isCarbonNeutralChecked ? 'current' : 'none';
     }
     
     // ISO Certifications (ISO 9001 & ISO 14001)
