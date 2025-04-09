@@ -90,9 +90,9 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-neutral-800">Invite New Vendor</DialogTitle>
+          <DialogTitle className="text-lg font-semibold text-neutral-800">Invite New Supplier</DialogTitle>
           <DialogDescription className="text-neutral-500">
-            Send an invitation to a vendor to join your supply chain
+            Send an invitation to a supplier to join your supply chain
           </DialogDescription>
           <Button
             className="absolute top-3 right-3 h-7 w-7 p-0"
@@ -166,11 +166,11 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
               name="type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Vendor Type</FormLabel>
+                  <FormLabel>Supplier Type</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select vendor type" />
+                        <SelectValue placeholder="Select supplier type" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -194,7 +194,7 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
                   <FormLabel>Description (Optional)</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Brief description of the vendor"
+                      placeholder="Brief description of the supplier"
                       className="resize-none"
                       {...field}
                     />
@@ -212,7 +212,7 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
                   <FormLabel>Invitation Message (Optional)</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Enter a message for the vendor invitation"
+                      placeholder="Enter a message for the supplier invitation"
                       className="resize-none"
                       {...field}
                     />

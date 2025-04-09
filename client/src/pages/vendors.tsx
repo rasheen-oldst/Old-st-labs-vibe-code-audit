@@ -138,17 +138,17 @@ export default function Vendors() {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-xl font-semibold text-neutral-800 mb-1">Vendors</h2>
-        <p className="text-neutral-500">Manage your vendors and business relationships</p>
+        <h2 className="text-xl font-semibold text-neutral-800 mb-1">Suppliers</h2>
+        <p className="text-neutral-500">Manage your suppliers and business relationships</p>
       </div>
       
       <Card>
         <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
-          <CardTitle>Vendor Management</CardTitle>
+          <CardTitle>Supplier Management</CardTitle>
           {canEdit && (
             <Button onClick={() => setIsInviteModalOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Invite Vendor
+              Invite Supplier
             </Button>
           )}
         </CardHeader>
@@ -158,7 +158,7 @@ export default function Vendors() {
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
               <Input
-                placeholder="Search vendors..."
+                placeholder="Search suppliers..."
                 className="pl-8"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -289,12 +289,12 @@ export default function Vendors() {
                               <DropdownMenuContent align="end">
                                 {vendor.status === "approved" && (
                                   <DropdownMenuItem onClick={() => handleUpdateStatus(vendor.id, "rejected")}>
-                                    Reject Vendor
+                                    Reject Supplier
                                   </DropdownMenuItem>
                                 )}
                                 {vendor.status === "rejected" && (
                                   <DropdownMenuItem onClick={() => handleUpdateStatus(vendor.id, "approved")}>
-                                    Approve Vendor
+                                    Approve Supplier
                                   </DropdownMenuItem>
                                 )}
                                 <AlertDialog open={vendorToDelete === vendor.id} onOpenChange={(open) => {
@@ -308,14 +308,14 @@ export default function Vendors() {
                                       }}
                                       className="text-red-600"
                                     >
-                                      Delete Vendor
+                                      Delete Supplier
                                     </DropdownMenuItem>
                                   </AlertDialogTrigger>
                                   <AlertDialogContent>
                                     <AlertDialogHeader>
                                       <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                       <AlertDialogDescription>
-                                        This will permanently delete the vendor "{vendor.name}". 
+                                        This will permanently delete the supplier "{vendor.name}". 
                                         This action cannot be undone.
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
@@ -343,11 +343,11 @@ export default function Vendors() {
           ) : (
             <div className="text-center py-8">
               <Building className="mx-auto h-12 w-12 text-neutral-300" />
-              <h3 className="mt-4 text-lg font-medium text-neutral-700">No vendors found</h3>
+              <h3 className="mt-4 text-lg font-medium text-neutral-700">No suppliers found</h3>
               <p className="mt-1 text-neutral-500">
                 {searchTerm ? 
                   "Try adjusting your search" : 
-                  "Invite your first vendor to get started"}
+                  "Invite your first supplier to get started"}
               </p>
               {canEdit && !searchTerm && (
                 <Button 
@@ -355,7 +355,7 @@ export default function Vendors() {
                   className="mt-4"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Invite Vendor
+                  Invite Supplier
                 </Button>
               )}
             </div>
@@ -363,7 +363,7 @@ export default function Vendors() {
         </CardContent>
       </Card>
       
-      {/* Invite Vendor Modal */}
+      {/* Invite Supplier Modal */}
       <InviteVendorModal 
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}

@@ -91,7 +91,7 @@ export default function SupplyChain() {
           <CardTitle>Supply Chain Map</CardTitle>
           <Button onClick={() => setIsInviteModalOpen(true)} variant="outline">
             <Plus className="h-4 w-4 mr-2" />
-            Add Connection
+            Add Supplier
           </Button>
         </CardHeader>
         <CardContent>
@@ -103,13 +103,13 @@ export default function SupplyChain() {
             <div className="text-center py-12">
               <AlertCircle className="h-12 w-12 mx-auto text-neutral-300" />
               <h3 className="mt-4 text-lg font-medium text-neutral-700">No connections found</h3>
-              <p className="mt-1 text-neutral-500">Add approved vendors to visualize your supply chain</p>
+              <p className="mt-1 text-neutral-500">Add approved suppliers to visualize your supply chain</p>
               <Button
                 onClick={() => setIsInviteModalOpen(true)}
                 className="mt-4"
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Add Vendor
+                Add Supplier
               </Button>
             </div>
           ) : (
@@ -163,7 +163,7 @@ export default function SupplyChain() {
                           {vendorsByType[type].length === 0 && (
                             <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-md text-sm flex items-center">
                               <AlertTriangle className="h-4 w-4 text-yellow-500 mr-2" />
-                              <span className="text-yellow-700">No vendors</span>
+                              <span className="text-yellow-700">No suppliers</span>
                             </div>
                           )}
                         </div>
@@ -177,7 +177,7 @@ export default function SupplyChain() {
         </CardContent>
       </Card>
       
-      {/* Invite Vendor Modal */}
+      {/* Invite Supplier Modal */}
       <InviteVendorModal 
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
