@@ -2378,9 +2378,41 @@ Keep the content professional, clear, and concise.
       
       const documents = await storage.getDocumentsByCompany(company.id);
       
-      res.json(documents);
+      // Log documents for debugging
+      console.log(`Found ${documents.length} documents for company ${company.name}:`, 
+        documents.map(doc => `${doc.name} (status: ${doc.status})`));
+      
+      // Return only active documents for public view (using the correct status enum)
+      const publishedDocuments = documents.filter(doc => doc.status === 'active');
+      console.log(`Returning ${publishedDocuments.length} active documents`);
+      
+      res.json(publishedDocuments);
     } catch (error) {
       console.error("Error fetching public company documents:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company business documents endpoint (for policies, etc.)
+  app.get("/api/public/companies/:uniqueId/business-documents", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const documents = await storage.getBusinessDocumentsByCompany(company.id);
+      
+      // Log business documents for debugging
+      console.log(`Found ${documents.length} business documents for company ${company.name}:`, 
+        documents.map(doc => `${doc.title} (status: ${doc.status})`));
+      
+      // Return all documents, including their status - filtering will be done on the client side
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching public company business documents:", error);
       res.status(500).send("Server error");
     }
   });

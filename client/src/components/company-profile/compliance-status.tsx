@@ -45,9 +45,9 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch documents with refresh enabled
-  const { data: documents = [] } = useQuery<any[]>({
-    queryKey: [`/api/public/companies/${companyUniqueId}/documents`],
+  // Directly fetch policy data for the compliance check
+  const { data: businessDocuments = [] } = useQuery<any[]>({
+    queryKey: [`/api/business-documents`],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -71,12 +71,19 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     }
     
     if (type === 'document') {
-      // Find relevant document - case insensitive search for better matching
-      const doc = documents.find((d: any) => {
+      // Find relevant business document by title - case insensitive search for better matching
+      const doc = businessDocuments.find((d: any) => {
         const title = d.title || '';
+        // Log each document comparison to help debug
+        console.log(`Comparing business document "${title}" with key "${key}" - match: ${title.toLowerCase().includes(key.toLowerCase())}`);
         return title.toLowerCase().includes(key.toLowerCase());
       });
-      return doc ? 'current' : 'none'; // If document exists, it's current
+      
+      // Log the result of the search
+      console.log(`Business document search for "${key}": ${doc ? `Found (status: ${doc.status})` : 'Not found'}`);
+      
+      // Published business documents are considered "current"
+      return doc && doc.status === 'Published' ? 'current' : 'none';
     }
     
     if (type === 'company' && company) {
@@ -120,10 +127,10 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
 
   // Log data to help debug policy document status
   React.useEffect(() => {
-    if (documents.length > 0) {
-      console.log("Documents available for compliance check:", documents);
+    if (businessDocuments.length > 0) {
+      console.log("Business documents available for compliance check:", businessDocuments);
     }
-  }, [documents]);
+  }, [businessDocuments]);
 
   return (
     <Card>
@@ -138,11 +145,13 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
             const statusLabel = getStatusLabel(status);
             
             return (
-              <div key={item.key} className="grid grid-cols-[1fr,auto] items-center gap-2">
+              <div key={item.key} className="grid grid-cols-[1fr,140px] items-center">
                 <span className="text-sm">{item.name}</span>
-                <div className="flex items-center gap-2 min-w-[100px] justify-end">
-                  <Circle className={`h-3 w-3 fill-current ${statusColor}`} />
-                  <span className="text-xs text-muted-foreground">{statusLabel}</span>
+                <div className="flex items-center">
+                  <div className="w-4 flex justify-center">
+                    <Circle className={`h-3 w-3 fill-current ${statusColor}`} />
+                  </div>
+                  <span className="text-xs text-muted-foreground ml-2">{statusLabel}</span>
                 </div>
               </div>
             );
