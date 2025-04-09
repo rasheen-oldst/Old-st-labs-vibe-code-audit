@@ -62,7 +62,7 @@ export default function AskSusanPage() {
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>
-            Failed to load chat history. Please refresh the page.
+            Failed to load chat history. Don't worry, you can still send new messages.
           </AlertDescription>
         </Alert>
       )}
@@ -75,7 +75,7 @@ export default function AskSusanPage() {
             </div>
           ) : (
             <>
-              {chatHistory.length === 0 && !isTyping ? (
+              {(chatHistory as ChatMessage[]).length === 0 && !isTyping ? (
                 <div className="flex flex-col items-center justify-center h-full gap-2 text-center p-4">
                   <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-2">
                     <span className="text-primary font-bold text-2xl">S</span>
@@ -90,7 +90,7 @@ export default function AskSusanPage() {
                 </div>
               ) : (
                 <>
-                  {chatHistory.map((message: ChatMessage) => (
+                  {(chatHistory as ChatMessage[]).map((message: ChatMessage) => (
                     <div key={message.id} className="space-y-2">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 bg-secondary/50 p-3 rounded-lg">

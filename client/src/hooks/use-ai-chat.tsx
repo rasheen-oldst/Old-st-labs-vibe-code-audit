@@ -28,6 +28,8 @@ export function useAiChat() {
   } = useQuery<ChatMessage[]>({
     queryKey: ["/api/ai-chat/history"],
     staleTime: 1000 * 60 * 5, // 5 minutes
+    retry: 1,
+    retryDelay: 1000
   });
 
   // Send message mutation
