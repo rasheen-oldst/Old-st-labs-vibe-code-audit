@@ -19,6 +19,7 @@ export default function AskSusanPage() {
     sendMessage,
     deleteMessage,
     isSending,
+    isDeleting,
     isTyping,
     currentQuery,
   } = useAiChat();
@@ -58,11 +59,11 @@ export default function AskSusanPage() {
       </div>
 
       {historyError && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
+        <Alert className="mb-4 border-amber-500 bg-amber-50 dark:bg-amber-950/20">
+          <AlertCircle className="h-4 w-4 text-amber-500" />
+          <AlertTitle>Notice</AlertTitle>
           <AlertDescription>
-            Failed to load chat history. Don't worry, you can still send new messages.
+            You're starting a new conversation with Susan. Your previous messages will appear here in future sessions.
           </AlertDescription>
         </Alert>
       )}
@@ -101,8 +102,13 @@ export default function AskSusanPage() {
                               size="icon"
                               className="h-6 w-6"
                               onClick={() => deleteMessage(message.id)}
+                              disabled={isDeleting}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              {isDeleting ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
                               <span className="sr-only">Delete message</span>
                             </Button>
                           </div>

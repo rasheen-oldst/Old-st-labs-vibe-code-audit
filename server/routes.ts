@@ -2439,10 +2439,22 @@ Keep the content professional, clear, and concise.
       }
       
       const response = await generateAIResponse(query, companyId, userId);
-      res.json({ response });
+      
+      // Ensure the response is a valid string
+      if (typeof response !== 'string') {
+        throw new Error('Invalid response from AI service');
+      }
+      
+      // Strip any HTML tags that might have been included in the response
+      const sanitizedResponse = response.replace(/<[^>]*>?/gm, '');
+      
+      res.json({ response: sanitizedResponse });
     } catch (error) {
       console.error("Error generating AI response:", error);
-      res.status(500).json({ message: "Error generating AI response" });
+      res.status(500).json({ 
+        message: "Error generating AI response", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
     }
   });
   
@@ -2457,10 +2469,17 @@ Keep the content professional, clear, and concise.
       }
       
       const history = await getChatHistory(userId, companyId);
+      
+      // Ensure history is an array, even if empty
+      if (!Array.isArray(history)) {
+        return res.json([]);
+      }
+      
       res.json(history);
     } catch (error) {
       console.error("Error fetching chat history:", error);
-      res.status(500).json({ message: "Error fetching chat history" });
+      // Return an empty array instead of an error, so client can still function
+      res.json([]);
     }
   });
   

@@ -40,8 +40,17 @@ export function useAiChat() {
     mutationFn: async (query: string) => {
       setIsTyping(true);
       setCurrentQuery(query);
-      const res = await apiRequest("POST", "/api/ai-chat", { query });
-      return await res.json();
+      try {
+        const res = await apiRequest("POST", "/api/ai-chat", { query });
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.message || "Failed to send message");
+        }
+        return await res.json();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to send message";
+        throw new Error(`Error sending message: ${message}`);
+      }
     },
     onSuccess: () => {
       setIsTyping(false);
@@ -49,11 +58,12 @@ export function useAiChat() {
       queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history"] });
     },
     onError: (error: Error) => {
+      console.error("Chat error:", error);
       setIsTyping(false);
       setCurrentQuery("");
       toast({
         title: "Error sending message",
-        description: error.message,
+        description: error.message || "Failed to send message. Please try again.",
         variant: "destructive",
       });
     },
@@ -61,11 +71,21 @@ export function useAiChat() {
 
   // Delete message mutation
   const { 
-    mutate: deleteMessage 
+    mutate: deleteMessage,
+    isPending: isDeleting
   } = useMutation({
     mutationFn: async (messageId: number) => {
-      const res = await apiRequest("DELETE", `/api/ai-chat/${messageId}`);
-      return await res.json();
+      try {
+        const res = await apiRequest("DELETE", `/api/ai-chat/${messageId}`);
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.message || "Failed to delete message");
+        }
+        return await res.json();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to delete message";
+        throw new Error(`Error deleting message: ${message}`);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history"] });
@@ -75,9 +95,10 @@ export function useAiChat() {
       });
     },
     onError: (error: Error) => {
+      console.error("Delete error:", error);
       toast({
         title: "Error deleting message",
-        description: error.message,
+        description: error.message || "Failed to delete message. Please try again.",
         variant: "destructive",
       });
     },
@@ -90,6 +111,7 @@ export function useAiChat() {
     sendMessage,
     deleteMessage,
     isSending,
+    isDeleting,
     isTyping,
     currentQuery,
     refetchHistory
