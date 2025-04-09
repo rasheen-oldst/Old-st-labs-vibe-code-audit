@@ -97,12 +97,14 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
       // IMPORTANT: The actual field name in the database is is_carbon_neutral 
       // We know this from looking at shared/schema.ts
       
-      // Using direct access to the field name we found in the schema
-      const isCarbonNeutralChecked = Boolean(company?.is_carbon_neutral === true);
+      // Direct strict equality check to ensure we only get true when it's truly true
+      // This is important - using "Boolean()" can convert other values to true
+      const isCarbonNeutralChecked = company?.is_carbon_neutral === true;
       
-      console.log(`Carbon Neutral checked in ESG? ${isCarbonNeutralChecked} 
-        Raw value: ${company?.is_carbon_neutral}
-        Field name confirmed from schema: is_carbon_neutral`);
+      console.log(`Carbon Neutral Status Check:
+        - Raw value from database: ${company?.is_carbon_neutral}
+        - Type of value: ${typeof company?.is_carbon_neutral}
+        - Is checked: ${isCarbonNeutralChecked}`);
       
       // GREEN if checkbox is checked, GREY if not checked - per client requirement
       return isCarbonNeutralChecked ? 'current' : 'none';
