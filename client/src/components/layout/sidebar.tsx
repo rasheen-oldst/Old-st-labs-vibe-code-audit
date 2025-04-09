@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { useMediaQuery } from "@/hooks/use-mobile";
+import { useAlerts } from "@/hooks/use-alerts";
 import { useQuery } from "@tanstack/react-query";
 import { Insurance, Certification, Contract } from "@shared/schema";
 import {
@@ -32,45 +33,9 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
   const { user, logoutMutation } = useAuth();
   const [location] = useLocation();
   const isMobile = useMediaQuery("(max-width: 768px)");
-
-  // Fetch insurances to check for alerts
-  const { data: insurances } = useQuery<Insurance[]>({
-    queryKey: ["/api/insurances"],
-    enabled: !!user,
-  });
-
-  // Fetch certifications to check for alerts
-  const { data: certifications } = useQuery<Certification[]>({
-    queryKey: ["/api/certifications"],
-    enabled: !!user,
-  });
   
-  // Fetch contracts to check for alerts
-  const { data: contracts } = useQuery<Contract[]>({
-    queryKey: ["/api/contracts"],
-    enabled: !!user,
-  });
-
-  // Count insurances needing attention (renewal due or expired, but not archived)
-  const alertInsurances = insurances?.filter(insurance => 
-    insurance.status === "renewal_due" || insurance.status === "expired"
-  ) || [];
-  
-  // Count certifications needing attention (renewal due or expired, but not archived)
-  const alertCertifications = certifications?.filter(certification => 
-    certification.status === "renewal_due" || certification.status === "expired"
-  ) || [];
-  
-  // Calculate contracts needing attention (expiring soon or expired, but not archived)
-  const alertContracts = contracts?.filter(contract => {
-    if (contract.status === "archived") return false;
-    const today = new Date();
-    const expiryDate = new Date(contract.expiryDate);
-    const thirtyDaysFromNow = new Date();
-    thirtyDaysFromNow.setDate(today.getDate() + 30);
-    
-    return expiryDate < today || expiryDate <= thirtyDaysFromNow;
-  }) || [];
+  // Use shared alerts hook instead of fetching directly
+  const { alertInsurances, alertCertifications, alertContracts } = useAlerts();
 
   // Close sidebar on navigation in mobile view
   const handleNavigation = () => {

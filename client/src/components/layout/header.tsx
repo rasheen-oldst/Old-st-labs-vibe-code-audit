@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
-import { Bell, Search, X, LogOut } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { Bell, Search, X, LogOut, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
+import { useAlerts } from "@/hooks/use-alerts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,9 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ type: string; title: string; link: string }[]>([]);
+  
+  // Use the alerts hook to get total alerts
+  const { alertInsurances, alertCertifications, alertContracts, totalAlerts } = useAlerts();
   
   // Fetch company data
   const { data: companyData, isLoading: isCompanyLoading } = useQuery({
@@ -127,35 +131,106 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
           <Search className="h-5 w-5 text-neutral-500" />
         </Button>
 
-        {/* Notifications */}
+        {/* Notifications - Shows total alerts from sidebar */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-5 w-5 text-neutral-500" />
-              <Badge className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 p-0 flex items-center justify-center">
-                <span className="text-[10px]">2</span>
-              </Badge>
+              {totalAlerts > 0 && (
+                <Badge className="absolute -top-1 -right-1 h-5 w-5 bg-red-500 p-0 flex items-center justify-center">
+                  <span className="text-[10px]">{totalAlerts}</span>
+                </Badge>
+              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-80">
-            <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+            <DropdownMenuLabel className="flex items-center justify-between">
+              <span>Alerts</span>
+              {totalAlerts > 0 && (
+                <Badge variant="destructive" className="ml-2">
+                  {totalAlerts}
+                </Badge>
+              )}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="py-3 px-4 cursor-pointer">
-              <div>
-                <p className="font-medium text-sm">Insurance certificate expiring</p>
-                <p className="text-xs text-neutral-500 mt-1">Worker's Compensation - Expires in 7 days</p>
+            
+            {/* Insurance alerts */}
+            {alertInsurances.length > 0 && (
+              <>
+                {alertInsurances.map((insurance, idx) => (
+                  <DropdownMenuItem key={`ins-${idx}`} className="py-3 px-4 cursor-pointer">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="font-medium text-sm">{insurance.type} Insurance</p>
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Status: <span className="font-medium text-amber-500 capitalize">{insurance.status}</span> - 
+                          Expires: {new Date(insurance.expiryDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+            
+            {/* Certification alerts */}
+            {alertCertifications.length > 0 && (
+              <>
+                {alertCertifications.map((cert, idx) => (
+                  <DropdownMenuItem key={`cert-${idx}`} className="py-3 px-4 cursor-pointer">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="font-medium text-sm">{cert.type}</p>
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Status: <span className="font-medium text-amber-500 capitalize">{cert.status}</span> - 
+                          Expires: {new Date(cert.expiryDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+            
+            {/* Contract alerts */}
+            {alertContracts.length > 0 && (
+              <>
+                {alertContracts.map((contract, idx) => (
+                  <DropdownMenuItem key={`con-${idx}`} className="py-3 px-4 cursor-pointer">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="font-medium text-sm">{contract.name || 'Contract'}</p>
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Expires: {new Date(contract.expiryDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+            
+            {/* No alerts message */}
+            {totalAlerts === 0 && (
+              <div className="py-4 px-4 text-center text-sm text-neutral-500">
+                No alerts at this time
               </div>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="py-3 px-4 cursor-pointer">
-              <div>
-                <p className="font-medium text-sm">Vendor approval request</p>
-                <p className="text-xs text-neutral-500 mt-1">Acme Supplies Inc. requested approval</p>
-              </div>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="py-2 text-center text-primary font-medium">
-              View all notifications
-            </DropdownMenuItem>
+            )}
+            
+            {totalAlerts > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem 
+                  className="py-2 text-center text-primary font-medium"
+                  onClick={() => window.location.href = '/'}
+                >
+                  View all alerts
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 
