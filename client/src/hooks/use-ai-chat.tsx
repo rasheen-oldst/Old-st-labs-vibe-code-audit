@@ -63,10 +63,30 @@ export function useAiChat() {
         
         // Try to parse success response as JSON
         try {
-          return await res.json();
-        } catch (jsonError) {
-          console.error("Response parsing error:", jsonError);
-          throw new Error("Invalid response format from server");
+          // First, get the response as text
+          const rawText = await res.text();
+          
+          // Try to parse it as JSON
+          try {
+            // Check if the text is valid JSON
+            const jsonData = JSON.parse(rawText);
+            return jsonData;
+          } catch (parseError) {
+            console.error("JSON parse error:", parseError);
+            
+            // If parsing failed but we got a valid text response
+            if (rawText && rawText.length > 0) {
+              // Return a formatted response object
+              return { 
+                response: "I received your message, but there was an issue with the server response format."
+              };
+            }
+            
+            throw new Error("Could not parse server response");
+          }
+        } catch (textError) {
+          console.error("Response reading error:", textError);
+          throw new Error("Failed to read server response");
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to send message";
@@ -120,14 +140,33 @@ export function useAiChat() {
         
         // Try to parse success response as JSON
         try {
-          return await res.json();
-        } catch (jsonError) {
-          console.error("Response parsing error:", jsonError);
-          // If we can't parse the response but status was OK, just return success
+          // First, get the response as text
+          const rawText = await res.text();
+          
+          // Try to parse it as JSON
+          try {
+            // Check if the text is valid JSON
+            const jsonData = JSON.parse(rawText);
+            return jsonData;
+          } catch (parseError) {
+            console.error("JSON parse error:", parseError);
+            
+            // If parsing failed but status was OK, return a success response
+            if (res.ok) {
+              return { success: true };
+            }
+            
+            throw new Error("Could not parse server response");
+          }
+        } catch (textError) {
+          console.error("Response reading error:", textError);
+          
+          // Still return success if the HTTP status was OK
           if (res.ok) {
             return { success: true };
           }
-          throw new Error("Invalid response format from server");
+          
+          throw new Error("Failed to read server response");
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to delete message";

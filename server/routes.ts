@@ -2472,8 +2472,20 @@ Keep the content professional, clear, and concise.
       // Strip any HTML tags that might have been included in the response
       const sanitizedResponse = response.replace(/<[^>]*>?/gm, '');
       
-      // Successfully return the AI response
-      res.json({ response: sanitizedResponse });
+      try {
+        // Ensure JSON.stringify works on the response to avoid JSON parsing issues
+        const responseTester = JSON.stringify({ response: sanitizedResponse });
+        
+        // Successfully return the AI response - use explicit content-type header
+        res.setHeader('Content-Type', 'application/json');
+        res.status(200).json({ response: sanitizedResponse });
+      } catch (jsonError) {
+        console.error("JSON serialization error:", jsonError);
+        return res.status(500).json({ 
+          message: "Error formatting AI response", 
+          error: "JSON serialization failed" 
+        });
+      }
     } catch (error) {
       console.error("Error generating AI response:", error);
       
