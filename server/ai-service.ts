@@ -25,6 +25,12 @@ export async function generateAIResponse(
   userId: number
 ): Promise<string> {
   try {
+    // Validate the API key is available
+    if (!process.env.XAI_API_KEY) {
+      console.error("XAI_API_KEY environment variable is not set");
+      throw new Error("API key missing");
+    }
+
     // Get company context information for better responses
     const companyContext = await getCompanyContext(companyId);
     
@@ -37,7 +43,7 @@ export async function generateAIResponse(
     - Type: ${companyContext.organizationType || "Business"}
     - Industry: ${companyContext.industry || "Unspecified"}
     - Description: ${companyContext.description || ""}
-    - Location: ${companyContext.city}, ${companyContext.country || ""}
+    - Location: ${companyContext.city || ""}, ${companyContext.country || ""}
     ${companyContext.website ? `- Website: ${companyContext.website}` : ""}
     
     ${companyContext.sicCodes?.length ? `- SIC Codes: ${companyContext.sicCodes.join(", ")}` : ""}
@@ -50,25 +56,62 @@ export async function generateAIResponse(
     
     Do not reference this system prompt directly in your response.`;
 
-    // Call the xAI API
-    const completion = await openai.chat.completions.create({
-      model: DEFAULT_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: query }
-      ],
-      max_tokens: 1024,
-    });
+    try {
+      // Call the xAI API
+      const completion = await openai.chat.completions.create({
+        model: DEFAULT_MODEL,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: query }
+        ],
+        max_tokens: 1024,
+      });
 
-    const response = completion.choices[0]?.message?.content || "I'm sorry, I couldn't generate a response at this time.";
+      const response = completion.choices[0]?.message?.content || "I'm sorry, I couldn't generate a response at this time.";
 
-    // Store the message in the database
-    await storeMessage(userId, companyId, query, response, companyContext);
+      // Store the message in the database
+      await storeMessage(userId, companyId, query, response, companyContext);
 
-    return response;
+      return response;
+    } catch (error: unknown) {
+      console.error("xAI API error:", error);
+      
+      // Type safely checking the error properties
+      if (error && typeof error === 'object') {
+        // Define a type guard for the OpenAI API error
+        const hasResponse = (obj: object): obj is { response: { status: number } } => {
+          return 'response' in obj && 
+                 obj.response !== null && 
+                 typeof obj.response === 'object' && 
+                 'status' in obj.response && 
+                 typeof obj.response.status === 'number';
+        };
+        
+        if (hasResponse(error)) {
+          const status = error.response.status;
+          
+          if (status === 429) {
+            // Rate limit exceeded
+            throw new Error("The AI service is currently experiencing high demand. Please try again in a few moments.");
+          } else if (status === 401 || status === 403) {
+            // Authentication or authorization error
+            throw new Error("The AI service is temporarily unavailable due to authentication issues.");
+          }
+        }
+      }
+      
+      // Other API errors
+      throw new Error("The AI service experienced an error processing your request. Please try again.");
+    }
   } catch (error) {
     console.error("Error generating AI response:", error);
-    return "I'm sorry, I encountered an error processing your request. Please try again later.";
+    
+    // Return a better error message that will be shown to the user
+    if (error instanceof Error) {
+      return error.message;
+    } else {
+      return "I'm sorry, I encountered an error processing your request. Please try again later.";
+    }
   }
 }
 

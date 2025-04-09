@@ -2438,23 +2438,57 @@ Keep the content professional, clear, and concise.
         return res.status(400).json({ message: "User ID and Company ID are required" });
       }
       
+      // Check if XAI_API_KEY is configured
+      if (!process.env.XAI_API_KEY) {
+        console.error("XAI_API_KEY environment variable is not set");
+        return res.status(503).json({ 
+          message: "AI service is not properly configured", 
+          error: "Missing API configuration" 
+        });
+      }
+      
       const response = await generateAIResponse(query, companyId, userId);
       
       // Ensure the response is a valid string
       if (typeof response !== 'string') {
-        throw new Error('Invalid response from AI service');
+        return res.status(500).json({ 
+          message: "Invalid response format from AI service", 
+          error: "Response formatting error" 
+        });
+      }
+      
+      // If the response contains an error message from the AI service
+      if (response.includes("service is") && (
+          response.includes("temporarily unavailable") || 
+          response.includes("high demand") || 
+          response.includes("error processing")
+      )) {
+        return res.status(503).json({ 
+          message: "AI service error", 
+          error: response 
+        });
       }
       
       // Strip any HTML tags that might have been included in the response
       const sanitizedResponse = response.replace(/<[^>]*>?/gm, '');
       
+      // Successfully return the AI response
       res.json({ response: sanitizedResponse });
     } catch (error) {
       console.error("Error generating AI response:", error);
-      res.status(500).json({ 
-        message: "Error generating AI response", 
-        error: error instanceof Error ? error.message : "Unknown error" 
-      });
+      
+      // Better error handling with appropriate status codes
+      if (error instanceof Error && error.message.includes("API key")) {
+        res.status(503).json({ 
+          message: "AI service configuration error", 
+          error: "Authentication error with AI service" 
+        });
+      } else {
+        res.status(500).json({ 
+          message: "Error generating AI response", 
+          error: error instanceof Error ? error.message : "Unknown error" 
+        });
+      }
     }
   });
   
