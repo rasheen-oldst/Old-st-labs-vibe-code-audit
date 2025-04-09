@@ -149,11 +149,24 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     
     // Carbon Neutral status from company ESG data
     if (type === 'company' && company) {
-      const value = (company as any)[key];
-      console.log(`Checking company ESG property ${key}: ${value}`);
+      // First debug the entire company object to see all available fields
+      console.log("Complete company object:", company);
       
-      // Carbon Neutral is GREEN if checked, GREY if not checked
-      return value === true ? 'current' : 'none';
+      // Check if we have the 'isCarbonNeutral' field - using exact field name from the form
+      if (key === 'isCarbonNeutral') {
+        // There seems to be an issue with field casing, let's look for it in multiple ways
+        const carbonNeutralChecked = 
+          (company.isCarbonNeutral === true) || 
+          (company.iscarbonneutral === true) || 
+          ((company as any)[key] === true);
+        
+        console.log(`Carbon Neutral checked: ${carbonNeutralChecked}`);
+        
+        // Important: This should show GREEN when checked (value === true)
+        return carbonNeutralChecked ? 'current' : 'none';
+      }
+      
+      return 'none';
     }
     
     return 'none';
