@@ -4,12 +4,31 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Building2, Route, Plus, ArrowRight, AlertTriangle, AlertCircle, Users, Network } from "lucide-react";
+import { Building2, Route, Plus, ArrowRight, AlertTriangle, AlertCircle, Users, Network, CheckCircle, XCircle, Clock, MoreVertical, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import FindCustomerModal from "@/components/modals/find-customer-modal";
 import { ConnectedCustomersList } from "@/components/customers/connected-customers-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+// Helper function to render compliance status indicators
+const getStatusIndicator = (status: string | boolean | null | undefined) => {
+  if (status === 'current' || status === true) {
+    // Green for current/valid
+    return <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-green-500"></span>;
+  } else if (status === 'renewal_due') {
+    // Amber for renewal due
+    return <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-amber-500"></span>;
+  } else if (status === 'expired' || status === false) {
+    // Red for expired
+    return <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-red-500"></span>;
+  } else {
+    // Grey for unknown or missing
+    return <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-gray-300"></span>;
+  }
+};
+import { cn } from "@/lib/utils";
+import { addMonths, isAfter, isBefore, parseISO } from "date-fns";
 
 export default function SupplyChain() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -188,6 +207,97 @@ export default function SupplyChain() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          
+          {/* Approved Suppliers List */}
+          <Card className="mb-6">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Approved Suppliers List</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : approvedVendors.length === 0 ? (
+                <div className="text-center py-8 border border-dashed rounded-lg">
+                  <AlertCircle className="h-12 w-12 mx-auto text-neutral-300" />
+                  <h3 className="mt-4 text-lg font-medium text-neutral-700">No approved suppliers found</h3>
+                  <p className="mt-1 text-neutral-500">Add and approve suppliers to see them here</p>
+                  <Button
+                    onClick={() => setIsInviteModalOpen(true)}
+                    className="mt-4"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Supplier
+                  </Button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-neutral-200">
+                        <th className="text-left px-4 py-3 font-medium">Supplier Organization</th>
+                        <th className="text-center px-4 py-3 font-medium">ISO 9001</th>
+                        <th className="text-center px-4 py-3 font-medium">ISO 14001</th>
+                        <th className="text-center px-4 py-3 font-medium">Carbon Neutral</th>
+                        <th className="text-center px-4 py-3 font-medium">Professional Indemnity</th>
+                        <th className="text-center px-4 py-3 font-medium">Privacy Policy</th>
+                        <th className="text-center px-4 py-3 font-medium">Supply Chain Policy</th>
+                        <th className="text-right px-4 py-3 font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {approvedVendors.map((vendor) => (
+                        <tr key={vendor.id} className="border-b border-neutral-100 hover:bg-neutral-50">
+                          <td className="px-4 py-3">
+                            <div className="font-medium">{vendor.name}</div>
+                            <div className="text-xs text-neutral-500">{vendor.type}</div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.iso9001Status)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.iso14001Status)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.isCarbonNeutral)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.piInsuranceStatus)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.hasPrivacyPolicy)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {getStatusIndicator(vendor.hasSupplyChainPolicy)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </CardContent>
