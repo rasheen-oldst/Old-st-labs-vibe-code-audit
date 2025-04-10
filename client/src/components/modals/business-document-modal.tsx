@@ -364,9 +364,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   {generatedContent && (
                     <div className="border p-4 rounded-md bg-slate-50">
                       <h3 className="text-sm font-medium mb-2">AI Generated Content</h3>
-                      <p className="text-sm text-slate-600 whitespace-pre-wrap">
-                        {generatedContent}
-                      </p>
+                      <div 
+                        className="text-sm text-slate-600 prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{ __html: formatDocumentContent(generatedContent) }}
+                      />
                     </div>
                   )}
                 </div>

@@ -34,8 +34,8 @@ export function formatDocumentContent(text: string): string {
     
     // Step 3: Replace italic text (*text*)
     formattedText = formattedText.replace(
-      /(?<!\*)\*([^*]+)\*(?!\*)/g,
-      (_, content) => `<em>${content}</em>`
+      /([^*]|^)\*([^*]+)\*([^*]|$)/g,
+      (match, before, content, after) => `${before}<em>${content}</em>${after}`
     );
     
     // Step 4: Handle numbered lists
@@ -70,7 +70,7 @@ export function formatDocumentContent(text: string): string {
       .join('\n');
     
     // Step 7: Replace single newlines with breaks inside paragraphs
-    formattedText = formattedText.replace(/<p class="mb-4">(.+?)(?:\n)(.+?)<\/p>/gs, (match, p1, p2) => {
+    formattedText = formattedText.replace(/<p class="mb-4">([^<]+)\n([^<]+)<\/p>/g, (match, p1, p2) => {
       return `<p class="mb-4">${p1}<br />${p2}</p>`;
     });
     
@@ -134,7 +134,7 @@ export function formatDocumentContent(text: string): string {
       .join('\n');
     
     // Step 6: Replace single newlines with breaks
-    formattedText = formattedText.replace(/<p class="mb-4">(.+?)(?:\n)(.+?)<\/p>/gs, (match, p1, p2) => {
+    formattedText = formattedText.replace(/<p class="mb-4">([^<]+)\n([^<]+)<\/p>/g, (match, p1, p2) => {
       return `<p class="mb-4">${p1}<br />${p2}</p>`;
     });
     
