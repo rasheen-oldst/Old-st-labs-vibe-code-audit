@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -37,9 +37,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
-import { Building2, MoreVertical, ExternalLink, Eye, UserX, Clock, CheckCircle, XCircle, History } from "lucide-react";
+import { Building2, MoreVertical, ExternalLink, Eye, UserX, Clock, CheckCircle, XCircle, History, Info } from "lucide-react";
 import FindCustomerModal from "@/components/modals/find-customer-modal";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, format } from "date-fns";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Certification, Insurance } from "@shared/schema";
 
 // Type for customer connection
 interface CustomerConnection {
@@ -182,13 +184,172 @@ export function ConnectedCustomersList() {
     return connection.status === "pending";
   };
 
+  // Fetch certifications data for compliance status
+  const { data: certifications = [], isLoading: certificationsLoading } = useQuery<Certification[]>({
+    queryKey: ["/api/certifications"],
+  });
+
+  // Fetch insurance data for compliance status
+  const { data: insurances = [], isLoading: insurancesLoading } = useQuery<Insurance[]>({
+    queryKey: ["/api/insurances"],
+  });
+
+  // Type for customer compliance data
+  interface CustomerComplianceData {
+    id: number;
+    name: string;
+    uniqueId: string;
+    iso9001: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
+    iso14001: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
+    carbonNeutral: { status: 'green' | 'grey'; tooltip: string; };
+    publicLiability: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
+    professionalIndemnity: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
+    privacyPolicy: { status: 'green' | 'grey'; tooltip: string; };
+    supplyChainPolicy: { status: 'green' | 'grey'; tooltip: string; };
+  }
+
+  // State for customer compliance data
+  const [customerComplianceData, setCustomerComplianceData] = useState<CustomerComplianceData[]>([]);
+
+  // Calculate days until expiry
+  const getDaysUntilExpiry = (expiryDate: Date | null) => {
+    if (!expiryDate) return null;
+    const today = new Date();
+    const expiry = new Date(expiryDate);
+    const differenceInTime = expiry.getTime() - today.getTime();
+    return Math.ceil(differenceInTime / (1000 * 3600 * 24));
+  };
+
+  // Format date for precise display
+  const formatDatePrecise = (date: Date | null) => {
+    if (!date) return "N/A";
+    return format(new Date(date), "MMM dd, yyyy");
+  };
+
+  // Determine certification status based on expiry date
+  const getCertificationStatus = (expiryDate: Date | null, status: string | null) => {
+    if (!expiryDate || status === "expired") return { status: 'red' as const, tooltip: 'Expired' };
+    
+    const daysUntilExpiry = getDaysUntilExpiry(expiryDate);
+    
+    if (daysUntilExpiry === null) return { status: 'grey' as const, tooltip: 'Not available' };
+    if (daysUntilExpiry <= 0) return { status: 'red' as const, tooltip: 'Expired' };
+    if (daysUntilExpiry <= 90) return { status: 'amber' as const, tooltip: `Expiring soon (${daysUntilExpiry} days)` };
+    return { status: 'green' as const, tooltip: `Valid until ${formatDatePrecise(expiryDate)}` };
+  };
+
+  // Render compliance status indicator
+  const renderStatusIndicator = (status: 'green' | 'amber' | 'red' | 'grey', tooltip: string) => {
+    const colorClasses = {
+      green: "bg-green-500",
+      amber: "bg-amber-400",
+      red: "bg-red-500",
+      grey: "bg-gray-300"
+    };
+    
+    return (
+      <TooltipProvider delayDuration={300}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex justify-center">
+              <div className={`w-3 h-3 rounded-full ${colorClasses[status]}`}></div>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{tooltip}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  };
+
+  // Process and combine data to build the customer compliance list
+  useEffect(() => {
+    if (isLoadingAsSupplier || isLoadingAsCustomer || certificationsLoading || insurancesLoading) return;
+
+    // Get all approved connections
+    const approvedConnections = [
+      ...asSupplierConnections.filter(c => c.status === "approved"),
+      ...asCustomerConnections.filter(c => c.status === "approved")
+    ];
+    
+    const complianceData: CustomerComplianceData[] = approvedConnections.map(connection => {
+      // Get the connected company's ID
+      const companyId = asSupplierConnections.some(c => c.id === connection.id)
+        ? connection.customerCompanyId
+        : connection.supplierCompanyId;
+      
+      // Get the connected company's name
+      const name = asSupplierConnections.some(c => c.id === connection.id)
+        ? connection.customerCompany?.name || "Unknown"
+        : connection.supplierCompany?.name || "Unknown";
+      
+      // Get the connected company's uniqueId
+      const uniqueId = asSupplierConnections.some(c => c.id === connection.id)
+        ? connection.customerCompany?.uniqueId || `C${connection.customerCompanyId.toString().padStart(7, '0')}`
+        : connection.supplierCompany?.uniqueId || `C${connection.supplierCompanyId.toString().padStart(7, '0')}`;
+      
+      // Find ISO 9001 certification
+      const iso9001Cert = certifications?.find(
+        cert => cert.companyId === companyId && cert.type.includes("9001")
+      );
+      
+      // Find ISO 14001 certification
+      const iso14001Cert = certifications?.find(
+        cert => cert.companyId === companyId && cert.type.includes("14001")
+      );
+      
+      // Find public liability insurance
+      const publicLiabilityIns = insurances?.find(
+        ins => ins.companyId === companyId && ins.type.includes("Public Liability")
+      );
+      
+      // Find professional indemnity insurance
+      const professionalIndemnityIns = insurances?.find(
+        ins => ins.companyId === companyId && ins.type.includes("Professional Indemnity")
+      );
+      
+      return {
+        id: connection.id,
+        name,
+        uniqueId,
+        iso9001: iso9001Cert 
+          ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
+          : { status: 'grey', tooltip: 'Not available' },
+        iso14001: iso14001Cert 
+          ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
+          : { status: 'grey', tooltip: 'Not available' },
+        carbonNeutral: { 
+          status: 'grey', 
+          tooltip: 'Information not available' 
+        },
+        publicLiability: publicLiabilityIns 
+          ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
+          : { status: 'grey', tooltip: 'Not available' },
+        professionalIndemnity: professionalIndemnityIns 
+          ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
+          : { status: 'grey', tooltip: 'Not available' },
+        privacyPolicy: { 
+          status: 'grey', 
+          tooltip: 'Not available' 
+        },
+        supplyChainPolicy: { 
+          status: 'grey', 
+          tooltip: 'Not available' 
+        }
+      };
+    });
+    
+    setCustomerComplianceData(complianceData);
+  }, [asSupplierConnections, asCustomerConnections, certifications, insurances, isLoadingAsSupplier, isLoadingAsCustomer, certificationsLoading, insurancesLoading]);
+
   // Prepare pending connections to show at the top
   const pendingConnections = [
     ...asSupplierConnections.filter(c => c.status === "pending"),
     ...asCustomerConnections.filter(c => c.status === "pending")
   ];
 
-  const isLoading = isLoadingAsSupplier || isLoadingAsCustomer;
+  const isLoading = isLoadingAsSupplier || isLoadingAsCustomer || certificationsLoading || insurancesLoading;
 
   return (
     <>
@@ -417,6 +578,109 @@ export function ConnectedCustomersList() {
               </div>
             </>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Connected Customers List with Compliance Status */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Connected Customers</span>
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="inline-flex items-center rounded-full border p-1 text-xs">
+                    <Info className="h-4 w-4 text-neutral-500" />
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left">
+                  <p className="max-w-sm">This table shows all your connected customers and their current compliance status</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[200px] font-medium">Customer Name</TableHead>
+                  <TableHead className="text-center font-medium">ISO 9001</TableHead>
+                  <TableHead className="text-center font-medium">ISO 14001</TableHead>
+                  <TableHead className="text-center font-medium">Carbon Neutral</TableHead>
+                  <TableHead className="text-center font-medium">Public Liability</TableHead>
+                  <TableHead className="text-center font-medium">Professional Indemnity</TableHead>
+                  <TableHead className="text-center font-medium">Privacy Policy</TableHead>
+                  <TableHead className="text-center font-medium">Supply Chain Policy</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  // Loading skeletons
+                  Array(3).fill(0).map((_, index) => (
+                    <TableRow key={`skeleton-${index}`}>
+                      <TableCell><Skeleton className="h-5 w-[180px]" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : customerComplianceData.length > 0 ? (
+                  // Actual data
+                  customerComplianceData.map((customer) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">
+                        <Link to={`/companies/${customer.uniqueId}`} className="flex items-center hover:underline text-blue-600">
+                          {customer.name}
+                          <ExternalLink className="ml-1 h-3 w-3" />
+                        </Link>
+                      </TableCell>
+                      <TableCell>{renderStatusIndicator(customer.iso9001.status, customer.iso9001.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.iso14001.status, customer.iso14001.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.carbonNeutral.status, customer.carbonNeutral.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.publicLiability.status, customer.publicLiability.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.professionalIndemnity.status, customer.professionalIndemnity.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.privacyPolicy.status, customer.privacyPolicy.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.supplyChainPolicy.status, customer.supplyChainPolicy.tooltip)}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  // Empty state
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center">
+                      <div className="flex flex-col items-center justify-center">
+                        <p className="text-sm text-neutral-500">No connected customers yet</p>
+                        <p className="text-xs text-neutral-400 mt-1">Use the "Find Customers" feature to connect with customers</p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-4 flex items-center space-x-2 text-xs text-neutral-500">
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-green-500 mr-1"></div>
+              <span>Valid</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-amber-400 mr-1"></div>
+              <span>Expiring Soon</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-red-500 mr-1"></div>
+              <span>Expired</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-gray-300 mr-1"></div>
+              <span>Not Available</span>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
