@@ -683,6 +683,39 @@ export default function Documents() {
                                                 color: #666;
                                                 margin-bottom: 1em;
                                               }
+                                              /* Prose styling */
+                                              .prose {
+                                                color: #333;
+                                              }
+                                              .prose h1 {
+                                                font-size: 2rem;
+                                                font-weight: 700;
+                                                margin-top: 1.5rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose h2 {
+                                                font-size: 1.5rem;
+                                                font-weight: 600;
+                                                margin-top: 1.4rem;
+                                                margin-bottom: 0.8rem;
+                                              }
+                                              .prose h3 {
+                                                font-size: 1.25rem;
+                                                font-weight: 600;
+                                                margin-top: 1.3rem;
+                                                margin-bottom: 0.6rem;
+                                              }
+                                              .prose p {
+                                                margin-top: 0.5rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose ul, .prose ol {
+                                                margin-left: 2rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose strong {
+                                                font-weight: 600;
+                                              }
                                             </style>
                                           </head>
                                           <body>
@@ -696,7 +729,9 @@ export default function Documents() {
                                                 ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
                                               </div>
                                             </div>
-                                            ${doc.content}
+                                            <div class="prose prose-lg max-w-none">
+                                              ${formatDocumentContent(doc.content)}
+                                            </div>
                                           </body>
                                         </html>
                                       `);
