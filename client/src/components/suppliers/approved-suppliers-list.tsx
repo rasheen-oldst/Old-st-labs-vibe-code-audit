@@ -219,7 +219,7 @@ export default function ApprovedSuppliersList() {
                 supplierComplianceData.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium">
-                      <Link href={`/public-profile/${supplier.uniqueId}`} className="flex items-center hover:underline text-blue-600">
+                      <Link href={`/companies/${supplier.uniqueId}`} className="flex items-center hover:underline text-blue-600">
                         {supplier.name}
                         <ExternalLink className="ml-1 h-3 w-3" />
                       </Link>

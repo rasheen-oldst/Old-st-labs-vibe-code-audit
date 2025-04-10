@@ -84,7 +84,7 @@ export default function FindSupplierModal({ isOpen, onClose }: FindSupplierModal
   
   // Open company public profile in a new tab
   const openPublicProfile = (uniqueId: string) => {
-    window.open(`/public-profile/${uniqueId}`, '_blank');
+    window.open(`/companies/${uniqueId}`, '_blank');
   };
   
   // Reset search when modal closes
