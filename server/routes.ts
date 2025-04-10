@@ -148,6 +148,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve static files from the uploads directory
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
   
+  // Search companies endpoint (accessible without authentication)
+  app.get("/api/public/companies/search", async (req, res) => {
+    try {
+      const { query } = req.query;
+      
+      if (!query || typeof query !== 'string') {
+        return res.status(400).json({ message: "Search query is required" });
+      }
+      
+      const results = await storage.searchCompanies(query);
+      
+      // Map results to only include public information
+      const publicResults = results.map(company => ({
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        organizationType: company.organizationType,
+        city: company.city,
+        country: company.country,
+        industry: company.industry,
+        logo: company.logo
+      }));
+      
+      res.json(publicResults);
+    } catch (error) {
+      console.error("Error searching companies:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
   // Public company profile route (accessible without authentication)
   app.get("/api/public/companies/:uniqueId", async (req, res) => {
     try {
@@ -178,7 +208,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         twitter: company.twitter,
         tiktok: company.tiktok,
         logo: company.logo,
-        companyNumber: company.companyNumber || null,
+        // Social value attributes
+        isCarbonNeutral: company.isCarbonNeutral,
+        isSmallBusiness: company.isSmallBusiness,
+        isFemaleOwned: company.isFemaleOwned,
+        isLGBTOwned: company.isLGBTOwned,
+        isMinorityOwned: company.isMinorityOwned,
+        isVeteranOwned: company.isVeteranOwned,
+        isSocialValueBusiness: company.isSocialValueBusiness
       };
       
       res.json(publicInfo);

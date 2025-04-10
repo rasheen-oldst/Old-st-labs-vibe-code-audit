@@ -28,9 +28,17 @@ type InviteVendorFormValues = z.infer<typeof inviteVendorSchema>;
 interface InviteVendorModalProps {
   isOpen: boolean;
   onClose: () => void;
+  prefilledData?: {
+    name?: string;
+    description?: string;
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    type?: string;
+  };
 }
 
-export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModalProps) {
+export default function InviteVendorModal({ isOpen, onClose, prefilledData }: InviteVendorModalProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   
@@ -38,12 +46,12 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
   const form = useForm<InviteVendorFormValues>({
     resolver: zodResolver(inviteVendorSchema),
     defaultValues: {
-      name: "",
-      description: "",
-      contactName: "",
-      contactEmail: "",
-      contactPhone: "",
-      type: "supplier",
+      name: prefilledData?.name || "",
+      description: prefilledData?.description || "",
+      contactName: prefilledData?.contactName || "",
+      contactEmail: prefilledData?.contactEmail || "",
+      contactPhone: prefilledData?.contactPhone || "",
+      type: (prefilledData?.type as "supplier" | "contractor" | "service" | "distributor" | "other") || "supplier",
       status: "pending",
       invitationMessage: "",
     },
@@ -154,7 +162,7 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
                 <FormItem>
                   <FormLabel>Contact Phone (Optional)</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter contact phone" {...field} />
+                    <Input placeholder="Enter contact phone" value={field.value || ''} onChange={field.onChange} onBlur={field.onBlur} name={field.name} ref={field.ref} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -196,7 +204,11 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
                     <Textarea
                       placeholder="Brief description of the supplier"
                       className="resize-none"
-                      {...field}
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
                     />
                   </FormControl>
                   <FormMessage />
@@ -214,7 +226,11 @@ export default function InviteVendorModal({ isOpen, onClose }: InviteVendorModal
                     <Textarea
                       placeholder="Enter a message for the supplier invitation"
                       className="resize-none"
-                      {...field}
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
                     />
                   </FormControl>
                   <FormMessage />

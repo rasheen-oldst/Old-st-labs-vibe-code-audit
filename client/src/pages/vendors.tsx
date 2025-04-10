@@ -29,6 +29,7 @@ import {
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
+import FindSupplierModal from "@/components/modals/find-supplier-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -36,6 +37,7 @@ export default function Vendors() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isFindModalOpen, setIsFindModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [vendorToDelete, setVendorToDelete] = useState<number | null>(null);
@@ -146,10 +148,19 @@ export default function Vendors() {
         <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
           <CardTitle>Supplier Management</CardTitle>
           {canEdit && (
-            <Button onClick={() => setIsInviteModalOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Invite Supplier
-            </Button>
+            <div className="flex space-x-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setIsFindModalOpen(true)}
+              >
+                <Search className="mr-2 h-4 w-4" />
+                Find Suppliers
+              </Button>
+              <Button onClick={() => setIsInviteModalOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Invite Supplier
+              </Button>
+            </div>
           )}
         </CardHeader>
         <CardContent>
@@ -367,6 +378,12 @@ export default function Vendors() {
       <InviteVendorModal 
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
+      />
+      
+      {/* Find Supplier Modal */}
+      <FindSupplierModal
+        isOpen={isFindModalOpen}
+        onClose={() => setIsFindModalOpen(false)}
       />
     </div>
   );

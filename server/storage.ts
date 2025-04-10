@@ -54,6 +54,7 @@ export interface IStorage {
   getCompany(id: number): Promise<Company | undefined>;
   getCompanyByUniqueId(uniqueId: string): Promise<Company | undefined>;
   getCompanies(): Promise<Company[]>;
+  searchCompanies(query: string): Promise<Company[]>;
   createCompany(company: InsertCompany): Promise<Company>;
   updateCompany(id: number, company: Partial<InsertCompany>): Promise<Company | undefined>;
   
@@ -317,6 +318,38 @@ export class MemStorage implements IStorage {
   
   async getCompanies(): Promise<Company[]> {
     return Array.from(this.companies.values());
+  }
+  
+  async searchCompanies(query: string): Promise<Company[]> {
+    const lowerQuery = query.toLowerCase();
+    return Array.from(this.companies.values()).filter(company => {
+      // Search by name
+      if (company.name.toLowerCase().includes(lowerQuery)) {
+        return true;
+      }
+      
+      // Search by unique ID
+      if (company.uniqueId.toLowerCase().includes(lowerQuery)) {
+        return true;
+      }
+      
+      // Search by organization type
+      if (company.organizationType && company.organizationType.toLowerCase().includes(lowerQuery)) {
+        return true;
+      }
+      
+      // Search by city
+      if (company.city && company.city.toLowerCase().includes(lowerQuery)) {
+        return true;
+      }
+      
+      // Search by country
+      if (company.country && company.country.toLowerCase().includes(lowerQuery)) {
+        return true;
+      }
+      
+      return false;
+    });
   }
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
@@ -1259,6 +1292,23 @@ export class DatabaseStorage implements IStorage {
   
   async getCompanies(): Promise<Company[]> {
     return await db.select().from(companies);
+  }
+  
+  async searchCompanies(query: string): Promise<Company[]> {
+    const searchTerm = `%${query}%`;
+    
+    // Search by name, uniqueId, organizationType, city, country
+    return await db
+      .select()
+      .from(companies)
+      .where(
+        sql`${companies.name} ILIKE ${searchTerm} OR 
+            ${companies.uniqueId} ILIKE ${searchTerm} OR 
+            ${companies.organizationType} ILIKE ${searchTerm} OR
+            ${companies.city} ILIKE ${searchTerm} OR
+            ${companies.country} ILIKE ${searchTerm}`
+      )
+      .limit(10); // Limit to 10 results for performance
   }
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
