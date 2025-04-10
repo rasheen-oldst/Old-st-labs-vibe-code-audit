@@ -526,6 +526,7 @@ export const customerConnections = pgTable("customer_connections", {
   customerCompanyId: integer("customer_company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
   status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
   requestMessage: text("request_message"),
+  notes: text("notes"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
   updatedAt: timestamp("updated_at", { mode: "date" }),
   requestedBy: integer("requested_by").references(() => users.id),

@@ -1531,6 +1531,55 @@ export class DatabaseStorage implements IStorage {
     // Generate new ID with incremented number
     return `${prefix}-${String(maxNumber + 1).padStart(3, '0')}`;
   }
+  
+  // Customer Connection methods
+  async getCustomerConnection(id: number): Promise<CustomerConnection | undefined> {
+    const [connection] = await db.select()
+      .from(customerConnections)
+      .where(eq(customerConnections.id, id));
+    return connection || undefined;
+  }
+  
+  async getCustomerConnectionsBySupplier(supplierCompanyId: number): Promise<CustomerConnection[]> {
+    return await db.select()
+      .from(customerConnections)
+      .where(eq(customerConnections.supplierCompanyId, supplierCompanyId));
+  }
+  
+  async getCustomerConnectionsByCustomer(customerCompanyId: number): Promise<CustomerConnection[]> {
+    return await db.select()
+      .from(customerConnections)
+      .where(eq(customerConnections.customerCompanyId, customerCompanyId));
+  }
+  
+  async createCustomerConnection(insertConnection: InsertCustomerConnection): Promise<CustomerConnection> {
+    const now = new Date();
+    const [connection] = await db.insert(customerConnections)
+      .values({
+        ...insertConnection,
+        updatedAt: now,
+        status: insertConnection.status || "pending",
+      })
+      .returning();
+    return connection;
+  }
+  
+  async updateCustomerConnection(id: number, connectionData: Partial<InsertCustomerConnection>): Promise<CustomerConnection | undefined> {
+    const [connection] = await db.update(customerConnections)
+      .set({
+        ...connectionData,
+        updatedAt: new Date()
+      })
+      .where(eq(customerConnections.id, id))
+      .returning();
+    return connection || undefined;
+  }
+  
+  async deleteCustomerConnection(id: number): Promise<boolean> {
+    const result = await db.delete(customerConnections)
+      .where(eq(customerConnections.id, id));
+    return !!result;
+  }
 
   async createBusinessDocument(insertDoc: InsertBusinessDocument): Promise<BusinessDocument> {
     if (!insertDoc.documentId) {
