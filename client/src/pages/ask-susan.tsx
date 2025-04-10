@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Send, Trash2, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useAiChat, ChatMessage } from "@/hooks/use-ai-chat";
+import { formatAIResponse } from "@/lib/format-ai-response";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -121,9 +122,10 @@ export default function AskSusanPage() {
                       <div className="flex items-start gap-2">
                         <div className="flex-1 bg-primary/10 p-3 rounded-lg">
                           <div className="font-medium text-primary">Susan</div>
-                          <div className="mt-1 whitespace-pre-wrap">
-                            {message.response}
-                          </div>
+                          <div 
+                            className="mt-1 prose prose-sm max-w-none"
+                            dangerouslySetInnerHTML={{ __html: formatAIResponse(message.response) }}
+                          />
                         </div>
                       </div>
                     </div>
