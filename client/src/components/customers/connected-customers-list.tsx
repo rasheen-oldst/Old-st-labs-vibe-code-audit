@@ -122,7 +122,6 @@ export default function ConnectedCustomersList() {
       toast({
         title: "Connection removed",
         description: "The connection has been removed successfully",
-        variant: "success",
       });
       setIsRemoveDialogOpen(false);
     },
@@ -162,7 +161,7 @@ export default function ConnectedCustomersList() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "approved":
-        return <Badge variant="success" className="flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Approved</Badge>;
+        return <Badge className="bg-green-100 text-green-800 flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Approved</Badge>;
       case "rejected":
         return <Badge variant="destructive" className="flex items-center gap-1"><XCircle className="w-3 h-3" /> Rejected</Badge>;
       case "pending":
