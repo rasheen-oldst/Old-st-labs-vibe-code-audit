@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { X, Search, Building2, MapPin, Briefcase, UserPlus, Loader2 } from "lucide-react";
+import { X, Search, Building2, MapPin, Briefcase, UserPlus, Loader2, ExternalLink } from "lucide-react";
 import { Building } from "lucide-react";
 import InviteVendorModal from "./invite-vendor-modal";
 
@@ -82,6 +82,11 @@ export default function FindSupplierModal({ isOpen, onClose }: FindSupplierModal
     return name.charAt(0).toUpperCase();
   };
   
+  // Open company public profile in a new tab
+  const openPublicProfile = (uniqueId: string) => {
+    window.open(`/public-profile/${uniqueId}`, '_blank');
+  };
+  
   // Reset search when modal closes
   const handleCloseModal = () => {
     setSearchTerm("");
@@ -92,7 +97,7 @@ export default function FindSupplierModal({ isOpen, onClose }: FindSupplierModal
   return (
     <>
       <Dialog open={isOpen} onOpenChange={handleCloseModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-neutral-800">Find Suppliers</DialogTitle>
             <DialogDescription className="text-neutral-500">
@@ -119,7 +124,7 @@ export default function FindSupplierModal({ isOpen, onClose }: FindSupplierModal
           </div>
           
           {/* Search results */}
-          <div className="max-h-[350px] overflow-y-auto">
+          <div className="max-h-[450px] overflow-y-auto">
             {isLoading && debouncedSearchTerm && (
               <>
                 <Skeleton className="h-24 w-full mb-2" />
@@ -170,15 +175,26 @@ export default function FindSupplierModal({ isOpen, onClose }: FindSupplierModal
                             </h4>
                             <p className="text-xs text-neutral-500">{company.uniqueId}</p>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex items-center gap-1 ml-2"
-                            onClick={() => handleInvite(company)}
-                          >
-                            <UserPlus className="h-3.5 w-3.5" />
-                            <span>Invite</span>
-                          </Button>
+                          <div className="flex space-x-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="flex items-center gap-1"
+                              onClick={() => openPublicProfile(company.uniqueId)}
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              <span>View</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex items-center gap-1"
+                              onClick={() => handleInvite(company)}
+                            >
+                              <UserPlus className="h-3.5 w-3.5" />
+                              <span>Invite</span>
+                            </Button>
+                          </div>
                         </div>
                         <div className="mt-1 flex flex-wrap gap-2 text-xs text-neutral-600">
                           {company.organizationType && (
