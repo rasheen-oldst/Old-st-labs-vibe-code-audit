@@ -32,6 +32,7 @@ import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import FindSupplierModal from "@/components/modals/find-supplier-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import ApprovedSuppliersList from "@/components/suppliers/approved-suppliers-list";
 
 export default function Vendors() {
   const { user } = useAuth();
@@ -385,6 +386,9 @@ export default function Vendors() {
         isOpen={isFindModalOpen}
         onClose={() => setIsFindModalOpen(false)}
       />
+      
+      {/* Approved Suppliers List */}
+      <ApprovedSuppliersList />
     </div>
   );
 }
