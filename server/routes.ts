@@ -22,9 +22,11 @@ import {
   insertContractSchema,
   insertBusinessDocumentSchema,
   insertCompanyImageSchema,
+  insertCustomerConnectionSchema,
   User,
   BusinessDocument,
-  CompanyImage
+  CompanyImage,
+  CustomerConnection
 } from "@shared/schema";
 
 /**
@@ -2457,6 +2459,164 @@ Keep the content professional, clear, and concise.
     }
   });
   
+  // Customer Connection Routes
+  app.get("/api/customer-connections/as-supplier", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see connections where their company is the supplier
+      const connections = await storage.getCustomerConnectionsBySupplier(req.user.companyId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching customer connections:", error);
+      res.status(500).json({ message: "Failed to fetch customer connections" });
+    }
+  });
+
+  app.get("/api/customer-connections/as-customer", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see connections where their company is the customer
+      const connections = await storage.getCustomerConnectionsByCustomer(req.user.companyId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching customer connections:", error);
+      res.status(500).json({ message: "Failed to fetch customer connections" });
+    }
+  });
+
+  app.get("/api/customer-connections/:id", isAuthenticated, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Users can only view connections related to their company
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this connection" });
+      }
+      
+      res.json(connection);
+    } catch (error) {
+      console.error("Error fetching customer connection:", error);
+      res.status(500).json({ message: "Failed to fetch customer connection" });
+    }
+  });
+  
+  app.post("/api/customer-connections", isUser, async (req, res) => {
+    try {
+      const connectionData = insertCustomerConnectionSchema.parse({
+        ...req.body,
+        requestedBy: req.user.id
+      });
+      
+      // Check if the user's company is either the supplier or the customer
+      if (connectionData.supplierCompanyId !== req.user.companyId && connectionData.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only create connections involving your company" });
+      }
+      
+      const connection = await storage.createCustomerConnection(connectionData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: "Created customer connection",
+        entityType: "customer_connection",
+        entityId: connection.id
+      });
+      
+      res.status(201).json(connection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error creating customer connection:", error);
+      res.status(500).json({ message: "Failed to create customer connection" });
+    }
+  });
+  
+  app.put("/api/customer-connections/:id", isUser, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Check if user has permission to update this connection
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this connection" });
+      }
+      
+      // When approving/rejecting a connection, also set the processor info
+      const connectionData = insertCustomerConnectionSchema.partial().parse(req.body);
+      if (connectionData.status === "approved" || connectionData.status === "rejected") {
+        connectionData.processedBy = req.user.id;
+        connectionData.processedAt = new Date();
+      }
+      
+      const updatedConnection = await storage.updateCustomerConnection(connectionId, connectionData);
+      
+      // Log activity with appropriate action based on status
+      let actionText = "updated";
+      if (connectionData.status === "approved") {
+        actionText = "approved";
+      } else if (connectionData.status === "rejected") {
+        actionText = "rejected";
+      }
+      
+      await storage.createActivity({
+        userId: req.user.id,
+        action: actionText,
+        details: `${actionText.charAt(0).toUpperCase() + actionText.slice(1)} customer connection`,
+        entityType: "customer_connection",
+        entityId: connectionId
+      });
+      
+      res.json(updatedConnection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error updating customer connection:", error);
+      res.status(500).json({ message: "Failed to update customer connection" });
+    }
+  });
+  
+  app.delete("/api/customer-connections/:id", isUser, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Check if user has permission to delete this connection
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this connection" });
+      }
+      
+      await storage.deleteCustomerConnection(connectionId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: "Deleted customer connection",
+        entityType: "customer_connection",
+        entityId: connectionId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting customer connection:", error);
+      res.status(500).json({ message: "Failed to delete customer connection" });
+    }
+  });
+
   // AI Chat endpoints
   
   // Get AI chat response
