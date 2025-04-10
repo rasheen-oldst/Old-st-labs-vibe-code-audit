@@ -136,7 +136,14 @@ export interface IStorage {
   createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined>;
   deleteBusinessDocument(id: number): Promise<boolean>;
   generateUniqueDocumentId(type: string): Promise<string>;
-
+  
+  // Customer Connection methods
+  getCustomerConnection(id: number): Promise<CustomerConnection | undefined>;
+  getCustomerConnectionsBySupplier(supplierCompanyId: number): Promise<CustomerConnection[]>;
+  getCustomerConnectionsByCustomer(customerCompanyId: number): Promise<CustomerConnection[]>;
+  createCustomerConnection(connection: InsertCustomerConnection): Promise<CustomerConnection>;
+  updateCustomerConnection(id: number, connection: Partial<InsertCustomerConnection>): Promise<CustomerConnection | undefined>;
+  deleteCustomerConnection(id: number): Promise<boolean>;
   
   // Session store
   sessionStore: any; // Using any for session store type
@@ -154,6 +161,7 @@ export class MemStorage implements IStorage {
   private contracts: Map<number, Contract>;
   private businessDocuments: Map<number, BusinessDocument>;
   private companyImages: Map<number, CompanyImage>;
+  private customerConnections: Map<number, CustomerConnection>;
   
   sessionStore: any; // Using any for session store type
   
@@ -168,6 +176,7 @@ export class MemStorage implements IStorage {
   contractCurrentId: number;
   businessDocumentCurrentId: number;
   companyImageCurrentId: number;
+  customerConnectionCurrentId: number;
   businessDocTypeCounts: Map<string, number>; // For generating doc IDs like POL-001
   
   constructor() {
@@ -182,6 +191,7 @@ export class MemStorage implements IStorage {
     this.contracts = new Map();
     this.businessDocuments = new Map();
     this.companyImages = new Map();
+    this.customerConnections = new Map();
     this.businessDocTypeCounts = new Map();
     
     this.userCurrentId = 1;
@@ -195,6 +205,7 @@ export class MemStorage implements IStorage {
     this.contractCurrentId = 1;
     this.businessDocumentCurrentId = 1;
     this.companyImageCurrentId = 1;
+    this.customerConnectionCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
