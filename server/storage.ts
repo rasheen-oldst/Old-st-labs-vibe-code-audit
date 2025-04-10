@@ -9,7 +9,8 @@ import {
   certifications, type Certification, type InsertCertification,
   contracts, type Contract, type InsertContract,
   businessDocuments, type BusinessDocument, type InsertBusinessDocument,
-  companyImages, type CompanyImage, type InsertCompanyImage
+  companyImages, type CompanyImage, type InsertCompanyImage,
+  customerConnections, type CustomerConnection, type InsertCustomerConnection
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt, like, lte } from "drizzle-orm";

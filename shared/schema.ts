@@ -519,6 +519,30 @@ export type SupplierRequest = typeof supplierRequests.$inferSelect;
 
 export const insertSupplierRequestSchema = createInsertSchema(supplierRequests);
 
+// Customer connection model
+export const customerConnections = pgTable("customer_connections", {
+  id: serial("id").primaryKey(),
+  supplierCompanyId: integer("supplier_company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  customerCompanyId: integer("customer_company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  requestMessage: text("request_message"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  updatedAt: timestamp("updated_at", { mode: "date" }),
+  requestedBy: integer("requested_by").references(() => users.id),
+  processedBy: integer("processed_by").references(() => users.id),
+  processedAt: timestamp("processed_at", { mode: "date" }),
+}, (table) => {
+  return {
+    // Ensure we don't have duplicate connections between the same companies
+    uniqueConnection: unique().on(table.supplierCompanyId, table.customerCompanyId)
+  };
+});
+
+export type CustomerConnection = typeof customerConnections.$inferSelect;
+export type InsertCustomerConnection = typeof customerConnections.$inferInsert;
+
+export const insertCustomerConnectionSchema = createInsertSchema(customerConnections);
+
 // Company Images model for organization gallery
 export const companyImages = pgTable("company_images", {
   id: serial("id").primaryKey(),
