@@ -8,7 +8,7 @@ import { Building2, Route, Plus, ArrowRight, AlertTriangle, AlertCircle, Users, 
 import { useState } from "react";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import FindCustomerModal from "@/components/modals/find-customer-modal";
-import ConnectedCustomersList from "@/components/customers/connected-customers-list";
+import { ConnectedCustomersList } from "@/components/customers/connected-customers-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function SupplyChain() {

@@ -66,7 +66,7 @@ interface CustomerConnection {
   processedAt: string | null;
 }
 
-export default function ConnectedCustomersList() {
+export function ConnectedCustomersList() {
   const { toast } = useToast();
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);

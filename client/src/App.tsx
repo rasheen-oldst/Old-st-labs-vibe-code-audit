@@ -10,6 +10,7 @@ import Contracts from "@/pages/contracts";
 import Documents from "@/pages/documents";
 import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
+import Customers from "@/pages/customers";
 import Settings from "@/pages/settings";
 import AdminPortal from "@/pages/admin-portal";
 import AskSusan from "@/pages/ask-susan";
@@ -32,6 +33,7 @@ function Router() {
       <ProtectedRoute path="/documents" component={() => <Layout><Documents /></Layout>} />
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />
+      <ProtectedRoute path="/customers" component={() => <Layout><Customers /></Layout>} />
       <ProtectedRoute path="/ask-susan" component={() => <Layout><AskSusan /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
       <ProtectedRoute path="/admin-portal" component={() => <Layout><AdminPortal /></Layout>} />
