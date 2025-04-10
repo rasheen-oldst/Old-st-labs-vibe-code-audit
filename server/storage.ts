@@ -973,6 +973,59 @@ export class MemStorage implements IStorage {
     return this.generateDocumentId(type);
   }
   
+  // Customer Connection methods
+  async getCustomerConnection(id: number): Promise<CustomerConnection | undefined> {
+    return this.customerConnections.get(id);
+  }
+  
+  async getCustomerConnectionsBySupplier(supplierCompanyId: number): Promise<CustomerConnection[]> {
+    return Array.from(this.customerConnections.values()).filter(
+      (connection) => connection.supplierCompanyId === supplierCompanyId
+    );
+  }
+  
+  async getCustomerConnectionsByCustomer(customerCompanyId: number): Promise<CustomerConnection[]> {
+    return Array.from(this.customerConnections.values()).filter(
+      (connection) => connection.customerCompanyId === customerCompanyId
+    );
+  }
+  
+  async createCustomerConnection(insertConnection: InsertCustomerConnection): Promise<CustomerConnection> {
+    const id = this.customerConnectionCurrentId++;
+    const now = new Date();
+    
+    const connection: CustomerConnection = {
+      ...insertConnection,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      // Set default values for optional fields
+      status: insertConnection.status || "pending",
+      notes: insertConnection.notes || null
+    };
+    
+    this.customerConnections.set(id, connection);
+    return connection;
+  }
+  
+  async updateCustomerConnection(id: number, connectionData: Partial<InsertCustomerConnection>): Promise<CustomerConnection | undefined> {
+    const existingConnection = this.customerConnections.get(id);
+    if (!existingConnection) return undefined;
+    
+    const updatedConnection = {
+      ...existingConnection,
+      ...connectionData,
+      updatedAt: new Date()
+    };
+    
+    this.customerConnections.set(id, updatedConnection);
+    return updatedConnection;
+  }
+  
+  async deleteCustomerConnection(id: number): Promise<boolean> {
+    return this.customerConnections.delete(id);
+  }
+  
   async createBusinessDocument(insertDoc: InsertBusinessDocument): Promise<BusinessDocument> {
     const id = this.businessDocumentCurrentId++;
     const now = new Date();
