@@ -155,11 +155,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { query } = req.query;
       
-      if (!query || typeof query !== 'string') {
-        return res.status(400).json({ message: "Search query is required" });
-      }
+      // Allow empty queries to return all companies (for carousel display)
+      // But convert empty string to a very generic search like 'a' to return most companies
+      const searchQuery = (!query || typeof query !== 'string') ? 'a' : query;
       
-      const results = await storage.searchCompanies(query);
+      const results = await storage.searchCompanies(searchQuery);
       
       // Map results to only include public information
       const publicResults = results.map(company => ({

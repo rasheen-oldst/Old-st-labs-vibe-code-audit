@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Building, MapPin, User2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 type Company = {
   id: number;
@@ -24,6 +25,7 @@ export function PotentialSuppliersCarousel({
   currentCompanyId: number; 
   onInvite: (companyId: number) => void;
 }) {
+  const { toast } = useToast();
   const [emblaRef, emblaApi] = useEmblaCarousel({ 
     loop: false,
     align: 'start',
@@ -31,15 +33,27 @@ export function PotentialSuppliersCarousel({
     containScroll: 'trimSnaps'
   });
 
+  useEffect(() => {
+    if (emblaApi) {
+      console.log('Carousel initialized with slides:', emblaApi.slideNodes().length);
+    }
+  }, [emblaApi]);
+
   // Fetch all companies
-  const { data: companies, isLoading } = useQuery<Company[]>({
+  const { data: companies, isLoading, isError, error } = useQuery<Company[]>({
     queryKey: ['/api/public/companies'],
     queryFn: async () => {
-      // Since the search endpoint requires a query parameter, we'll use a generic term
+      console.log('Fetching potential suppliers...');
+      // Since the search endpoint requires a query parameter, we'll use a fixed query
       // that should return all companies (or we could create a dedicated endpoint for this)
-      const res = await fetch('/api/public/companies/search?query=');
-      if (!res.ok) throw new Error('Failed to fetch companies');
-      return res.json();
+      const res = await fetch('/api/public/companies/search?query=a');
+      if (!res.ok) {
+        console.error('Error fetching companies:', res.status, res.statusText);
+        throw new Error('Failed to fetch companies');
+      }
+      const data = await res.json();
+      console.log('Found potential suppliers:', data.length);
+      return data;
     }
   });
 
@@ -58,7 +72,20 @@ export function PotentialSuppliersCarousel({
     );
   }
 
+  if (isError) {
+    console.error('Error fetching potential suppliers:', error);
+    return (
+      <div className="mt-8">
+        <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
+        <div className="p-4 text-center text-neutral-600">
+          <p>Unable to load potential suppliers at this time.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!potentialSuppliers.length) {
+    console.log('No potential suppliers available to display');
     return null;
   }
 
