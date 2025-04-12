@@ -158,30 +158,14 @@ export default function Vendors() {
                 <Search className="mr-2 h-4 w-4" />
                 Find Suppliers
               </Button>
-              <Button onClick={() => setIsInviteModalOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Invite Supplier
-              </Button>
             </div>
           )}
         </CardHeader>
         <CardContent>
-          {/* Search bar */}
-          <div className="flex mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
-              <Input
-                placeholder="Search suppliers..."
-                className="pl-8"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
           
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-            <TabsList className="grid grid-cols-4 w-full md:w-1/2">
+            <TabsList className="grid grid-cols-4 gap-x-2.5 w-full md:w-1/2">
               <TabsTrigger value="all">
                 All
                 <Badge variant="secondary" className="ml-2">{vendors?.length || 0}</Badge>

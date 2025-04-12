@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { EmblaCarouselType, EmblaOptionsType } from 'embla-carousel';
 import useEmblaCarousel from 'embla-carousel-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Building, MapPin, User2 } from 'lucide-react';
+import { Building, MapPin, User2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -32,12 +32,38 @@ export function PotentialSuppliersCarousel({
     dragFree: true,
     containScroll: 'trimSnaps'
   });
-
-  useEffect(() => {
-    if (emblaApi) {
-      console.log('Carousel initialized with slides:', emblaApi.slideNodes().length);
-    }
+  
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(false);
+  
+  const onScroll = useCallback(() => {
+    if (!emblaApi) return;
+    setCanScrollPrev(emblaApi.canScrollPrev());
+    setCanScrollNext(emblaApi.canScrollNext());
   }, [emblaApi]);
+  
+  const scrollPrev = useCallback(() => {
+    if (emblaApi) emblaApi.scrollPrev();
+  }, [emblaApi]);
+  
+  const scrollNext = useCallback(() => {
+    if (emblaApi) emblaApi.scrollNext();
+  }, [emblaApi]);
+  
+  useEffect(() => {
+    if (!emblaApi) return;
+    
+    onScroll();
+    emblaApi.on('scroll', onScroll);
+    emblaApi.on('reInit', onScroll);
+    
+    console.log('Carousel initialized with slides:', emblaApi.slideNodes().length);
+    
+    return () => {
+      emblaApi.off('select', onScroll);
+      emblaApi.off('reInit', onScroll);
+    };
+  }, [emblaApi, onScroll]);
 
   // Fetch all companies
   const { data: companies, isLoading, isError, error } = useQuery<Company[]>({
@@ -84,50 +110,73 @@ export function PotentialSuppliersCarousel({
         </div>
       ) : potentialSuppliers.length > 0 ? (
         // Show carousel if we have suppliers
-        <div className="overflow-hidden" ref={emblaRef}>
-          <div className="flex space-x-3">
-            {potentialSuppliers.map((company) => (
-              <div key={company.id} className="min-w-[250px] flex-shrink-0">
-                <Card className="h-full border hover:shadow-md transition-all">
-                  <CardContent className="p-4">
-                    <div className="flex items-center space-x-2">
-                      <div className="bg-primary-50 text-primary rounded-full p-2">
-                        <Building className="h-5 w-5" />
+        <div className="relative">
+          <div className="overflow-hidden" ref={emblaRef}>
+            <div className="flex space-x-3">
+              {potentialSuppliers.map((company) => (
+                <div key={company.id} className="min-w-[250px] flex-shrink-0">
+                  <Card className="h-full border hover:shadow-md transition-all">
+                    <CardContent className="p-4">
+                      <div className="flex items-center space-x-2">
+                        <div className="bg-primary-50 text-primary rounded-full p-2">
+                          <Building className="h-5 w-5" />
+                        </div>
+                        <div className="flex-1 overflow-hidden">
+                          <h4 className="font-medium text-neutral-800 truncate">{company.name}</h4>
+                          <p className="text-xs text-neutral-500">{company.uniqueId}</p>
+                        </div>
                       </div>
-                      <div className="flex-1 overflow-hidden">
-                        <h4 className="font-medium text-neutral-800 truncate">{company.name}</h4>
-                        <p className="text-xs text-neutral-500">{company.uniqueId}</p>
-                      </div>
-                    </div>
 
-                    <div className="mt-3 space-y-2">
-                      <div className="flex items-center text-xs text-neutral-600">
-                        <Building className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
-                        <span>{company.organizationType}</span>
+                      <div className="mt-3 space-y-2">
+                        <div className="flex items-center text-xs text-neutral-600">
+                          <Building className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                          <span>{company.organizationType}</span>
+                        </div>
+                        <div className="flex items-start text-xs text-neutral-600">
+                          <MapPin className="h-3.5 w-3.5 mr-1.5 text-neutral-400 mt-0.5" />
+                          <span>{company.city}, {company.country}</span>
+                        </div>
+                        <div className="flex items-center text-xs text-neutral-600">
+                          <User2 className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                          <span>{company.industry}</span>
+                        </div>
                       </div>
-                      <div className="flex items-start text-xs text-neutral-600">
-                        <MapPin className="h-3.5 w-3.5 mr-1.5 text-neutral-400 mt-0.5" />
-                        <span>{company.city}, {company.country}</span>
-                      </div>
-                      <div className="flex items-center text-xs text-neutral-600">
-                        <User2 className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
-                        <span>{company.industry}</span>
-                      </div>
-                    </div>
 
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="w-full mt-4"
-                      onClick={() => onInvite(company.id)}
-                    >
-                      Invite as Supplier
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
-            ))}
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="w-full mt-4"
+                        onClick={() => onInvite(company.id)}
+                      >
+                        Invite as Supplier
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
+              ))}
+            </div>
           </div>
+          
+          {/* Navigation buttons */}
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="absolute top-1/2 left-0 transform -translate-y-1/2 bg-white shadow-md rounded-full h-10 w-10 p-0 border border-gray-200 hover:bg-gray-50 z-10"
+            onClick={scrollPrev}
+            disabled={!canScrollPrev}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="absolute top-1/2 right-0 transform -translate-y-1/2 bg-white shadow-md rounded-full h-10 w-10 p-0 border border-gray-200 hover:bg-gray-50 z-10"
+            onClick={scrollNext}
+            disabled={!canScrollNext}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </Button>
         </div>
       ) : (
         // Show error/empty state
