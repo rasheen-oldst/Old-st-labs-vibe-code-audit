@@ -1,0 +1,114 @@
+import React, { useEffect, useState } from 'react';
+import useEmblaCarousel from 'embla-carousel-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Building, MapPin, User2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from '@/components/ui/skeleton';
+
+type Company = {
+  id: number;
+  uniqueId: string;
+  name: string;
+  organizationType: string;
+  city: string;
+  country: string;
+  industry: string;
+};
+
+export function PotentialSuppliersCarousel({ 
+  currentCompanyId, 
+  onInvite 
+}: { 
+  currentCompanyId: number; 
+  onInvite: (companyId: number) => void;
+}) {
+  const [emblaRef, emblaApi] = useEmblaCarousel({ 
+    loop: false,
+    align: 'start',
+    dragFree: true,
+    containScroll: 'trimSnaps'
+  });
+
+  // Fetch all companies
+  const { data: companies, isLoading } = useQuery<Company[]>({
+    queryKey: ['/api/public/companies'],
+    queryFn: async () => {
+      // Since the search endpoint requires a query parameter, we'll use a generic term
+      // that should return all companies (or we could create a dedicated endpoint for this)
+      const res = await fetch('/api/public/companies/search?query=');
+      if (!res.ok) throw new Error('Failed to fetch companies');
+      return res.json();
+    }
+  });
+
+  // Filter out the current company
+  const potentialSuppliers = companies?.filter(company => company.id !== currentCompanyId) || [];
+
+  if (isLoading) {
+    return (
+      <div className="mt-8">
+        <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
+        <div className="flex space-x-4 overflow-hidden">
+          <Skeleton className="h-48 min-w-[250px] rounded-md" />
+          <Skeleton className="h-48 min-w-[250px] rounded-md" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!potentialSuppliers.length) {
+    return null;
+  }
+
+  return (
+    <div className="mt-8">
+      <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
+      <div className="overflow-hidden" ref={emblaRef}>
+        <div className="flex space-x-3">
+          {potentialSuppliers.map((company) => (
+            <div key={company.id} className="min-w-[250px] flex-shrink-0">
+              <Card className="h-full border hover:shadow-md transition-all">
+                <CardContent className="p-4">
+                  <div className="flex items-center space-x-2">
+                    <div className="bg-primary-50 text-primary rounded-full p-2">
+                      <Building className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 overflow-hidden">
+                      <h4 className="font-medium text-neutral-800 truncate">{company.name}</h4>
+                      <p className="text-xs text-neutral-500">{company.uniqueId}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    <div className="flex items-center text-xs text-neutral-600">
+                      <Building className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                      <span>{company.organizationType}</span>
+                    </div>
+                    <div className="flex items-start text-xs text-neutral-600">
+                      <MapPin className="h-3.5 w-3.5 mr-1.5 text-neutral-400 mt-0.5" />
+                      <span>{company.city}, {company.country}</span>
+                    </div>
+                    <div className="flex items-center text-xs text-neutral-600">
+                      <User2 className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                      <span>{company.industry}</span>
+                    </div>
+                  </div>
+
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full mt-4"
+                    onClick={() => onInvite(company.id)}
+                  >
+                    Invite as Supplier
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

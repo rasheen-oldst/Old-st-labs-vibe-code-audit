@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PotentialSuppliersCarousel } from "@/components/suppliers/potential-suppliers-carousel";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import FindSupplierModal from "@/components/modals/find-supplier-modal";
 import { useToast } from "@/hooks/use-toast";
