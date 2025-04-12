@@ -1362,18 +1362,24 @@ export class DatabaseStorage implements IStorage {
   async searchCompanies(query: string): Promise<Company[]> {
     const searchTerm = `%${query}%`;
     
-    // Search by name, uniqueId, organizationType, city, country
-    return await db
+    console.log('Searching companies with term:', searchTerm);
+    
+    // Search by name, unique_id, organization_type, city, country
+    // Note: We use the database column names here (snake_case), not the JavaScript property names (camelCase)
+    const results = await db
       .select()
       .from(companies)
       .where(
         sql`${companies.name} ILIKE ${searchTerm} OR 
-            ${companies.uniqueId} ILIKE ${searchTerm} OR 
-            ${companies.organizationType} ILIKE ${searchTerm} OR
+            ${companies.unique_id} ILIKE ${searchTerm} OR 
+            ${companies.organization_type} ILIKE ${searchTerm} OR
             ${companies.city} ILIKE ${searchTerm} OR
             ${companies.country} ILIKE ${searchTerm}`
       )
       .limit(10); // Limit to 10 results for performance
+      
+    console.log('Found companies:', results.length);
+    return results;
   }
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
