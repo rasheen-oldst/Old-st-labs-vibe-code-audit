@@ -142,14 +142,24 @@ export function PotentialSuppliersCarousel({
                         </div>
                       </div>
 
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="w-full mt-4"
-                        onClick={() => onInvite(company.id)}
-                      >
-                        Invite as Supplier
-                      </Button>
+                      <div className="flex gap-2 mt-4">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="flex-1"
+                          onClick={() => window.open(`/public/company/${company.uniqueId}`, '_blank')}
+                        >
+                          View
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="flex-1"
+                          onClick={() => onInvite(company.id)}
+                        >
+                          Invite as Supplier
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
                 </div>
