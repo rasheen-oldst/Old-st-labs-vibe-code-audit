@@ -147,7 +147,7 @@ export function PotentialSuppliersCarousel({
                           variant="outline" 
                           size="sm" 
                           className="flex-1"
-                          onClick={() => window.open(`/public/company/${company.uniqueId}`, '_blank')}
+                          onClick={() => window.open(`/public/companies/${company.uniqueId}`, '_blank')}
                         >
                           View
                         </Button>
