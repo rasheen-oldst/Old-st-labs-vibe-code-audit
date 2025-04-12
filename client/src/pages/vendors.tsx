@@ -355,27 +355,14 @@ export default function Vendors() {
             </div>
           ) : (
             <div>
-              <div className="text-center py-8">
-                <Building className="mx-auto h-12 w-12 text-neutral-300" />
-                <h3 className="mt-4 text-lg font-medium text-neutral-700">No suppliers found</h3>
-                <p className="mt-1 text-neutral-500">
-                  {searchTerm ? 
-                    "Try adjusting your search" : 
-                    "Invite your first supplier to get started"}
-                </p>
-                {canEdit && !searchTerm && (
-                  <Button 
-                    onClick={() => setIsInviteModalOpen(true)}
-                    className="mt-4"
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Invite Supplier
-                  </Button>
-                )}
-              </div>
-              
-              {/* Show potential suppliers carousel only when not searching */}
-              {!searchTerm && (
+              {searchTerm ? (
+                <div className="text-center py-8">
+                  <Building className="mx-auto h-12 w-12 text-neutral-300" />
+                  <h3 className="mt-4 text-lg font-medium text-neutral-700">No suppliers found</h3>
+                  <p className="mt-1 text-neutral-500">Try adjusting your search</p>
+                </div>
+              ) : (
+                /* Show potential suppliers carousel only when not searching */
                 <PotentialSuppliersCarousel 
                   currentCompanyId={user?.companyId || 0}
                   onInvite={(companyId) => {

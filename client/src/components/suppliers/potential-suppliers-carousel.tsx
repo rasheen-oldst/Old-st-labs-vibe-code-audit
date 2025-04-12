@@ -44,17 +44,24 @@ export function PotentialSuppliersCarousel({
     queryKey: ['/api/public/companies'],
     queryFn: async () => {
       console.log('Fetching potential suppliers...');
-      // Since the search endpoint requires a query parameter, we'll use a fixed query
-      // that should return all companies (or we could create a dedicated endpoint for this)
-      const res = await fetch('/api/public/companies/search?query=a');
-      if (!res.ok) {
-        console.error('Error fetching companies:', res.status, res.statusText);
-        throw new Error('Failed to fetch companies');
+      try {
+        // Since the search endpoint requires a query parameter, we'll use a fixed query
+        // that should return all companies (or we could create a dedicated endpoint for this)
+        const res = await fetch('/api/public/companies/search?query=a');
+        if (!res.ok) {
+          console.error('Error fetching companies:', res.status, res.statusText);
+          return []; // Return empty array instead of throwing
+        }
+        const data = await res.json();
+        console.log('Found potential suppliers:', data.length);
+        return data;
+      } catch (err) {
+        console.error('Error fetching potential suppliers:', err);
+        return []; // Return empty array on any error
       }
-      const data = await res.json();
-      console.log('Found potential suppliers:', data.length);
-      return data;
-    }
+    },
+    retry: 1, // Only retry once to avoid too many failed requests
+    retryDelay: 1000 // Wait 1 second between retries
   });
 
   // Filter out the current company

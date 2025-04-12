@@ -159,10 +159,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // But convert empty string to a very generic search like 'a' to return most companies
       const searchQuery = (!query || typeof query !== 'string') ? 'a' : query;
       
-      const results = await storage.searchCompanies(searchQuery);
+      // For now, let's fetch all companies and filter in memory to avoid SQL issues
+      const allCompanies = await storage.getCompanies();
+      
+      // Simple filtering based on name containing the query (case insensitive)
+      const filteredResults = allCompanies.filter(company => 
+        company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (company.uniqueId && company.uniqueId.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (company.city && company.city.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
       
       // Map results to only include public information
-      const publicResults = results.map(company => ({
+      const publicResults = filteredResults.map(company => ({
         id: company.id,
         uniqueId: company.uniqueId,
         name: company.name,
@@ -173,6 +181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logo: company.logo
       }));
       
+      console.log(`Found ${publicResults.length} companies matching query: ${searchQuery}`);
       res.json(publicResults);
     } catch (error) {
       console.error("Error searching companies:", error);

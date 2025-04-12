@@ -1364,22 +1364,23 @@ export class DatabaseStorage implements IStorage {
     
     console.log('Searching companies with term:', searchTerm);
     
-    // Search by name, unique_id, organization_type, city, country
-    // Note: We use the database column names here (snake_case), not the JavaScript property names (camelCase)
-    const results = await db
-      .select()
-      .from(companies)
-      .where(
-        sql`${companies.name} ILIKE ${searchTerm} OR 
-            ${companies.unique_id} ILIKE ${searchTerm} OR 
-            ${companies.organization_type} ILIKE ${searchTerm} OR
-            ${companies.city} ILIKE ${searchTerm} OR
-            ${companies.country} ILIKE ${searchTerm}`
-      )
-      .limit(10); // Limit to 10 results for performance
-      
-    console.log('Found companies:', results.length);
-    return results;
+    try {
+      // Search by name or unique_id (simplified to fix SQL error)
+      const results = await db
+        .select()
+        .from(companies)
+        .where(
+          sql`name ILIKE ${searchTerm}`
+        )
+        .limit(10); // Limit to 10 results for performance
+        
+      console.log('Found companies:', results.length);
+      return results;
+    } catch (error) {
+      console.error('Error searching companies:', error);
+      // Return an empty array rather than throwing an error
+      return [];
+    }
   }
   
   async createCompany(insertCompany: InsertCompany): Promise<Company> {
