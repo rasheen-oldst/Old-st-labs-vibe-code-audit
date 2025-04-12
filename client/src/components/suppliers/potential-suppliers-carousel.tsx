@@ -67,83 +67,74 @@ export function PotentialSuppliersCarousel({
   // Filter out the current company
   const potentialSuppliers = companies?.filter(company => company.id !== currentCompanyId) || [];
 
-  if (isLoading) {
-    return (
-      <div className="mt-8">
-        <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
-        <div className="flex space-x-4 overflow-hidden">
-          <Skeleton className="h-48 min-w-[250px] rounded-md" />
-          <Skeleton className="h-48 min-w-[250px] rounded-md" />
-        </div>
-      </div>
-    );
-  }
-
-  if (isError) {
-    console.error('Error fetching potential suppliers:', error);
-    return (
-      <div className="mt-8">
-        <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
-        <div className="p-4 text-center text-neutral-600">
-          <p>Unable to load potential suppliers at this time.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!potentialSuppliers.length) {
-    console.log('No potential suppliers available to display');
+  // Avoid showing component at all if we can't get any suppliers
+  if (isError || (!isLoading && !potentialSuppliers.length)) {
     return null;
   }
 
   return (
     <div className="mt-8">
       <h3 className="text-lg font-medium text-neutral-700 mb-4">Potential Suppliers</h3>
-      <div className="overflow-hidden" ref={emblaRef}>
-        <div className="flex space-x-3">
-          {potentialSuppliers.map((company) => (
-            <div key={company.id} className="min-w-[250px] flex-shrink-0">
-              <Card className="h-full border hover:shadow-md transition-all">
-                <CardContent className="p-4">
-                  <div className="flex items-center space-x-2">
-                    <div className="bg-primary-50 text-primary rounded-full p-2">
-                      <Building className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 overflow-hidden">
-                      <h4 className="font-medium text-neutral-800 truncate">{company.name}</h4>
-                      <p className="text-xs text-neutral-500">{company.uniqueId}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center text-xs text-neutral-600">
-                      <Building className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
-                      <span>{company.organizationType}</span>
-                    </div>
-                    <div className="flex items-start text-xs text-neutral-600">
-                      <MapPin className="h-3.5 w-3.5 mr-1.5 text-neutral-400 mt-0.5" />
-                      <span>{company.city}, {company.country}</span>
-                    </div>
-                    <div className="flex items-center text-xs text-neutral-600">
-                      <User2 className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
-                      <span>{company.industry}</span>
-                    </div>
-                  </div>
-
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full mt-4"
-                    onClick={() => onInvite(company.id)}
-                  >
-                    Invite as Supplier
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          ))}
+      
+      {isLoading ? (
+        // Show loading skeleton
+        <div className="flex space-x-4 overflow-hidden">
+          <Skeleton className="h-48 min-w-[250px] rounded-md" />
+          <Skeleton className="h-48 min-w-[250px] rounded-md" />
         </div>
-      </div>
+      ) : potentialSuppliers.length > 0 ? (
+        // Show carousel if we have suppliers
+        <div className="overflow-hidden" ref={emblaRef}>
+          <div className="flex space-x-3">
+            {potentialSuppliers.map((company) => (
+              <div key={company.id} className="min-w-[250px] flex-shrink-0">
+                <Card className="h-full border hover:shadow-md transition-all">
+                  <CardContent className="p-4">
+                    <div className="flex items-center space-x-2">
+                      <div className="bg-primary-50 text-primary rounded-full p-2">
+                        <Building className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1 overflow-hidden">
+                        <h4 className="font-medium text-neutral-800 truncate">{company.name}</h4>
+                        <p className="text-xs text-neutral-500">{company.uniqueId}</p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-2">
+                      <div className="flex items-center text-xs text-neutral-600">
+                        <Building className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                        <span>{company.organizationType}</span>
+                      </div>
+                      <div className="flex items-start text-xs text-neutral-600">
+                        <MapPin className="h-3.5 w-3.5 mr-1.5 text-neutral-400 mt-0.5" />
+                        <span>{company.city}, {company.country}</span>
+                      </div>
+                      <div className="flex items-center text-xs text-neutral-600">
+                        <User2 className="h-3.5 w-3.5 mr-1.5 text-neutral-400" />
+                        <span>{company.industry}</span>
+                      </div>
+                    </div>
+
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full mt-4"
+                      onClick={() => onInvite(company.id)}
+                    >
+                      Invite as Supplier
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        // Show error/empty state
+        <div className="p-4 text-center text-neutral-600">
+          <p>Unable to load potential suppliers at this time.</p>
+        </div>
+      )}
     </div>
   );
 }
