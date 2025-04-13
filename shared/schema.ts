@@ -393,6 +393,34 @@ export type Contract = typeof contracts.$inferSelect;
 export type InsertContract = z.infer<typeof insertContractSchema>;
 export type PaymentMilestone = z.infer<typeof paymentMilestoneSchema>;
 
+// Contract Analysis model to store AI-generated contract reviews
+export const contractAnalyses = pgTable("contract_analyses", {
+  id: serial("id").primaryKey(),
+  contractId: integer("contract_id").references(() => contracts.id, { onDelete: "cascade" }).notNull(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  analysis: text("analysis").notNull(), // The full analysis text
+  riskScore: integer("risk_score"), // Optional risk score from 1-10
+  keyIssues: jsonb("key_issues").default([]), // Array of key issues identified
+  recommendations: jsonb("recommendations").default([]), // Array of recommendations
+  jurisdiction: text("jurisdiction"), // Identified jurisdiction of the contract
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+});
+
+export const insertContractAnalysisSchema = createInsertSchema(contractAnalyses).pick({
+  contractId: true,
+  companyId: true,
+  analysis: true,
+  riskScore: true,
+  keyIssues: true,
+  recommendations: true,
+  jurisdiction: true,
+  createdBy: true,
+});
+
+export type ContractAnalysis = typeof contractAnalyses.$inferSelect;
+export type InsertContractAnalysis = z.infer<typeof insertContractAnalysisSchema>;
+
 // Business Documents model for document management system
 export const businessDocuments = pgTable("business_documents", {
   id: serial("id").primaryKey(),
