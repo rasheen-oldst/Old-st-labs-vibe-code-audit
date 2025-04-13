@@ -221,10 +221,29 @@ export function ConnectedCustomersList() {
   
   // Helper function to determine certification compliance status
   const getComplianceStatus = (certification: any) => {
+    // If no certification found at all
     if (!certification) {
       return { status: 'grey' as const, tooltip: 'Not available' };
     }
     
+    // Check for database status first - we want to use this value if available
+    if (certification.status) {
+      console.log(`Using database status for certification: ${certification.type} -> ${certification.status}`);
+      
+      // Map database status values to UI status values
+      if (certification.status === 'expired') {
+        return { status: 'red' as const, tooltip: 'Expired' };
+      } else if (certification.status === 'renewal_due') {
+        return { status: 'amber' as const, tooltip: 'Renewal Due' };
+      } else if (certification.status === 'current') {
+        return { status: 'green' as const, tooltip: 'Valid' };
+      } else {
+        // Any other status we don't recognize
+        return { status: 'grey' as const, tooltip: certification.status || 'Status unknown' };
+      }
+    }
+    
+    // If we don't have a status, try to calculate from expiry date
     if (!certification.expiryDate) {
       return { status: 'grey' as const, tooltip: 'No expiry date available' };
     }
@@ -257,10 +276,29 @@ export function ConnectedCustomersList() {
   
   // Helper function to determine insurance compliance status
   const getInsuranceStatus = (insurance: any) => {
+    // If no insurance found at all
     if (!insurance) {
       return { status: 'grey' as const, tooltip: 'Not available' };
     }
     
+    // Check for database status first - we want to use this value if available
+    if (insurance.status) {
+      console.log(`Using database status for insurance: ${insurance.type} -> ${insurance.status}`);
+      
+      // Map database status values to UI status values
+      if (insurance.status === 'expired') {
+        return { status: 'red' as const, tooltip: 'Expired' };
+      } else if (insurance.status === 'renewal_due') {
+        return { status: 'amber' as const, tooltip: 'Renewal Due' };
+      } else if (insurance.status === 'current') {
+        return { status: 'green' as const, tooltip: 'Valid' };
+      } else {
+        // Any other status we don't recognize
+        return { status: 'grey' as const, tooltip: insurance.status || 'Status unknown' };
+      }
+    }
+    
+    // If we don't have a status, try to calculate from expiry date
     if (!insurance.expiryDate) {
       return { status: 'grey' as const, tooltip: 'No expiry date available' };
     }
@@ -388,14 +426,27 @@ export function ConnectedCustomersList() {
                     i.type.toLowerCase().includes('professional') && i.type.toLowerCase().includes('indemnity'));
                   
                   // Process ESG and policies data
-                  const isCarbonNeutral = complianceData.carbonNeutral || false;
+                  // Explicitly check for exact Boolean true value as per your requirement
+                  const isCarbonNeutral = complianceData.carbonNeutral === true;
+                  console.log(`Carbon neutral value for ${companyToShow.name}: ${complianceData.carbonNeutral} (${typeof complianceData.carbonNeutral})`);
                   
                   // Use businessDocuments instead of policies since that's what the API returns
                   const businessDocuments = complianceData.businessDocuments || [];
-                  const hasPrivacyPolicy = businessDocuments.some((p: { type: string; isPublished: boolean }) => 
-                    p.type.toLowerCase().includes('privacy') && p.isPublished);
-                  const hasSupplyChainPolicy = businessDocuments.some((p: { type: string; isPublished: boolean }) => 
-                    p.type.toLowerCase().includes('supply chain') && p.isPublished);
+                  const privacyPolicy = businessDocuments.find((p: any) => 
+                    p.title?.toLowerCase().includes('privacy'));
+                  const supplyChainPolicy = businessDocuments.find((p: any) => 
+                    p.title?.toLowerCase().includes('supply chain'));
+                  
+                  // Check if policies are published
+                  const hasPrivacyPolicy = privacyPolicy?.status?.toLowerCase() === 'published';
+                  const hasSupplyChainPolicy = supplyChainPolicy?.status?.toLowerCase() === 'published';
+                  
+                  console.log(`Policy check for ${companyToShow.name}:`, { 
+                    privacyPolicy: privacyPolicy?.title, 
+                    privacyStatus: privacyPolicy?.status,
+                    supplyChainPolicy: supplyChainPolicy?.title,
+                    supplyChainStatus: supplyChainPolicy?.status
+                  });
                   
                   // Add company to compliance data map with actual compliance data
                   complianceDataMap.set(companyId, {
