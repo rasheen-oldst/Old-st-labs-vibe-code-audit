@@ -221,124 +221,130 @@ export function ConnectedCustomersList() {
   
   // Helper function to determine certification compliance status
   const getComplianceStatus = (certification: any) => {
+    // First get the actual status using the same logic as in compliance-status.tsx
+    let status: string;
+    let tooltip: string;
+    
     // If no certification found at all
     if (!certification) {
-      return { status: 'grey' as const, tooltip: 'Not available' };
-    }
-    
-    // Check for database status first - we want to use this value if available
-    if (certification.status) {
+      status = 'none';
+      tooltip = 'Not available';
+    } else if (certification.status) {
+      // Use database status if available
       console.log(`Using database status for certification: ${certification.type} -> ${certification.status}`);
       
-      // Map database status values to UI status values exactly as per rules
-      if (certification.status.toLowerCase() === 'expired') {
-        return { status: 'red' as const, tooltip: 'Expired' };
-      } else if (certification.status.toLowerCase() === 'renewal_due' || certification.status.toLowerCase() === 'renewal due') {
-        return { status: 'amber' as const, tooltip: 'Renewal Due' };
-      } else if (certification.status.toLowerCase() === 'current' || certification.status.toLowerCase() === 'in date') {
-        return { status: 'green' as const, tooltip: 'Valid' };
+      status = certification.status.toLowerCase();
+      if (status === 'current' || status === 'in date') {
+        tooltip = 'Current';
+      } else if (status === 'renewal_due' || status === 'renewal due') {
+        tooltip = 'Renewal Due';
+      } else if (status === 'expired') {
+        tooltip = 'Expired';
       } else {
-        // Any other status we don't recognize
-        return { status: 'grey' as const, tooltip: certification.status || 'Status unknown' };
+        status = 'none';
+        tooltip = certification.status || 'Status unknown';
       }
+    } else if (certification.expiryDate) {
+      // Calculate based on expiry date
+      const expiryDate = new Date(certification.expiryDate);
+      const today = new Date();
+      
+      // Skip invalid dates
+      if (isNaN(expiryDate.getTime())) {
+        console.log(`Invalid expiry date for certification - marking as NONE/GREY`);
+        status = 'none';
+        tooltip = 'Invalid expiry date';
+      } else {
+        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        console.log(`Certification expires in ${daysUntilExpiry} days`);
+        
+        if (daysUntilExpiry < 0) {
+          status = 'expired';
+          tooltip = 'Expired';
+        } else if (daysUntilExpiry <= 90) { // 3 months warning period
+          status = 'renewal_due';
+          tooltip = `Renewal Due (${daysUntilExpiry} days)`;
+        } else {
+          status = 'current';
+          tooltip = 'Current';
+        }
+      }
+    } else {
+      // Default for certifications without status or dates
+      status = 'none';
+      tooltip = 'Status unknown';
     }
     
-    // If we don't have a status, try to calculate from expiry date
-    if (!certification.expiryDate) {
-      return { status: 'grey' as const, tooltip: 'No expiry date available' };
-    }
-    
-    const daysUntilExpiry = getDaysUntilExpiry(new Date(certification.expiryDate));
-    
-    if (daysUntilExpiry === null) {
-      return { status: 'grey' as const, tooltip: 'Invalid expiry date' };
-    }
-    
-    if (daysUntilExpiry < 0) {
-      return { 
-        status: 'red' as const, 
-        tooltip: `Expired` 
-      };
-    }
-    
-    if (daysUntilExpiry <= 90) {
-      return { 
-        status: 'amber' as const, 
-        tooltip: `Renewal Due` 
-      };
-    }
-    
+    // Now map the status to the color using the helper function
     return { 
-      status: 'green' as const, 
-      tooltip: `Valid` 
+      status: statusToColor(status), 
+      tooltip 
     };
   };
   
   // Helper function to determine insurance compliance status
   const getInsuranceStatus = (insurance: any, type: 'public' | 'professional') => {
-    // If no insurance found at all
-    if (!insurance) {
-      // According to rules, we should show RED if there's no insurance for liability types
-      return { 
-        status: 'red' as const, 
-        tooltip: `No ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
-      };
-    }
+    // First get the actual status using the same logic as in compliance-status.tsx
+    let status: string;
+    let tooltip: string;
     
-    // Check for database status first - we want to use this value if available
-    if (insurance.status) {
+    const insuranceType = type === 'public' ? 'Public Liability' : 'Professional Indemnity';
+    
+    // If no insurance found at all - RED for insurance per business rules
+    if (!insurance) {
+      status = 'expired'; // Maps to RED in our color scheme
+      tooltip = `No ${insuranceType} Insurance`;
+    } else if (insurance.status) {
+      // Use database status if available
       console.log(`Using database status for insurance: ${insurance.type} -> ${insurance.status}`);
       
-      // Map database status values to UI status values exactly as per the rules
-      if (insurance.status.toLowerCase() === 'expired') {
-        return { status: 'red' as const, tooltip: 'Expired' };
-      } else if (insurance.status.toLowerCase() === 'renewal_due' || insurance.status.toLowerCase() === 'renewal due') {
-        return { status: 'amber' as const, tooltip: 'Renewal Due' };
-      } else if (insurance.status.toLowerCase() === 'current' || insurance.status.toLowerCase() === 'in date') {
-        return { status: 'green' as const, tooltip: 'Valid' };
+      status = insurance.status.toLowerCase();
+      if (status === 'current' || status === 'in date') {
+        tooltip = 'Valid';
+      } else if (status === 'renewal_due' || status === 'renewal due') {
+        tooltip = 'Renewal Due';
+      } else if (status === 'expired') {
+        tooltip = 'Expired';
       } else {
-        // Any other status would be treated as not having insurance
-        return { 
-          status: 'red' as const, 
-          tooltip: `Invalid ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
-        };
+        // Unrecognized status is treated as not having insurance (red)
+        status = 'expired'; 
+        tooltip = `Invalid ${insuranceType} Insurance`;
       }
+    } else if (insurance.expiryDate) {
+      // Calculate based on expiry date
+      const expiryDate = new Date(insurance.expiryDate);
+      const today = new Date();
+      
+      // Skip invalid dates - treat as not having insurance
+      if (isNaN(expiryDate.getTime())) {
+        console.log(`Invalid expiry date for ${insuranceType} insurance - marking as EXPIRED/RED`);
+        status = 'expired';
+        tooltip = `Invalid Expiry Date`;
+      } else {
+        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        console.log(`${insuranceType} insurance expires in ${daysUntilExpiry} days`);
+        
+        if (daysUntilExpiry < 0) {
+          status = 'expired';
+          tooltip = 'Expired';
+        } else if (daysUntilExpiry <= 30) { // 30 days warning period for insurance
+          status = 'renewal_due';
+          tooltip = `Renewal Due (${daysUntilExpiry} days)`;
+        } else {
+          status = 'current';
+          tooltip = 'Valid';
+        }
+      }
+    } else {
+      // No expiry date is treated as not having valid insurance
+      status = 'expired';
+      tooltip = `No Expiry Date for ${insuranceType} Insurance`;
     }
     
-    // If we don't have a status, try to calculate from expiry date
-    if (!insurance.expiryDate) {
-      return { 
-        status: 'red' as const, 
-        tooltip: `No Expiry Date for ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
-      };
-    }
-    
-    const daysUntilExpiry = getDaysUntilExpiry(new Date(insurance.expiryDate));
-    
-    if (daysUntilExpiry === null) {
-      return { 
-        status: 'red' as const, 
-        tooltip: `Invalid Expiry Date for ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
-      };
-    }
-    
-    if (daysUntilExpiry < 0) {
-      return { 
-        status: 'red' as const, 
-        tooltip: `Expired Insurance` 
-      };
-    }
-    
-    if (daysUntilExpiry <= 30) {
-      return { 
-        status: 'amber' as const, 
-        tooltip: `Renewal Due` 
-      };
-    }
-    
+    // Now map the status to the color using the helper function
     return { 
-      status: 'green' as const, 
-      tooltip: `Valid Insurance` 
+      status: statusToColor(status), 
+      tooltip 
     };
   };
 
@@ -364,6 +370,21 @@ export function ConnectedCustomersList() {
         </Tooltip>
       </TooltipProvider>
     );
+  };
+  
+  // Maps the backend status values to the UI color values
+  const statusToColor = (status: string): 'green' | 'amber' | 'red' | 'grey' => {
+    switch (status) {
+      case 'current':
+        return 'green';
+      case 'renewal_due':
+        return 'amber';
+      case 'expired':
+        return 'red';
+      case 'none':
+      default:
+        return 'grey';
+    }
   };
 
   // Effect to fetch compliance data for connected customers
@@ -476,6 +497,15 @@ export function ConnectedCustomersList() {
                     supplyChainIsPublished: hasSupplyChainPolicy,
                   });
                   
+                  // Process carbon neutral status using the same logic as compliance-status.tsx
+                  // Returns 'current' for green, 'none' for grey
+                  const carbonNeutralStatus = isCarbonNeutral ? 'current' : 'none';
+                  
+                  // Process policy statuses using the same logic as compliance-status.tsx
+                  // Returns 'current' for green (available), 'none' for grey (not available)
+                  const privacyPolicyStatus = hasPrivacyPolicy ? 'current' : 'none';
+                  const supplyChainPolicyStatus = hasSupplyChainPolicy ? 'current' : 'none';
+                  
                   // Add company to compliance data map with actual compliance data
                   complianceDataMap.set(companyId, {
                     id: companyId,
@@ -483,17 +513,20 @@ export function ConnectedCustomersList() {
                     uniqueId: companyToShow.uniqueId,
                     iso9001: getComplianceStatus(iso9001Cert),
                     iso14001: getComplianceStatus(iso14001Cert),
-                    carbonNeutral: isCarbonNeutral 
-                      ? { status: 'green', tooltip: 'Carbon Neutral' }
-                      : { status: 'grey', tooltip: 'Not Carbon Neutral' },
+                    carbonNeutral: { 
+                      status: statusToColor(carbonNeutralStatus), 
+                      tooltip: isCarbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral'
+                    },
                     publicLiability: getInsuranceStatus(publicLiabilityIns, 'public'),
                     professionalIndemnity: getInsuranceStatus(professionalIndemnityIns, 'professional'),
-                    privacyPolicy: hasPrivacyPolicy
-                      ? { status: 'green', tooltip: 'Privacy Policy Available' }
-                      : { status: 'grey', tooltip: 'Privacy Policy Not Available' },
-                    supplyChainPolicy: hasSupplyChainPolicy
-                      ? { status: 'green', tooltip: 'Supply Chain Policy Available' }
-                      : { status: 'grey', tooltip: 'Supply Chain Policy Not Available' }
+                    privacyPolicy: { 
+                      status: statusToColor(privacyPolicyStatus), 
+                      tooltip: hasPrivacyPolicy ? 'Privacy Policy Available' : 'Privacy Policy Not Available'
+                    },
+                    supplyChainPolicy: { 
+                      status: statusToColor(supplyChainPolicyStatus), 
+                      tooltip: hasSupplyChainPolicy ? 'Supply Chain Policy Available' : 'Supply Chain Policy Not Available'
+                    }
                   });
                   console.log(`Compliance data processed for ${companyToShow.name}`);
                 } else {
