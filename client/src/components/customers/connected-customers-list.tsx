@@ -324,130 +324,116 @@ export function ConnectedCustomersList() {
     // Create a function to fetch the compliance data
     const fetchComplianceData = async () => {
       try {
-        // Map to store compliance data for each company
+        // We need to get two different sets of connections:
+        // 1. Where we are the supplier - to display our customers
+        // 2. Where we are the customer - to display suppliers (with compliance data)
+        let connectionsToProcess: CustomerConnection[] = [];
+        
+        // If viewing as supplier, get customer companies
+        if (asSupplierConnections.length > 0) {
+          connectionsToProcess = [
+            ...asSupplierConnections.filter(c => c.status === "approved")
+          ];
+        } 
+        // If viewing as customer, get supplier companies
+        else if (asCustomerConnections.length > 0) {
+          connectionsToProcess = [
+            ...asCustomerConnections.filter(c => c.status === "approved")
+          ];
+        }
+        
+        // Create a map to store compliance data by company ID
         const complianceDataMap = new Map<number, CustomerComplianceData>();
         
-        // Process customer connections (where we are the customer)
-        if (!isLoadingAsCustomer && asCustomerConnections.length > 0) {
-          // For each connection, get the supplier ID
-          for (const connection of asCustomerConnections) {
-            if (connection.status === "approved") {
-              const companyId = connection.supplierCompanyId;
-              
-              // Get company details from connection
-              const companyToShow = connection.supplierCompany;
+        // Process all the connections
+        for (const connection of connectionsToProcess) {
+          // Determine which company to show based on if we're viewing as supplier or customer
+          const isViewingAsSupplier = asSupplierConnections.includes(connection);
+          const companyToShow = isViewingAsSupplier 
+            ? connection.customerCompany 
+            : connection.supplierCompany;
+          
+          if (companyToShow) {
+            const companyId = isViewingAsSupplier 
+              ? connection.customerCompanyId
+              : connection.supplierCompanyId;
             
-              // Initialize company in the map if it doesn't exist
-              if (!complianceDataMap.has(companyId) && companyToShow) {
-                try {
-                  console.log(`Fetching company details for ${companyToShow.uniqueId}`);
-                  // First fetch company details to get the numeric ID
-                  const companyResponse = await fetch(`/api/public/companies/${companyToShow.uniqueId}`);
+            // Initialize company in the map if it doesn't exist
+            if (!complianceDataMap.has(companyId) && companyToShow) {
+              try {
+                // Fetch company compliance data
+                const response = await fetch(`/api/public/companies/${companyToShow.uniqueId}/compliance`);
+                if (response.ok) {
+                  const complianceData = await response.json();
                   
-                  if (companyResponse.ok) {
-                    const companyDetails = await companyResponse.json();
-                    console.log(`Got company details for ${companyToShow.uniqueId}, numeric ID: ${companyDetails.id}`);
-                    
-                    // Then use the numeric ID to fetch compliance data
-                    const response = await fetch(`/api/public/companies/${companyDetails.id}/compliance`);
-                    
-                    if (response.ok) {
-                      const complianceData = await response.json();
-                      console.log(`Got compliance data for ${companyToShow.name}:`, complianceData);
-                      
-                      // Process certifications (ISO)
-                      const iso9001Cert = complianceData.certifications.find(
-                        (c: { type: string }) => c.type.toLowerCase().includes('iso') && c.type.includes('9001')
-                      );
-                      const iso14001Cert = complianceData.certifications.find(
-                        (c: { type: string }) => c.type.toLowerCase().includes('iso') && c.type.includes('14001')
-                      );
-                      
-                      // Process insurance data
-                      const publicLiabilityIns = complianceData.insurances.find(
-                        (i: { type: string }) => i.type.toLowerCase().includes('public liability')
-                      );
-                      const professionalIndemnityIns = complianceData.insurances.find(
-                        (i: { type: string }) => i.type.toLowerCase().includes('professional') && i.type.toLowerCase().includes('indemnity')
-                      );
-                      
-                      // Process ESG and policies data
-                      const isCarbonNeutral = complianceData.carbonNeutral || false;
-                      const policies = complianceData.businessDocuments || [];
-                      const hasPrivacyPolicy = policies.some(
-                        (p: { type: string; isPublished: boolean }) => p.type.toLowerCase().includes('privacy') && p.isPublished
-                      );
-                      const hasSupplyChainPolicy = policies.some(
-                        (p: { type: string; isPublished: boolean }) => p.type.toLowerCase().includes('supply chain') && p.isPublished
-                      );
-                      
-                      // Add company to compliance data map with actual compliance data
-                      complianceDataMap.set(companyId, {
-                        id: companyId,
-                        name: companyToShow.name,
-                        uniqueId: companyToShow.uniqueId,
-                        iso9001: getComplianceStatus(iso9001Cert),
-                        iso14001: getComplianceStatus(iso14001Cert),
-                        carbonNeutral: isCarbonNeutral 
-                          ? { status: 'green', tooltip: 'Carbon Neutral' }
-                          : { status: 'grey', tooltip: 'Not Carbon Neutral' },
-                        publicLiability: getInsuranceStatus(publicLiabilityIns),
-                        professionalIndemnity: getInsuranceStatus(professionalIndemnityIns),
-                        privacyPolicy: hasPrivacyPolicy
-                          ? { status: 'green', tooltip: 'Privacy Policy Available' }
-                          : { status: 'grey', tooltip: 'Privacy Policy Not Available' },
-                        supplyChainPolicy: hasSupplyChainPolicy
-                          ? { status: 'green', tooltip: 'Supply Chain Policy Available' }
-                          : { status: 'grey', tooltip: 'Supply Chain Policy Not Available' }
-                      });
-                    } else {
-                      console.error(`Failed to fetch compliance data for ${companyToShow.name}, status: ${response.status}`);
-                      // If response not OK, use default placeholders
-                      complianceDataMap.set(companyId, {
-                        id: companyId,
-                        name: companyToShow.name,
-                        uniqueId: companyToShow.uniqueId,
-                        iso9001: { status: 'grey', tooltip: 'Data not available' },
-                        iso14001: { status: 'grey', tooltip: 'Data not available' },
-                        carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                        publicLiability: { status: 'grey', tooltip: 'Data not available' },
-                        professionalIndemnity: { status: 'grey', tooltip: 'Data not available' },
-                        privacyPolicy: { status: 'grey', tooltip: 'Data not available' },
-                        supplyChainPolicy: { status: 'grey', tooltip: 'Data not available' }
-                      });
-                    }
-                  } else {
-                    console.error(`Failed to fetch company details for ${companyToShow.uniqueId}, status: ${companyResponse.status}`);
-                    // If company response not OK, use default placeholders
-                    complianceDataMap.set(companyId, {
-                      id: companyId,
-                      name: companyToShow.name,
-                      uniqueId: companyToShow.uniqueId,
-                      iso9001: { status: 'grey', tooltip: 'Data not available' },
-                      iso14001: { status: 'grey', tooltip: 'Data not available' },
-                      carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                      publicLiability: { status: 'grey', tooltip: 'Data not available' },
-                      professionalIndemnity: { status: 'grey', tooltip: 'Data not available' },
-                      privacyPolicy: { status: 'grey', tooltip: 'Data not available' },
-                      supplyChainPolicy: { status: 'grey', tooltip: 'Data not available' }
-                    });
-                  }
-                } catch (error) {
-                  console.error(`Error fetching compliance data for company ${companyId}:`, error);
-                  // If there's an error, use default placeholders
+                  // Process certifications (ISO)
+                  const iso9001Cert = complianceData.certifications.find((c: { type: string }) => 
+                    c.type.toLowerCase().includes('iso') && c.type.includes('9001'));
+                  const iso14001Cert = complianceData.certifications.find((c: { type: string }) => 
+                    c.type.toLowerCase().includes('iso') && c.type.includes('14001'));
+                  
+                  // Process insurance data
+                  const publicLiabilityIns = complianceData.insurances.find((i: { type: string }) => 
+                    i.type.toLowerCase().includes('public liability'));
+                  const professionalIndemnityIns = complianceData.insurances.find((i: { type: string }) => 
+                    i.type.toLowerCase().includes('professional') && i.type.toLowerCase().includes('indemnity'));
+                  
+                  // Process ESG and policies data
+                  const isCarbonNeutral = complianceData.esg?.isCarbonNeutral || false;
+                  const hasPrivacyPolicy = complianceData.policies.some((p: { type: string; isPublished: boolean }) => 
+                    p.type.toLowerCase().includes('privacy') && p.isPublished);
+                  const hasSupplyChainPolicy = complianceData.policies.some((p: { type: string; isPublished: boolean }) => 
+                    p.type.toLowerCase().includes('supply chain') && p.isPublished);
+                  
+                  // Add company to compliance data map with actual compliance data
                   complianceDataMap.set(companyId, {
                     id: companyId,
                     name: companyToShow.name,
                     uniqueId: companyToShow.uniqueId,
-                    iso9001: { status: 'grey', tooltip: 'Not available' },
-                    iso14001: { status: 'grey', tooltip: 'Not available' },
+                    iso9001: getComplianceStatus(iso9001Cert),
+                    iso14001: getComplianceStatus(iso14001Cert),
+                    carbonNeutral: isCarbonNeutral 
+                      ? { status: 'green', tooltip: 'Carbon Neutral' }
+                      : { status: 'grey', tooltip: 'Not Carbon Neutral' },
+                    publicLiability: getInsuranceStatus(publicLiabilityIns),
+                    professionalIndemnity: getInsuranceStatus(professionalIndemnityIns),
+                    privacyPolicy: hasPrivacyPolicy
+                      ? { status: 'green', tooltip: 'Privacy Policy Available' }
+                      : { status: 'grey', tooltip: 'Privacy Policy Not Available' },
+                    supplyChainPolicy: hasSupplyChainPolicy
+                      ? { status: 'green', tooltip: 'Supply Chain Policy Available' }
+                      : { status: 'grey', tooltip: 'Supply Chain Policy Not Available' }
+                  });
+                } else {
+                  // If response not OK, use default placeholders
+                  complianceDataMap.set(companyId, {
+                    id: companyId,
+                    name: companyToShow.name,
+                    uniqueId: companyToShow.uniqueId,
+                    iso9001: { status: 'grey', tooltip: 'Data not available' },
+                    iso14001: { status: 'grey', tooltip: 'Data not available' },
                     carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                    publicLiability: { status: 'grey', tooltip: 'Not available' },
-                    professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
-                    privacyPolicy: { status: 'grey', tooltip: 'Not available' },
-                    supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+                    publicLiability: { status: 'grey', tooltip: 'Data not available' },
+                    professionalIndemnity: { status: 'grey', tooltip: 'Data not available' },
+                    privacyPolicy: { status: 'grey', tooltip: 'Data not available' },
+                    supplyChainPolicy: { status: 'grey', tooltip: 'Data not available' }
                   });
                 }
+              } catch (error) {
+                console.error(`Error fetching compliance data for company ${companyId}:`, error);
+                // If there's an error, use default placeholders
+                complianceDataMap.set(companyId, {
+                  id: companyId,
+                  name: companyToShow.name,
+                  uniqueId: companyToShow.uniqueId,
+                  iso9001: { status: 'grey', tooltip: 'Not available' },
+                  iso14001: { status: 'grey', tooltip: 'Not available' },
+                  carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
+                  publicLiability: { status: 'grey', tooltip: 'Not available' },
+                  professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+                  privacyPolicy: { status: 'grey', tooltip: 'Not available' },
+                  supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+                });
               }
             }
           }
@@ -462,11 +448,11 @@ export function ConnectedCustomersList() {
     
     // Call the async function
     fetchComplianceData();
-  }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer, certificationsLoading, insurancesLoading]);
+  }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer]);
 
   // Prepare pending connections to show at the top - only where we are the supplier
   const pendingConnections = [
-    ...asSupplierConnections.filter((c: CustomerConnection) => c.status === "pending")
+    ...asSupplierConnections.filter(c => c.status === "pending")
   ];
 
   const isLoading = isLoadingAsSupplier || isLoadingAsCustomer;
@@ -598,7 +584,7 @@ export function ConnectedCustomersList() {
                     </TableHeader>
                     <TableBody>
                       {[
-                        ...asCustomerConnections.filter((c: CustomerConnection) => c.status !== "pending")
+                        ...asCustomerConnections.filter(c => c.status !== "pending")
                       ].map((connection) => (
                         <TableRow key={connection.id}>
                           <TableCell className="font-medium">
@@ -663,12 +649,23 @@ export function ConnectedCustomersList() {
                                     </div>
                                   </a>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleOpenRemoveDialog(connection)}>
-                                  <div className="flex items-center text-red-600">
+                                {connection.status === "approved" && (
+                                  <DropdownMenuItem onClick={() => handleOpenRemoveDialog(connection)}>
                                     <UserX className="mr-2 h-4 w-4" />
-                                    <span>Remove</span>
-                                  </div>
-                                </DropdownMenuItem>
+                                    <span>Remove Connection</span>
+                                  </DropdownMenuItem>
+                                )}
+                                {connection.requestMessage && (
+                                  <DropdownMenuItem onClick={() => {
+                                    toast({
+                                      title: "Request Message",
+                                      description: connection.requestMessage,
+                                    });
+                                  }}>
+                                    <History className="mr-2 h-4 w-4" />
+                                    <span>View Request Message</span>
+                                  </DropdownMenuItem>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -678,75 +675,121 @@ export function ConnectedCustomersList() {
                   </Table>
                 )}
               </div>
-              
-              {/* Compliance Status Table */}
-              {customerComplianceData.length > 0 && (
-                <div className="mt-8">
-                  <h3 className="text-sm font-medium mb-2 text-neutral-700">Compliance Status</h3>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Customer Name</TableHead>
-                          <TableHead className="text-center">ISO 9001</TableHead>
-                          <TableHead className="text-center">ISO 14001</TableHead>
-                          <TableHead className="text-center">Carbon Neutral</TableHead>
-                          <TableHead className="text-center">Public Liability</TableHead>
-                          <TableHead className="text-center">Professional Indemnity</TableHead>
-                          <TableHead className="text-center">Privacy Policy</TableHead>
-                          <TableHead className="text-center">Supply Chain Policy</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {customerComplianceData.map((company) => (
-                          <TableRow key={company.id}>
-                            <TableCell className="font-medium">
-                              <Link to={`/public/companies/${company.uniqueId}`} className="hover:underline text-blue-600 flex items-center">
-                                {company.name} <ExternalLink className="h-3 w-3 ml-1" />
-                              </Link>
-                            </TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.iso9001.status, company.iso9001.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.iso14001.status, company.iso14001.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.carbonNeutral.status, company.carbonNeutral.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.publicLiability.status, company.publicLiability.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.professionalIndemnity.status, company.professionalIndemnity.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.privacyPolicy.status, company.privacyPolicy.tooltip)}</TableCell>
-                            <TableCell className="text-center">{renderStatusIndicator(company.supplyChainPolicy.status, company.supplyChainPolicy.tooltip)}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  
-                  {/* Legend for status indicators */}
-                  <div className="mt-2 p-2 bg-neutral-50 rounded-md">
-                    <div className="flex items-center gap-x-4 text-xs text-neutral-600">
-                      <div className="flex items-center gap-x-1">
-                        <div className="h-2.5 w-2.5 rounded-full bg-green-500"></div>
-                        <span>Valid</span>
-                      </div>
-                      <div className="flex items-center gap-x-1">
-                        <div className="h-2.5 w-2.5 rounded-full bg-amber-400"></div>
-                        <span>Expiring Soon</span>
-                      </div>
-                      <div className="flex items-center gap-x-1">
-                        <div className="h-2.5 w-2.5 rounded-full bg-red-500"></div>
-                        <span>Expired</span>
-                      </div>
-                      <div className="flex items-center gap-x-1">
-                        <div className="h-2.5 w-2.5 rounded-full bg-gray-300"></div>
-                        <span>Not Available</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </CardContent>
       </Card>
-      
-      {/* Alert dialog for removing connections */}
+
+      {/* Connected Customers List with Compliance Status */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Connected Customers</span>
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="inline-flex items-center rounded-full border p-1 text-xs">
+                    <Info className="h-4 w-4 text-neutral-500" />
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left">
+                  <p className="max-w-sm">This table shows all your connected customers and their current compliance status</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[200px] font-medium">Customer Name</TableHead>
+                  <TableHead className="text-center font-medium">ISO 9001</TableHead>
+                  <TableHead className="text-center font-medium">ISO 14001</TableHead>
+                  <TableHead className="text-center font-medium">Carbon Neutral</TableHead>
+                  <TableHead className="text-center font-medium">Public Liability</TableHead>
+                  <TableHead className="text-center font-medium">Professional Indemnity</TableHead>
+                  <TableHead className="text-center font-medium">Privacy Policy</TableHead>
+                  <TableHead className="text-center font-medium">Supply Chain Policy</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  // Loading skeletons
+                  Array(3).fill(0).map((_, index) => (
+                    <TableRow key={`skeleton-${index}`}>
+                      <TableCell><Skeleton className="h-5 w-[180px]" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-3 w-3 mx-auto rounded-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : customerComplianceData.length > 0 ? (
+                  // Actual data
+                  customerComplianceData.map((customer) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">
+                        <Link to={`/public/companies/${customer.uniqueId}`} className="flex items-center hover:underline text-blue-600">
+                          {customer.name}
+                          <ExternalLink className="ml-1 h-3 w-3" />
+                        </Link>
+                      </TableCell>
+                      <TableCell>{renderStatusIndicator(customer.iso9001.status, customer.iso9001.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.iso14001.status, customer.iso14001.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.carbonNeutral.status, customer.carbonNeutral.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.publicLiability.status, customer.publicLiability.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.professionalIndemnity.status, customer.professionalIndemnity.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.privacyPolicy.status, customer.privacyPolicy.tooltip)}</TableCell>
+                      <TableCell>{renderStatusIndicator(customer.supplyChainPolicy.status, customer.supplyChainPolicy.tooltip)}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  // Empty state
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center">
+                      <div className="flex flex-col items-center justify-center">
+                        <p className="text-sm text-neutral-500">No connected customers yet</p>
+                        <p className="text-xs text-neutral-400 mt-1">Use the "Find Customers" feature to connect with customers</p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-4 flex items-center space-x-2 text-xs text-neutral-500">
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-green-500 mr-1"></div>
+              <span>Valid</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-amber-400 mr-1"></div>
+              <span>Expiring Soon</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-red-500 mr-1"></div>
+              <span>Expired</span>
+            </div>
+            <div className="flex items-center">
+              <div className="h-2 w-2 rounded-full bg-gray-300 mr-1"></div>
+              <span>Not Available</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Find Customer Modal */}
+      <FindCustomerModal
+        isOpen={isCustomerModalOpen}
+        onClose={() => setIsCustomerModalOpen(false)}
+      />
+
+      {/* Remove Connection Alert Dialog */}
       <AlertDialog open={isRemoveDialogOpen} onOpenChange={setIsRemoveDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -757,24 +800,16 @@ export function ConnectedCustomersList() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleRemoveConnection}
-              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={deleteConnectionMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteConnectionMutation.isPending && (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              )}
-              Remove
+              {deleteConnectionMutation.isPending ? "Removing..." : "Remove"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      
-      {/* Modal for finding new customers */}
-      <FindCustomerModal 
-        isOpen={isCustomerModalOpen} 
-        onClose={() => setIsCustomerModalOpen(false)} 
-      />
     </>
   );
 }
