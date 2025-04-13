@@ -88,7 +88,7 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
   
   // ADDED: Fetch compliance data directly from the compliance API endpoint
   // This is the same endpoint used by connected-customers-list.tsx
-  const { data: complianceData } = useQuery<any>({
+  const { data: complianceData = {} } = useQuery<any>({
     queryKey: [`/api/public/companies/${companyUniqueId}/compliance`],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
