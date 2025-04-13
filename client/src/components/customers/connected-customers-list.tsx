@@ -229,50 +229,73 @@ export function ConnectedCustomersList() {
     if (!certification) {
       status = 'none';
       tooltip = 'Not available';
-    } else if (certification.status) {
-      // Use database status if available
-      console.log(`Using database status for certification: ${certification.type} -> ${certification.status}`);
-      
-      status = certification.status.toLowerCase();
-      if (status === 'current' || status === 'in date') {
-        tooltip = 'Current';
-      } else if (status === 'renewal_due' || status === 'renewal due') {
-        tooltip = 'Renewal Due';
-      } else if (status === 'expired') {
-        tooltip = 'Expired';
-      } else {
-        status = 'none';
-        tooltip = certification.status || 'Status unknown';
-      }
-    } else if (certification.expiryDate) {
-      // Calculate based on expiry date
-      const expiryDate = new Date(certification.expiryDate);
-      const today = new Date();
-      
-      // Skip invalid dates
-      if (isNaN(expiryDate.getTime())) {
-        console.log(`Invalid expiry date for certification - marking as NONE/GREY`);
-        status = 'none';
-        tooltip = 'Invalid expiry date';
-      } else {
-        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        console.log(`Certification expires in ${daysUntilExpiry} days`);
+    } else {
+      // First check if it's expired based on date - this takes precedence over database status
+      if (certification.expiryDate) {
+        const expiryDate = new Date(certification.expiryDate);
+        const today = new Date();
         
-        if (daysUntilExpiry < 0) {
-          status = 'expired';
-          tooltip = 'Expired';
-        } else if (daysUntilExpiry <= 90) { // 3 months warning period
-          status = 'renewal_due';
-          tooltip = `Renewal Due (${daysUntilExpiry} days)`;
-        } else {
-          status = 'current';
-          tooltip = 'Current';
+        // Check for valid date
+        if (!isNaN(expiryDate.getTime())) {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          console.log(`Certification ${certification.type} expires in ${daysUntilExpiry} days`);
+          
+          // If already expired based on current date, always mark as expired
+          if (daysUntilExpiry < 0) {
+            console.log(`Certification ${certification.type} is EXPIRED based on date (${daysUntilExpiry} days)`);
+            status = 'expired';
+            tooltip = 'Expired';
+            return { 
+              status: statusToColor(status), 
+              tooltip 
+            };
+          }
         }
       }
-    } else {
-      // Default for certifications without status or dates
-      status = 'none';
-      tooltip = 'Status unknown';
+      
+      // If not expired by date, then check database status
+      if (certification.status) {
+        // Use database status if available
+        console.log(`Using database status for certification: ${certification.type} -> ${certification.status}`);
+        
+        status = certification.status.toLowerCase();
+        if (status === 'current' || status === 'in date') {
+          tooltip = 'Current';
+        } else if (status === 'renewal_due' || status === 'renewal due') {
+          tooltip = 'Renewal Due';
+        } else if (status === 'expired') {
+          tooltip = 'Expired';
+        } else {
+          status = 'none';
+          tooltip = certification.status || 'Status unknown';
+        }
+      } else if (certification.expiryDate) {
+        // Calculate based on expiry date if no database status
+        const expiryDate = new Date(certification.expiryDate);
+        const today = new Date();
+        
+        // Skip invalid dates
+        if (isNaN(expiryDate.getTime())) {
+          console.log(`Invalid expiry date for certification - marking as NONE/GREY`);
+          status = 'none';
+          tooltip = 'Invalid expiry date';
+        } else {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          
+          // We already checked for expired above, so we know it's not expired here
+          if (daysUntilExpiry <= 90) { // 3 months warning period
+            status = 'renewal_due';
+            tooltip = `Renewal Due (${daysUntilExpiry} days)`;
+          } else {
+            status = 'current';
+            tooltip = 'Current';
+          }
+        }
+      } else {
+        // Default for certifications without status or dates
+        status = 'none';
+        tooltip = 'Status unknown';
+      }
     }
     
     // Now map the status to the color using the helper function
@@ -294,51 +317,74 @@ export function ConnectedCustomersList() {
     if (!insurance) {
       status = 'expired'; // Maps to RED in our color scheme
       tooltip = `No ${insuranceType} Insurance`;
-    } else if (insurance.status) {
-      // Use database status if available
-      console.log(`Using database status for insurance: ${insurance.type} -> ${insurance.status}`);
-      
-      status = insurance.status.toLowerCase();
-      if (status === 'current' || status === 'in date') {
-        tooltip = 'Valid';
-      } else if (status === 'renewal_due' || status === 'renewal due') {
-        tooltip = 'Renewal Due';
-      } else if (status === 'expired') {
-        tooltip = 'Expired';
-      } else {
-        // Unrecognized status is treated as not having insurance (red)
-        status = 'expired'; 
-        tooltip = `Invalid ${insuranceType} Insurance`;
-      }
-    } else if (insurance.expiryDate) {
-      // Calculate based on expiry date
-      const expiryDate = new Date(insurance.expiryDate);
-      const today = new Date();
-      
-      // Skip invalid dates - treat as not having insurance
-      if (isNaN(expiryDate.getTime())) {
-        console.log(`Invalid expiry date for ${insuranceType} insurance - marking as EXPIRED/RED`);
-        status = 'expired';
-        tooltip = `Invalid Expiry Date`;
-      } else {
-        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        console.log(`${insuranceType} insurance expires in ${daysUntilExpiry} days`);
+    } else {
+      // First check if it's expired based on date - this takes precedence over database status
+      if (insurance.expiryDate) {
+        const expiryDate = new Date(insurance.expiryDate);
+        const today = new Date();
         
-        if (daysUntilExpiry < 0) {
-          status = 'expired';
-          tooltip = 'Expired';
-        } else if (daysUntilExpiry <= 30) { // 30 days warning period for insurance
-          status = 'renewal_due';
-          tooltip = `Renewal Due (${daysUntilExpiry} days)`;
-        } else {
-          status = 'current';
-          tooltip = 'Valid';
+        // Check for valid date
+        if (!isNaN(expiryDate.getTime())) {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          console.log(`${insuranceType} insurance expires in ${daysUntilExpiry} days`);
+          
+          // If already expired based on current date, always mark as expired
+          if (daysUntilExpiry < 0) {
+            console.log(`${insuranceType} insurance is EXPIRED based on date (${daysUntilExpiry} days)`);
+            status = 'expired';
+            tooltip = 'Expired';
+            return { 
+              status: statusToColor(status), 
+              tooltip 
+            };
+          }
         }
       }
-    } else {
-      // No expiry date is treated as not having valid insurance
-      status = 'expired';
-      tooltip = `No Expiry Date for ${insuranceType} Insurance`;
+      
+      // If not expired by date, then check database status
+      if (insurance.status) {
+        // Use database status if available
+        console.log(`Using database status for insurance: ${insurance.type} -> ${insurance.status}`);
+        
+        status = insurance.status.toLowerCase();
+        if (status === 'current' || status === 'in date') {
+          tooltip = 'Valid';
+        } else if (status === 'renewal_due' || status === 'renewal due') {
+          tooltip = 'Renewal Due';
+        } else if (status === 'expired') {
+          tooltip = 'Expired';
+        } else {
+          // Unrecognized status is treated as not having insurance (red)
+          status = 'expired'; 
+          tooltip = `Invalid ${insuranceType} Insurance`;
+        }
+      } else if (insurance.expiryDate) {
+        // Calculate based on expiry date if no database status
+        const expiryDate = new Date(insurance.expiryDate);
+        const today = new Date();
+        
+        // Skip invalid dates - treat as not having insurance
+        if (isNaN(expiryDate.getTime())) {
+          console.log(`Invalid expiry date for ${insuranceType} insurance - marking as EXPIRED/RED`);
+          status = 'expired';
+          tooltip = `Invalid Expiry Date`;
+        } else {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          
+          // We already checked for expired above, so we know it's not expired here
+          if (daysUntilExpiry <= 30) { // 30 days warning period for insurance
+            status = 'renewal_due';
+            tooltip = `Renewal Due (${daysUntilExpiry} days)`;
+          } else {
+            status = 'current';
+            tooltip = 'Valid';
+          }
+        }
+      } else {
+        // No expiry date is treated as not having valid insurance
+        status = 'expired';
+        tooltip = `No Expiry Date for ${insuranceType} Insurance`;
+      }
     }
     
     // Now map the status to the color using the helper function
@@ -386,6 +432,9 @@ export function ConnectedCustomersList() {
         return 'grey';
     }
   };
+  
+  // Helper type for status colors
+  type StatusColor = 'green' | 'amber' | 'red' | 'grey';
 
   // Effect to fetch compliance data for connected customers
   useEffect(() => {

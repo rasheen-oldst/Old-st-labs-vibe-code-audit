@@ -123,6 +123,25 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
         return 'none';
       }
       
+      // First check the expiry date to determine if it's actually expired
+      // This takes precedence over the status field
+      if (cert.expiryDate) {
+        const expiryDate = new Date(cert.expiryDate);
+        const today = new Date();
+        
+        // Validate date object
+        if (!isNaN(expiryDate.getTime())) {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          console.log(`${key} certification expires in ${daysUntilExpiry} days`);
+          
+          // If it's already expired based on date, return expired status regardless of what's in the database
+          if (daysUntilExpiry < 0) {
+            console.log(`${key} certification is EXPIRED based on date (${daysUntilExpiry} days)`);
+            return 'expired';
+          }
+        }
+      }
+      
       // If we have a status field directly from database, use that
       if (cert.status) {
         console.log(`Using database status for ${key} certification: ${cert.status}`);
@@ -141,12 +160,8 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
         }
         
         const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        console.log(`${key} certification expires in ${daysUntilExpiry} days`);
         
-        if (daysUntilExpiry < 0) {
-          return 'expired';
-        }
-        
+        // At this point, we know it's not expired (would have returned above)
         if (daysUntilExpiry <= 90) { // 3 months warning period for certifications
           return 'renewal_due';
         }
@@ -173,7 +188,25 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
         return 'expired';
       }
       
-      // First check the status field (explicit status from database)
+      // First check if it's expired based on date - this takes precedence over database status
+      if (insurance.expiryDate) {
+        const expiryDate = new Date(insurance.expiryDate);
+        const today = new Date();
+        
+        // Check for valid date
+        if (!isNaN(expiryDate.getTime())) {
+          const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          console.log(`${key} insurance expires in ${daysUntilExpiry} days`);
+          
+          // If already expired based on current date, always mark as expired
+          if (daysUntilExpiry < 0) {
+            console.log(`${key} insurance is EXPIRED based on date (${daysUntilExpiry} days)`);
+            return 'expired';
+          }
+        }
+      }
+      
+      // Check the status field (explicit status from database)
       if (insurance.status) {
         console.log(`Using database status for ${key} insurance: ${insurance.status}`);
         return insurance.status;
@@ -196,12 +229,8 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
       }
       
       const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      console.log(`${key} insurance expires in ${daysUntilExpiry} days`);
       
-      if (daysUntilExpiry < 0) {
-        return 'expired';
-      }
-      
+      // We already checked for expired above, so we know it's not expired here
       if (daysUntilExpiry <= 30) {
         return 'renewal_due';
       }
