@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Card,
   CardContent,
@@ -101,13 +101,13 @@ export function ConnectedCustomersList() {
       queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer"] });
       toast({
         title: "Connection updated",
-        description: "The connection status has been updated",
+        description: "The connection has been updated successfully.",
       });
     },
-    onError: (error: any) => {
+    onError: () => {
       toast({
-        title: "Update failed",
-        description: error.message || "There was an error updating the connection",
+        title: "Error",
+        description: "Failed to update connection. Please try again.",
         variant: "destructive",
       });
     },
@@ -121,32 +121,31 @@ export function ConnectedCustomersList() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier"] });
       queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer"] });
+      setIsRemoveDialogOpen(false);
       toast({
         title: "Connection removed",
-        description: "The connection has been removed successfully",
+        description: "The connection has been removed successfully.",
       });
-      setIsRemoveDialogOpen(false);
     },
-    onError: (error: any) => {
+    onError: () => {
       toast({
-        title: "Removal failed",
-        description: error.message || "There was an error removing the connection",
+        title: "Error",
+        description: "Failed to remove connection. Please try again.",
         variant: "destructive",
       });
     },
   });
 
-  // Handle approve connection
+  // Handle connection approval
   const handleApprove = (connection: CustomerConnection) => {
     updateConnectionMutation.mutate({ id: connection.id, status: "approved" });
   };
 
-  // Handle reject connection
+  // Handle connection rejection
   const handleReject = (connection: CustomerConnection) => {
     updateConnectionMutation.mutate({ id: connection.id, status: "rejected" });
   };
 
-  // Open remove dialog
   const handleOpenRemoveDialog = (connection: CustomerConnection) => {
     setSelectedConnection(connection);
     setIsRemoveDialogOpen(true);
@@ -220,146 +219,59 @@ export function ConnectedCustomersList() {
     return Math.ceil(differenceInTime / (1000 * 3600 * 24));
   };
 
-  // Format date for precise display
-  const formatDatePrecise = (date: Date | null) => {
-    if (!date) return "N/A";
-    return format(new Date(date), "MMM dd, yyyy");
-  };
-
-  // Determine certification status based on expiry date
-  const getCertificationStatus = (expiryDate: Date | null, status: string | null) => {
-    if (!expiryDate || status === "expired") return { status: 'red' as const, tooltip: 'Expired' };
-    
-    const daysUntilExpiry = getDaysUntilExpiry(expiryDate);
-    
-    if (daysUntilExpiry === null) return { status: 'grey' as const, tooltip: 'Not available' };
-    if (daysUntilExpiry <= 0) return { status: 'red' as const, tooltip: 'Expired' };
-    if (daysUntilExpiry <= 90) return { status: 'amber' as const, tooltip: `Expiring soon (${daysUntilExpiry} days)` };
-    return { status: 'green' as const, tooltip: `Valid until ${formatDatePrecise(expiryDate)}` };
-  };
-
-  // Render compliance status indicator
+  // Render status indicator for compliance table
   const renderStatusIndicator = (status: 'green' | 'amber' | 'red' | 'grey', tooltip: string) => {
-    const colorClasses = {
-      green: "bg-green-500",
-      amber: "bg-amber-400",
-      red: "bg-red-500",
-      grey: "bg-gray-300"
-    };
+    const bgColor = 
+      status === 'green' ? 'bg-green-500' :
+      status === 'amber' ? 'bg-amber-400' :
+      status === 'red' ? 'bg-red-500' :
+      'bg-gray-300';
     
     return (
       <TooltipProvider delayDuration={300}>
         <Tooltip>
           <TooltipTrigger asChild>
             <div className="flex justify-center">
-              <div className={`w-3 h-3 rounded-full ${colorClasses[status]}`}></div>
+              <div className={`h-3 w-3 rounded-full ${bgColor}`}></div>
             </div>
           </TooltipTrigger>
-          <TooltipContent>
-            <p>{tooltip}</p>
+          <TooltipContent side="bottom">
+            <p className="max-w-xs text-xs">{tooltip}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
     );
   };
 
-  // Fetch compliance data for connected companies
+  // Effect to fetch compliance data for connected customers
   useEffect(() => {
-    if (isLoadingAsSupplier || isLoadingAsCustomer) return;
-
-    // Get all approved connections where we are the supplier (these are our customers)
-    const approvedConnections = asSupplierConnections.filter(c => c.status === "approved");
+    if (isLoadingAsSupplier || isLoadingAsCustomer || certificationsLoading || insurancesLoading) {
+      return;
+    }
     
-    // Create a map to store compliance data by company ID
-    const complianceDataMap = new Map<number, CustomerComplianceData>();
-    
-    // Define async function to fetch compliance data for each connected company
+    // Create a function to fetch the compliance data
     const fetchComplianceData = async () => {
       try {
+        // Get all approved connections where we are the supplier
+        const approvedConnections = asSupplierConnections.filter(c => c.status === "approved");
+        
+        // Create a map to store compliance data by company ID
+        const complianceDataMap = new Map<number, CustomerComplianceData>();
+        
+        // For each approved customer, fetch their compliance data
         for (const connection of approvedConnections) {
-          // Since we're filtering only for connections where we are the supplier,
-          // the customer is always the other company
-          const companyId = connection.customerCompanyId;
+          if (connection.customerCompany) {
+            const customerCompanyId = connection.customerCompanyId;
             
-          // Get the connected company's name
-          const name = connection.customerCompany?.name || `Customer ${connection.customerCompanyId}`;
-          
-          // Get the connected company's uniqueId
-          const uniqueId = connection.customerCompany?.uniqueId || `A${connection.customerCompanyId.toString().padStart(7, '0')}`;
-          
-          // Fetch compliance data for this company
-          try {
-            const response = await fetch(`/api/public/companies/${companyId}/compliance`);
-            
-            if (response.ok) {
-              const data = await response.json();
+            // Initialize company in the map if it doesn't exist
+            if (!complianceDataMap.has(customerCompanyId)) {
+              const companyInfo = connection.customerCompany;
               
-              // Find ISO 9001 certification
-              const iso9001Cert = data.certifications?.find(
-                (cert: any) => cert.type.includes("9001")
-              );
-              
-              // Find ISO 14001 certification
-              const iso14001Cert = data.certifications?.find(
-                (cert: any) => cert.type.includes("14001")
-              );
-              
-              // Find public liability insurance
-              const publicLiabilityIns = data.insurances?.find(
-                (ins: any) => ins.type.includes("Public Liability")
-              );
-              
-              // Find professional indemnity insurance
-              const professionalIndemnityIns = data.insurances?.find(
-                (ins: any) => ins.type.includes("Professional Indemnity")
-              );
-              
-              // Find privacy policy document
-              const privacyPolicy = data.businessDocuments?.find(
-                (doc: any) => doc.type.includes("Privacy Policy")
-              );
-              
-              // Find supply chain policy document
-              const supplyChainPolicy = data.businessDocuments?.find(
-                (doc: any) => doc.type.includes("Supply Chain Policy") || doc.type.includes("Supplier Policy")
-              );
-              
-              // Create compliance data object
-              complianceDataMap.set(connection.id, {
-                id: connection.id,
-                name,
-                uniqueId,
-                iso9001: iso9001Cert 
-                  ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
-                  : { status: 'grey', tooltip: 'Not available' },
-                iso14001: iso14001Cert 
-                  ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
-                  : { status: 'grey', tooltip: 'Not available' },
-                carbonNeutral: { 
-                  status: data.carbonNeutral ? 'green' : 'grey', 
-                  tooltip: data.carbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral' 
-                },
-                publicLiability: publicLiabilityIns 
-                  ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
-                  : { status: 'grey', tooltip: 'Not available' },
-                professionalIndemnity: professionalIndemnityIns 
-                  ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
-                  : { status: 'grey', tooltip: 'Not available' },
-                privacyPolicy: { 
-                  status: privacyPolicy ? 'green' : 'grey', 
-                  tooltip: privacyPolicy ? 'Available' : 'Not available' 
-                },
-                supplyChainPolicy: { 
-                  status: supplyChainPolicy ? 'green' : 'grey', 
-                  tooltip: supplyChainPolicy ? 'Available' : 'Not available' 
-                }
-              });
-            } else {
-              // If we couldn't get compliance data, use default values
-              complianceDataMap.set(connection.id, {
-                id: connection.id,
-                name,
-                uniqueId,
+              // Add company to compliance data map
+              complianceDataMap.set(customerCompanyId, {
+                id: customerCompanyId,
+                name: companyInfo.name,
+                uniqueId: companyInfo.uniqueId,
                 iso9001: { status: 'grey', tooltip: 'Not available' },
                 iso14001: { status: 'grey', tooltip: 'Not available' },
                 carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
@@ -369,22 +281,6 @@ export function ConnectedCustomersList() {
                 supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
               });
             }
-          } catch (error) {
-            console.error(`Error fetching compliance data for company ${companyId}:`, error);
-            
-            // If there's an error, use default values
-            complianceDataMap.set(connection.id, {
-              id: connection.id,
-              name,
-              uniqueId,
-              iso9001: { status: 'grey', tooltip: 'Not available' },
-              iso14001: { status: 'grey', tooltip: 'Not available' },
-              carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-              publicLiability: { status: 'grey', tooltip: 'Not available' },
-              professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
-              privacyPolicy: { status: 'grey', tooltip: 'Not available' },
-              supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
-            });
           }
         }
         
@@ -457,9 +353,8 @@ export function ConnectedCustomersList() {
                                   <div className="flex items-center">
                                     <Building2 className="h-4 w-4 mr-2 text-neutral-500" />
                                     <span>
-                                      {asSupplierConnections.some(c => c.id === connection.id)
-                                        ? connection.customerCompany.name 
-                                        : connection.supplierCompany.name}
+                                      {/* Since these are supplier connections, we show the customer */}
+                                      {connection.customerCompany.name}
                                     </span>
                                   </div>
                                 )}
@@ -467,9 +362,8 @@ export function ConnectedCustomersList() {
                             )}
                           </TableCell>
                           <TableCell>
-                            {asSupplierConnections.some(c => c.id === connection.id)
-                              ? "They are our customer" 
-                              : "We are their customer"}
+                            {/* Since these are supplier connections, they are our customers */}
+                            They are our customer
                           </TableCell>
                           <TableCell>{formatDate(connection.createdAt)}</TableCell>
                           <TableCell>{getStatusBadge(connection.status)}</TableCell>
@@ -548,13 +442,12 @@ export function ConnectedCustomersList() {
                                     <span>{connection.customerCompany.name}</span>
                                   </div>
                                 ) : (
-                                  // Show appropriate company based on connection type
+                                  // For customer connections, show the supplier
                                   <div className="flex items-center">
                                     <Building2 className="h-4 w-4 mr-2 text-neutral-500" />
                                     <span>
-                                      {asSupplierConnections.some(c => c.id === connection.id)
-                                        ? connection.customerCompany.name 
-                                        : connection.supplierCompany.name}
+                                      {/* Since these are customer connections, we show the supplier */}
+                                      {connection.supplierCompany.name}
                                     </span>
                                   </div>
                                 )}
@@ -562,9 +455,8 @@ export function ConnectedCustomersList() {
                             )}
                           </TableCell>
                           <TableCell>
-                            {asSupplierConnections.some(c => c.id === connection.id)
-                              ? "They are our customer" 
-                              : "We are their customer"}
+                            {/* Since these are customer connections, we are their customer */}
+                            We are their customer
                           </TableCell>
                           <TableCell>{formatDate(connection.createdAt)}</TableCell>
                           <TableCell>{getStatusBadge(connection.status)}</TableCell>
@@ -579,9 +471,7 @@ export function ConnectedCustomersList() {
                                 <DropdownMenuItem asChild>
                                   <Link to={`/public/companies/${connection.supplierCompanyId === connection.customerCompanyId 
                                     ? connection.customerCompany?.uniqueId
-                                    : (asSupplierConnections.some(c => c.id === connection.id)
-                                      ? connection.customerCompany?.uniqueId
-                                      : connection.supplierCompany?.uniqueId)
+                                    : connection.supplierCompany?.uniqueId
                                   }`}>
                                     <div className="flex items-center">
                                       <Eye className="mr-2 h-4 w-4" />
@@ -593,9 +483,7 @@ export function ConnectedCustomersList() {
                                   <a 
                                     href={`/public/companies/${connection.supplierCompanyId === connection.customerCompanyId 
                                       ? connection.customerCompany?.uniqueId
-                                      : (asSupplierConnections.some(c => c.id === connection.id)
-                                        ? connection.customerCompany?.uniqueId
-                                        : connection.supplierCompany?.uniqueId)
+                                      : connection.supplierCompany?.uniqueId
                                     }`} 
                                     target="_blank" 
                                     rel="noopener noreferrer"
