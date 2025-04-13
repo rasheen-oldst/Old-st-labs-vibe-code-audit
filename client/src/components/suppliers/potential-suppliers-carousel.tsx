@@ -19,11 +19,9 @@ type Company = {
 };
 
 export function PotentialSuppliersCarousel({ 
-  currentCompanyId, 
-  onInvite 
+  currentCompanyId
 }: { 
-  currentCompanyId: number; 
-  onInvite: (companyId: number) => void;
+  currentCompanyId: number;
 }) {
   const { toast } = useToast();
   const [emblaRef, emblaApi] = useEmblaCarousel({ 
@@ -32,6 +30,7 @@ export function PotentialSuppliersCarousel({
     dragFree: true,
     containScroll: 'trimSnaps'
   });
+  const [sendingInvite, setSendingInvite] = useState<number | null>(null);
   
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
@@ -92,6 +91,47 @@ export function PotentialSuppliersCarousel({
 
   // Filter out the current company
   const potentialSuppliers = companies?.filter(company => company.id !== currentCompanyId) || [];
+
+  // Create mutation for sending connection requests
+  const sendConnectionRequest = useMutation({
+    mutationFn: async (supplierUniqueId: string) => {
+      const response = await apiRequest("POST", "/api/supplier-connections", {
+        supplierUniqueId,
+        // We don't need to send name and email as we're using the current user's info
+        message: "I'd like to connect with your organization."
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Failed to send connection request");
+      }
+      
+      return await response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Request sent",
+        description: "Your connection request was sent successfully"
+      });
+      setSendingInvite(null);
+      // Refresh the vendors list to show updated pending status
+      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Request failed",
+        description: error.message || "Failed to send connection request",
+        variant: "destructive"
+      });
+      setSendingInvite(null);
+    }
+  });
+
+  // Handle invitation click
+  const handleInvite = (company: Company) => {
+    setSendingInvite(company.id);
+    sendConnectionRequest.mutate(company.uniqueId);
+  };
 
   // Avoid showing component at all if we can't get any suppliers
   if (isError || (!isLoading && !potentialSuppliers.length)) {
