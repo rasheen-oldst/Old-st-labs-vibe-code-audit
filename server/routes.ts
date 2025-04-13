@@ -192,26 +192,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get compliance data for a specific company (public endpoint)
   app.get("/api/public/companies/:companyId/compliance", async (req, res) => {
     try {
-      const companyId = parseInt(req.params.companyId);
-      if (isNaN(companyId)) {
-        return res.status(400).json({ message: "Invalid company ID" });
-      }
+      const companyUniqueId = req.params.companyId;
+      console.log(`Fetching compliance data for company with uniqueId: ${companyUniqueId}`);
       
-      // Get the company
-      const company = await storage.getCompany(companyId);
+      // Get the company by unique ID
+      const company = await storage.getCompanyByUniqueId(companyUniqueId);
       if (!company) {
+        console.error(`Company not found with uniqueId: ${companyUniqueId}`);
         return res.status(404).json({ message: "Company not found" });
       }
       
+      console.log(`Found company: ${company.name} (ID: ${company.id})`);
+      
       // Get compliance data
       // 1. Certifications
-      const certifications = await storage.getCertificationsByCompany(companyId);
+      const certifications = await storage.getCertificationsByCompany(company.id);
+      console.log(`Found ${certifications.length} certifications`);
       
       // 2. Insurances
-      const insurances = await storage.getInsurancesByCompany(companyId);
+      const insurances = await storage.getInsurancesByCompany(company.id);
+      console.log(`Found ${insurances.length} insurances`);
       
       // 3. Company policies (business documents)
-      const businessDocuments = await storage.getBusinessDocumentsByCompany(companyId);
+      const businessDocuments = await storage.getBusinessDocumentsByCompany(company.id);
+      console.log(`Found ${businessDocuments.length} business documents`);
       
       // Prepare response
       const complianceData = {

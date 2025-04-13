@@ -602,7 +602,8 @@ export function ConnectedCustomersList() {
                     </TableHeader>
                     <TableBody>
                       {[
-                        ...asCustomerConnections.filter(c => c.status !== "pending")
+                        // Only show supplier connections where we are the supplier (showing our customers)
+                        ...asSupplierConnections.filter(c => c.status !== "pending")
                       ].map((connection) => (
                         <TableRow key={connection.id}>
                           <TableCell className="font-medium">
@@ -615,12 +616,12 @@ export function ConnectedCustomersList() {
                                     <span>{connection.customerCompany.name}</span>
                                   </div>
                                 ) : (
-                                  // For customer connections, show the supplier
+                                  // For supplier connections, show the customer
                                   <div className="flex items-center">
                                     <Building2 className="h-4 w-4 mr-2 text-neutral-500" />
                                     <span>
-                                      {/* Since these are customer connections, we show the supplier */}
-                                      {connection.supplierCompany.name}
+                                      {/* Since these are supplier connections, we show the customer */}
+                                      {connection.customerCompany.name}
                                     </span>
                                   </div>
                                 )}
@@ -628,8 +629,8 @@ export function ConnectedCustomersList() {
                             )}
                           </TableCell>
                           <TableCell>
-                            {/* Since these are customer connections, we are their customer */}
-                            We are their customer
+                            {/* Since these are supplier connections, they are our customer */}
+                            They are our customer
                           </TableCell>
                           <TableCell>{formatDate(connection.createdAt)}</TableCell>
                           <TableCell>{getStatusBadge(connection.status)}</TableCell>
