@@ -8,6 +8,7 @@ import {
   insurances, type Insurance, type InsertInsurance,
   certifications, type Certification, type InsertCertification,
   contracts, type Contract, type InsertContract,
+  contractAnalyses, type ContractAnalysis, type InsertContractAnalysis,
   businessDocuments, type BusinessDocument, type InsertBusinessDocument,
   companyImages, type CompanyImage, type InsertCompanyImage,
   customerConnections, type CustomerConnection, type InsertCustomerConnection
@@ -114,6 +115,14 @@ export interface IStorage {
   updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined>;
   deleteContract(id: number): Promise<boolean>;
   
+  // Contract Analysis methods
+  getContractAnalysis(id: number): Promise<ContractAnalysis | undefined>;
+  getContractAnalysisByContractId(contractId: number): Promise<ContractAnalysis | undefined>;
+  getContractAnalysesByCompany(companyId: number): Promise<ContractAnalysis[]>;
+  createContractAnalysis(analysis: InsertContractAnalysis): Promise<ContractAnalysis>;
+  updateContractAnalysis(id: number, analysis: Partial<InsertContractAnalysis>): Promise<ContractAnalysis | undefined>;
+  deleteContractAnalysis(id: number): Promise<boolean>;
+  
   // Company Image methods
   getCompanyImage(id: number): Promise<CompanyImage | undefined>;
   getCompanyImagesByCompany(companyId: number): Promise<CompanyImage[]>;
@@ -160,6 +169,7 @@ export class MemStorage implements IStorage {
   private insurances: Map<number, Insurance>;
   private certifications: Map<number, Certification>;
   private contracts: Map<number, Contract>;
+  private contractAnalyses: Map<number, ContractAnalysis>;
   private businessDocuments: Map<number, BusinessDocument>;
   private companyImages: Map<number, CompanyImage>;
   private customerConnections: Map<number, CustomerConnection>;
