@@ -263,9 +263,9 @@ export function ConnectedCustomersList() {
     );
   };
 
-  // Process and combine data to build the customer compliance list
+  // Fetch compliance data for connected companies
   useEffect(() => {
-    if (isLoadingAsSupplier || isLoadingAsCustomer || certificationsLoading || insurancesLoading) return;
+    if (isLoadingAsSupplier || isLoadingAsCustomer) return;
 
     // Get all approved connections
     const approvedConnections = [
@@ -273,75 +273,139 @@ export function ConnectedCustomersList() {
       ...asCustomerConnections.filter(c => c.status === "approved")
     ];
     
-    const complianceData: CustomerComplianceData[] = approvedConnections.map(connection => {
-      // Get the connected company's ID
-      const companyId = asSupplierConnections.some(c => c.id === connection.id)
-        ? connection.customerCompanyId
-        : connection.supplierCompanyId;
-      
-      // Get the connected company's name
-      const name = asSupplierConnections.some(c => c.id === connection.id)
-        ? connection.customerCompany?.name || "Unknown"
-        : connection.supplierCompany?.name || "Unknown";
-      
-      // Get the connected company's uniqueId
-      const uniqueId = asSupplierConnections.some(c => c.id === connection.id)
-        ? connection.customerCompany?.uniqueId || `C${connection.customerCompanyId.toString().padStart(7, '0')}`
-        : connection.supplierCompany?.uniqueId || `C${connection.supplierCompanyId.toString().padStart(7, '0')}`;
-      
-      // Find ISO 9001 certification
-      const iso9001Cert = certifications?.find(
-        cert => cert.companyId === companyId && cert.type.includes("9001")
-      );
-      
-      // Find ISO 14001 certification
-      const iso14001Cert = certifications?.find(
-        cert => cert.companyId === companyId && cert.type.includes("14001")
-      );
-      
-      // Find public liability insurance
-      const publicLiabilityIns = insurances?.find(
-        ins => ins.companyId === companyId && ins.type.includes("Public Liability")
-      );
-      
-      // Find professional indemnity insurance
-      const professionalIndemnityIns = insurances?.find(
-        ins => ins.companyId === companyId && ins.type.includes("Professional Indemnity")
-      );
-      
-      return {
-        id: connection.id,
-        name,
-        uniqueId,
-        iso9001: iso9001Cert 
-          ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        iso14001: iso14001Cert 
-          ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        carbonNeutral: { 
-          status: 'grey', 
-          tooltip: 'Information not available' 
-        },
-        publicLiability: publicLiabilityIns 
-          ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        professionalIndemnity: professionalIndemnityIns 
-          ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        privacyPolicy: { 
-          status: 'grey', 
-          tooltip: 'Not available' 
-        },
-        supplyChainPolicy: { 
-          status: 'grey', 
-          tooltip: 'Not available' 
-        }
-      };
-    });
+    // Create a map to store compliance data by company ID
+    const complianceDataMap = new Map<number, CustomerComplianceData>();
     
-    setCustomerComplianceData(complianceData);
-  }, [asSupplierConnections, asCustomerConnections, certifications, insurances, isLoadingAsSupplier, isLoadingAsCustomer, certificationsLoading, insurancesLoading]);
+    // Define async function to fetch compliance data for each connected company
+    const fetchComplianceData = async () => {
+      try {
+        for (const connection of approvedConnections) {
+          // Determine which company ID to use
+          const companyId = asSupplierConnections.some(c => c.id === connection.id)
+            ? connection.customerCompanyId
+            : connection.supplierCompanyId;
+            
+          // Get the connected company's name
+          const name = asSupplierConnections.some(c => c.id === connection.id)
+            ? connection.customerCompany?.name || "Unknown"
+            : connection.supplierCompany?.name || "Unknown";
+          
+          // Get the connected company's uniqueId
+          const uniqueId = asSupplierConnections.some(c => c.id === connection.id)
+            ? connection.customerCompany?.uniqueId || `C${connection.customerCompanyId.toString().padStart(7, '0')}`
+            : connection.supplierCompany?.uniqueId || `C${connection.supplierCompanyId.toString().padStart(7, '0')}`;
+          
+          // Fetch compliance data for this company
+          try {
+            const response = await fetch(`/api/public/companies/${companyId}/compliance`);
+            
+            if (response.ok) {
+              const data = await response.json();
+              
+              // Find ISO 9001 certification
+              const iso9001Cert = data.certifications?.find(
+                (cert: any) => cert.type.includes("9001")
+              );
+              
+              // Find ISO 14001 certification
+              const iso14001Cert = data.certifications?.find(
+                (cert: any) => cert.type.includes("14001")
+              );
+              
+              // Find public liability insurance
+              const publicLiabilityIns = data.insurances?.find(
+                (ins: any) => ins.type.includes("Public Liability")
+              );
+              
+              // Find professional indemnity insurance
+              const professionalIndemnityIns = data.insurances?.find(
+                (ins: any) => ins.type.includes("Professional Indemnity")
+              );
+              
+              // Find privacy policy document
+              const privacyPolicy = data.businessDocuments?.find(
+                (doc: any) => doc.type.includes("Privacy Policy")
+              );
+              
+              // Find supply chain policy document
+              const supplyChainPolicy = data.businessDocuments?.find(
+                (doc: any) => doc.type.includes("Supply Chain Policy") || doc.type.includes("Supplier Policy")
+              );
+              
+              // Create compliance data object
+              complianceDataMap.set(connection.id, {
+                id: connection.id,
+                name,
+                uniqueId,
+                iso9001: iso9001Cert 
+                  ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                iso14001: iso14001Cert 
+                  ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                carbonNeutral: { 
+                  status: data.carbonNeutral ? 'green' : 'grey', 
+                  tooltip: data.carbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral' 
+                },
+                publicLiability: publicLiabilityIns 
+                  ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                professionalIndemnity: professionalIndemnityIns 
+                  ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                privacyPolicy: { 
+                  status: privacyPolicy ? 'green' : 'grey', 
+                  tooltip: privacyPolicy ? 'Available' : 'Not available' 
+                },
+                supplyChainPolicy: { 
+                  status: supplyChainPolicy ? 'green' : 'grey', 
+                  tooltip: supplyChainPolicy ? 'Available' : 'Not available' 
+                }
+              });
+            } else {
+              // If we couldn't get compliance data, use default values
+              complianceDataMap.set(connection.id, {
+                id: connection.id,
+                name,
+                uniqueId,
+                iso9001: { status: 'grey', tooltip: 'Not available' },
+                iso14001: { status: 'grey', tooltip: 'Not available' },
+                carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
+                publicLiability: { status: 'grey', tooltip: 'Not available' },
+                professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+                privacyPolicy: { status: 'grey', tooltip: 'Not available' },
+                supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+              });
+            }
+          } catch (error) {
+            console.error(`Error fetching compliance data for company ${companyId}:`, error);
+            
+            // If there's an error, use default values
+            complianceDataMap.set(connection.id, {
+              id: connection.id,
+              name,
+              uniqueId,
+              iso9001: { status: 'grey', tooltip: 'Not available' },
+              iso14001: { status: 'grey', tooltip: 'Not available' },
+              carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
+              publicLiability: { status: 'grey', tooltip: 'Not available' },
+              professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+              privacyPolicy: { status: 'grey', tooltip: 'Not available' },
+              supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+            });
+          }
+        }
+        
+        // Convert map to array and update state
+        setCustomerComplianceData(Array.from(complianceDataMap.values()));
+      } catch (error) {
+        console.error("Error fetching compliance data:", error);
+      }
+    };
+    
+    // Call the async function
+    fetchComplianceData();
+  }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer]);
 
   // Prepare pending connections to show at the top
   const pendingConnections = [
@@ -349,7 +413,7 @@ export function ConnectedCustomersList() {
     ...asCustomerConnections.filter(c => c.status === "pending")
   ];
 
-  const isLoading = isLoadingAsSupplier || isLoadingAsCustomer || certificationsLoading || insurancesLoading;
+  const isLoading = isLoadingAsSupplier || isLoadingAsCustomer;
 
   return (
     <>
@@ -637,7 +701,7 @@ export function ConnectedCustomersList() {
                   customerComplianceData.map((customer) => (
                     <TableRow key={customer.id}>
                       <TableCell className="font-medium">
-                        <Link to={`/companies/${customer.uniqueId}`} className="flex items-center hover:underline text-blue-600">
+                        <Link to={`/public/companies/${customer.uniqueId}`} className="flex items-center hover:underline text-blue-600">
                           {customer.name}
                           <ExternalLink className="ml-1 h-3 w-3" />
                         </Link>

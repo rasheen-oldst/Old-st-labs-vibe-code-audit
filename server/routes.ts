@@ -189,6 +189,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Get compliance data for a specific company (public endpoint)
+  app.get("/api/public/companies/:companyId/compliance", async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.companyId);
+      if (isNaN(companyId)) {
+        return res.status(400).json({ message: "Invalid company ID" });
+      }
+      
+      // Get the company
+      const company = await storage.getCompany(companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Get compliance data
+      // 1. Certifications
+      const certifications = await storage.getCertificationsByCompany(companyId);
+      
+      // 2. Insurances
+      const insurances = await storage.getInsurancesByCompany(companyId);
+      
+      // 3. Company policies (business documents)
+      const businessDocuments = await storage.getBusinessDocumentsByCompany(companyId);
+      
+      // Prepare response
+      const complianceData = {
+        company: {
+          id: company.id,
+          name: company.name,
+          uniqueId: company.uniqueId
+        },
+        certifications,
+        insurances,
+        businessDocuments,
+        carbonNeutral: company.isCarbonNeutral || false
+      };
+      
+      res.json(complianceData);
+    } catch (error) {
+      console.error("Error getting company compliance data:", error);
+      res.status(500).json({ message: "Error getting company compliance data" });
+    }
+  });
+  
   // Public company profile route (accessible without authentication)
   app.get("/api/public/companies/:uniqueId", async (req, res) => {
     try {
