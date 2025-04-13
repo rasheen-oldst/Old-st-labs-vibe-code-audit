@@ -11,26 +11,9 @@ import { ComplianceStatus } from "@/components/company-profile/compliance-status
 
 // Form for supplier and customer connections
 const ConnectionForm = ({ companyId }: { companyId: string }) => {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [isSubmittingSupplier, setIsSubmittingSupplier] = useState(false);
   const [isSubmittingCustomer, setIsSubmittingCustomer] = useState(false);
   const { toast } = useToast();
-  
-  // Common validation and setup function
-  const prepareSubmission = (): { customerUniqueId: string, isValid: boolean } | null => {
-    if (!name || !email) {
-      toast({
-        title: "Missing information",
-        description: "Please provide your name and email",
-        variant: "destructive"
-      });
-      return null;
-    }
-    
-    // Default return with empty customerUniqueId
-    return { customerUniqueId: "", isValid: true };
-  };
   
   // Get current user's company ID (if authenticated)
   const getCurrentUserCompany = async (): Promise<string> => {
@@ -56,9 +39,6 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
   const handleSupplierSubmit = async (e: React.MouseEvent) => {
     e.preventDefault();
     
-    const preparation = prepareSubmission();
-    if (!preparation) return;
-    
     try {
       setIsSubmittingSupplier(true);
       
@@ -69,8 +49,8 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
       const response = await apiRequest("POST", "/api/public/supplier-requests", {
         supplierUniqueId: companyId,
         customerUniqueId: customerUniqueId,
-        contactName: name,
-        contactEmail: email
+        contactName: "Auto Connection",
+        contactEmail: "auto@connection.com"
       });
       
       if (response.ok) {
@@ -78,8 +58,6 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
           title: "Request submitted",
           description: "Your supplier connection request has been submitted successfully"
         });
-        setName("");
-        setEmail("");
       } else {
         const errorData = await response.json().catch(() => null);
         toast({
@@ -104,9 +82,6 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
   const handleCustomerSubmit = async (e: React.MouseEvent) => {
     e.preventDefault();
     
-    const preparation = prepareSubmission();
-    if (!preparation) return;
-    
     try {
       setIsSubmittingCustomer(true);
       
@@ -117,8 +92,8 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
       const response = await apiRequest("POST", "/api/public/supplier-requests", {
         supplierUniqueId: supplierUniqueId,
         customerUniqueId: companyId,
-        contactName: name,
-        contactEmail: email
+        contactName: "Auto Connection",
+        contactEmail: "auto@connection.com"
       });
       
       if (response.ok) {
@@ -126,8 +101,6 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
           title: "Request submitted",
           description: "Your customer connection request has been submitted successfully"
         });
-        setName("");
-        setEmail("");
       } else {
         const errorData = await response.json().catch(() => null);
         toast({
@@ -150,37 +123,8 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
   
   return (
     <div className="space-y-6">
-      {/* Common input fields */}
-      <div className="space-y-2">
-        <label htmlFor="name" className="text-sm font-medium">
-          Your Name
-        </label>
-        <input
-          type="text"
-          id="name"
-          className="w-full rounded-md border border-border p-2"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-      </div>
-      
-      <div className="space-y-2">
-        <label htmlFor="email" className="text-sm font-medium">
-          Your Email
-        </label>
-        <input
-          type="email"
-          id="email"
-          className="w-full rounded-md border border-border p-2"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-      
       {/* Supplier Connection Section */}
-      <div className="pt-4 border-t border-border">
+      <div>
         <h3 className="text-lg font-medium">Become a supplier</h3>
         <p className="text-sm text-muted-foreground mt-1 mb-3">
           Submit a connection request to join us as a supplier
@@ -194,8 +138,11 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
         </Button>
       </div>
       
+      {/* Divider */}
+      <div className="border-t border-border"></div>
+      
       {/* Customer Connection Section */}
-      <div className="pt-4 border-t border-border">
+      <div>
         <h3 className="text-lg font-medium">Become a customer</h3>
         <p className="text-sm text-muted-foreground mt-1 mb-3">
           Submit a connection request to join us as a customer
