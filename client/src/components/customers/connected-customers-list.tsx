@@ -395,7 +395,7 @@ export function ConnectedCustomersList() {
   };
 
   // Render status indicator for compliance table
-  const renderStatusIndicator = (status: 'green' | 'amber' | 'red' | 'grey', tooltip: string) => {
+  const renderStatusIndicator = (status: StatusColor, tooltip: string) => {
     const bgColor = 
       status === 'green' ? 'bg-green-500' :
       status === 'amber' ? 'bg-amber-400' :
@@ -573,7 +573,7 @@ export function ConnectedCustomersList() {
                       tooltip: hasPrivacyPolicy ? 'Privacy Policy Available' : 'Privacy Policy Not Available'
                     },
                     supplyChainPolicy: { 
-                      status: statusToColor(supplyChainPolicyStatus), 
+                      status: statusToColor(supplyChainPolicyStatus) as StatusColor, 
                       tooltip: hasSupplyChainPolicy ? 'Supply Chain Policy Available' : 'Supply Chain Policy Not Available'
                     }
                   });
@@ -587,13 +587,13 @@ export function ConnectedCustomersList() {
                     id: companyId,
                     name: companyToShow.name,
                     uniqueId: companyToShow.uniqueId,
-                    iso9001: { status: 'grey', tooltip: 'Data not available' },
-                    iso14001: { status: 'grey', tooltip: 'Data not available' },
-                    carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                    publicLiability: { status: 'red', tooltip: 'No Public Liability Insurance' },
-                    professionalIndemnity: { status: 'red', tooltip: 'No Professional Indemnity Insurance' },
-                    privacyPolicy: { status: 'grey', tooltip: 'Data not available' },
-                    supplyChainPolicy: { status: 'grey', tooltip: 'Data not available' }
+                    iso9001: { status: 'grey' as StatusColor, tooltip: 'Data not available' },
+                    iso14001: { status: 'grey' as StatusColor, tooltip: 'Data not available' },
+                    carbonNeutral: { status: 'grey' as StatusColor, tooltip: 'Information not available' },
+                    publicLiability: { status: 'red' as StatusColor, tooltip: 'No Public Liability Insurance' },
+                    professionalIndemnity: { status: 'red' as StatusColor, tooltip: 'No Professional Indemnity Insurance' },
+                    privacyPolicy: { status: 'grey' as StatusColor, tooltip: 'Data not available' },
+                    supplyChainPolicy: { status: 'grey' as StatusColor, tooltip: 'Data not available' }
                   });
                 }
               } catch (error) {
@@ -603,13 +603,13 @@ export function ConnectedCustomersList() {
                   id: companyId,
                   name: companyToShow.name,
                   uniqueId: companyToShow.uniqueId,
-                  iso9001: { status: 'grey', tooltip: 'Not available' },
-                  iso14001: { status: 'grey', tooltip: 'Not available' },
-                  carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                  publicLiability: { status: 'red', tooltip: 'No Public Liability Insurance' },
-                  professionalIndemnity: { status: 'red', tooltip: 'No Professional Indemnity Insurance' },
-                  privacyPolicy: { status: 'grey', tooltip: 'Not available' },
-                  supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+                  iso9001: { status: 'grey' as StatusColor, tooltip: 'Not available' },
+                  iso14001: { status: 'grey' as StatusColor, tooltip: 'Not available' },
+                  carbonNeutral: { status: 'grey' as StatusColor, tooltip: 'Information not available' },
+                  publicLiability: { status: 'red' as StatusColor, tooltip: 'No Public Liability Insurance' },
+                  professionalIndemnity: { status: 'red' as StatusColor, tooltip: 'No Professional Indemnity Insurance' },
+                  privacyPolicy: { status: 'grey' as StatusColor, tooltip: 'Not available' },
+                  supplyChainPolicy: { status: 'grey' as StatusColor, tooltip: 'Not available' }
                 });
               }
             }
