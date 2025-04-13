@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Info, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Vendor, Insurance, Certification } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
 
 interface SupplierComplianceData {
   id: number;
@@ -24,27 +24,12 @@ interface SupplierComplianceData {
 }
 
 export default function ApprovedSuppliersList() {
+  const { user } = useAuth();
   const [supplierComplianceData, setSupplierComplianceData] = useState<SupplierComplianceData[]>([]);
-
-  // Fetch approved vendors
-  const { data: vendors, isLoading: vendorsLoading } = useQuery<Vendor[]>({
-    queryKey: ["/api/vendors"],
-  });
-
-  // We need to fetch certifications data for all approved vendors
-  const { data: certifications, isLoading: certificationsLoading } = useQuery<Certification[]>({
-    queryKey: ["/api/certifications"],
-  });
-
-  // We need to fetch insurance data for all approved vendors
-  const { data: insurances, isLoading: insurancesLoading } = useQuery<Insurance[]>({
-    queryKey: ["/api/insurances"],
-  });
-
-  // We need to fetch policies data for all approved vendors
-  const { data: policies, isLoading: policiesLoading } = useQuery({
-    queryKey: ["/api/policies"],
-    enabled: false, // This is a placeholder, we'll need to implement this API
+  
+  // Fetch customer connections where we are the customer
+  const { data: customerConnections = [], isLoading: connectionsLoading } = useQuery<any[]>({
+    queryKey: ["/api/customer-connections/as-customer"],
   });
 
   // Calculate days until expiry
@@ -74,69 +59,141 @@ export default function ApprovedSuppliersList() {
     return { status: 'green' as const, tooltip: `Valid until ${formatDate(expiryDate)}` };
   };
 
-  // Process and combine data to build the supplier compliance list
+  // Fetch compliance data for all connected suppliers
   useEffect(() => {
-    if (vendorsLoading || certificationsLoading || insurancesLoading) return;
-
-    const approvedVendors = vendors?.filter(vendor => vendor.status === "approved") || [];
+    if (connectionsLoading || !user?.companyId) return;
     
-    const complianceData: SupplierComplianceData[] = approvedVendors.map(vendor => {
-      // For now, we're using placeholder data until we implement company connections
-      // In a real implementation, you would fetch the actual compliance data for each supplier
-      
-      // Find ISO 9001 certification
-      const iso9001Cert = certifications?.find(
-        cert => cert.companyId === vendor.companyId && cert.type.includes("9001")
-      );
-      
-      // Find ISO 14001 certification
-      const iso14001Cert = certifications?.find(
-        cert => cert.companyId === vendor.companyId && cert.type.includes("14001")
-      );
-      
-      // Find public liability insurance
-      const publicLiabilityIns = insurances?.find(
-        ins => ins.companyId === vendor.companyId && ins.type.includes("Public Liability")
-      );
-      
-      // Find professional indemnity insurance
-      const professionalIndemnityIns = insurances?.find(
-        ins => ins.companyId === vendor.companyId && ins.type.includes("Professional Indemnity")
-      );
-      
-      return {
-        id: vendor.id,
-        name: vendor.name,
-        uniqueId: vendor.companyId ? `C${vendor.companyId.toString().padStart(7, '0')}` : 'Unknown',
-        iso9001: iso9001Cert 
-          ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        iso14001: iso14001Cert 
-          ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        carbonNeutral: { 
-          status: 'grey', 
-          tooltip: 'Information not available' 
-        },
-        publicLiability: publicLiabilityIns 
-          ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        professionalIndemnity: professionalIndemnityIns 
-          ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
-          : { status: 'grey', tooltip: 'Not available' },
-        privacyPolicy: { 
-          status: 'grey', 
-          tooltip: 'Not available' 
-        },
-        supplyChainPolicy: { 
-          status: 'grey', 
-          tooltip: 'Not available' 
+    // Filter for approved connections only
+    const approvedConnections = customerConnections?.filter(connection => connection.status === "approved") || [];
+    
+    if (approvedConnections.length === 0) {
+      setSupplierComplianceData([]);
+      return;
+    }
+    
+    // Create a map to store compliance data for each connection
+    const complianceDataMap = new Map<number, SupplierComplianceData>();
+    
+    // Fetch compliance data for each connected supplier
+    const fetchComplianceData = async () => {
+      try {
+        for (const connection of approvedConnections) {
+          if (!connection.supplierCompany) continue;
+          
+          const companyId = connection.supplierCompanyId;
+          const name = connection.supplierCompany?.name || `Supplier ${companyId}`;
+          const uniqueId = connection.supplierCompany?.uniqueId || `A${companyId.toString().padStart(7, '0')}`;
+          
+          // Fetch compliance data for this supplier
+          try {
+            const response = await fetch(`/api/public/companies/${companyId}/compliance`);
+            
+            if (response.ok) {
+              const data = await response.json();
+              
+              // Find ISO 9001 certification
+              const iso9001Cert = data.certifications?.find(
+                (cert: any) => cert.type.includes("9001")
+              );
+              
+              // Find ISO 14001 certification
+              const iso14001Cert = data.certifications?.find(
+                (cert: any) => cert.type.includes("14001")
+              );
+              
+              // Find public liability insurance
+              const publicLiabilityIns = data.insurances?.find(
+                (ins: any) => ins.type.includes("Public Liability")
+              );
+              
+              // Find professional indemnity insurance
+              const professionalIndemnityIns = data.insurances?.find(
+                (ins: any) => ins.type.includes("Professional Indemnity")
+              );
+              
+              // Find privacy policy document
+              const privacyPolicy = data.businessDocuments?.find(
+                (doc: any) => doc.type.includes("Privacy Policy")
+              );
+              
+              // Find supply chain policy document
+              const supplyChainPolicy = data.businessDocuments?.find(
+                (doc: any) => doc.type.includes("Supply Chain Policy") || doc.type.includes("Supplier Policy")
+              );
+              
+              // Create compliance data object
+              complianceDataMap.set(connection.id, {
+                id: connection.id,
+                name,
+                uniqueId,
+                iso9001: iso9001Cert 
+                  ? getCertificationStatus(iso9001Cert.expiryDate, iso9001Cert.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                iso14001: iso14001Cert 
+                  ? getCertificationStatus(iso14001Cert.expiryDate, iso14001Cert.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                carbonNeutral: { 
+                  status: data.carbonNeutral ? 'green' : 'grey', 
+                  tooltip: data.carbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral' 
+                },
+                publicLiability: publicLiabilityIns 
+                  ? getCertificationStatus(publicLiabilityIns.expiryDate, publicLiabilityIns.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                professionalIndemnity: professionalIndemnityIns 
+                  ? getCertificationStatus(professionalIndemnityIns.expiryDate, professionalIndemnityIns.status)
+                  : { status: 'grey', tooltip: 'Not available' },
+                privacyPolicy: { 
+                  status: privacyPolicy ? 'green' : 'grey', 
+                  tooltip: privacyPolicy ? 'Available' : 'Not available' 
+                },
+                supplyChainPolicy: { 
+                  status: supplyChainPolicy ? 'green' : 'grey', 
+                  tooltip: supplyChainPolicy ? 'Available' : 'Not available' 
+                }
+              });
+            } else {
+              // If we couldn't get compliance data, use default values
+              complianceDataMap.set(connection.id, {
+                id: connection.id,
+                name,
+                uniqueId,
+                iso9001: { status: 'grey', tooltip: 'Not available' },
+                iso14001: { status: 'grey', tooltip: 'Not available' },
+                carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
+                publicLiability: { status: 'grey', tooltip: 'Not available' },
+                professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+                privacyPolicy: { status: 'grey', tooltip: 'Not available' },
+                supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+              });
+            }
+          } catch (error) {
+            console.error(`Error fetching compliance data for supplier ${companyId}:`, error);
+            
+            // If there's an error, use default values
+            complianceDataMap.set(connection.id, {
+              id: connection.id,
+              name,
+              uniqueId,
+              iso9001: { status: 'grey', tooltip: 'Not available' },
+              iso14001: { status: 'grey', tooltip: 'Not available' },
+              carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
+              publicLiability: { status: 'grey', tooltip: 'Not available' },
+              professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+              privacyPolicy: { status: 'grey', tooltip: 'Not available' },
+              supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
+            });
+          }
         }
-      };
-    });
+        
+        // Convert map to array and update state
+        setSupplierComplianceData(Array.from(complianceDataMap.values()));
+      } catch (error) {
+        console.error("Error fetching compliance data:", error);
+      }
+    };
     
-    setSupplierComplianceData(complianceData);
-  }, [vendors, certifications, insurances, vendorsLoading, certificationsLoading, insurancesLoading]);
+    fetchComplianceData();
+  }, [customerConnections, connectionsLoading, user?.companyId]);
 
   // Render compliance status indicator
   const renderStatusIndicator = (status: 'green' | 'amber' | 'red' | 'grey', tooltip: string) => {
@@ -163,7 +220,7 @@ export default function ApprovedSuppliersList() {
     );
   };
 
-  const isLoading = vendorsLoading || certificationsLoading || insurancesLoading;
+  const isLoading = connectionsLoading || !user?.companyId;
 
   return (
     <Card className="mt-6">
@@ -219,7 +276,7 @@ export default function ApprovedSuppliersList() {
                 supplierComplianceData.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium">
-                      <Link href={`/companies/${supplier.uniqueId}`} className="flex items-center hover:underline text-blue-600">
+                      <Link href={`/public/companies/${supplier.uniqueId}`} className="flex items-center hover:underline text-blue-600">
                         {supplier.name}
                         <ExternalLink className="ml-1 h-3 w-3" />
                       </Link>
