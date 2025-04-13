@@ -324,23 +324,27 @@ export function ConnectedCustomersList() {
     // Create a function to fetch the compliance data
     const fetchComplianceData = async () => {
       try {
-        // We need to get two different sets of connections:
-        // 1. Where we are the supplier - to display our customers
-        // 2. Where we are the customer - to display suppliers (with compliance data)
+        console.log("Fetching compliance data for connected organizations...");
+        
+        // Get both types of connections to show in the table
         let connectionsToProcess: CustomerConnection[] = [];
         
-        // If viewing as supplier, get customer companies
+        // Include both supplier and customer approved connections
         if (asSupplierConnections.length > 0) {
           connectionsToProcess = [
+            ...connectionsToProcess,
             ...asSupplierConnections.filter(c => c.status === "approved")
           ];
         } 
-        // If viewing as customer, get supplier companies
-        else if (asCustomerConnections.length > 0) {
+        
+        if (asCustomerConnections.length > 0) {
           connectionsToProcess = [
+            ...connectionsToProcess,
             ...asCustomerConnections.filter(c => c.status === "approved")
           ];
         }
+        
+        console.log(`Found ${connectionsToProcess.length} total connections to process`);
         
         // Create a map to store compliance data by company ID
         const complianceDataMap = new Map<number, CustomerComplianceData>();
@@ -348,23 +352,28 @@ export function ConnectedCustomersList() {
         // Process all the connections
         for (const connection of connectionsToProcess) {
           // Determine which company to show based on if we're viewing as supplier or customer
-          const isViewingAsSupplier = asSupplierConnections.includes(connection);
-          const companyToShow = isViewingAsSupplier 
+          const isSupplierConnection = asSupplierConnections.includes(connection);
+          const companyToShow = isSupplierConnection 
             ? connection.customerCompany 
             : connection.supplierCompany;
           
           if (companyToShow) {
-            const companyId = isViewingAsSupplier 
+            const companyId = isSupplierConnection 
               ? connection.customerCompanyId
               : connection.supplierCompanyId;
+            
+            console.log(`Processing ${isSupplierConnection ? 'customer' : 'supplier'} company: ${companyToShow.name} (${companyToShow.uniqueId})`);
             
             // Initialize company in the map if it doesn't exist
             if (!complianceDataMap.has(companyId) && companyToShow) {
               try {
                 // Fetch company compliance data
+                console.log(`Fetching compliance data for ${companyToShow.uniqueId}...`);
                 const response = await fetch(`/api/public/companies/${companyToShow.uniqueId}/compliance`);
+                
                 if (response.ok) {
                   const complianceData = await response.json();
+                  console.log("Compliance data received:", complianceData);
                   
                   // Process certifications (ISO)
                   const iso9001Cert = complianceData.certifications.find((c: { type: string }) => 
@@ -404,7 +413,11 @@ export function ConnectedCustomersList() {
                       ? { status: 'green', tooltip: 'Supply Chain Policy Available' }
                       : { status: 'grey', tooltip: 'Supply Chain Policy Not Available' }
                   });
+                  console.log(`Compliance data processed for ${companyToShow.name}`);
                 } else {
+                  console.warn(`Failed to fetch compliance data for ${companyToShow.uniqueId}`, 
+                    `Status: ${response.status}`);
+                  
                   // If response not OK, use default placeholders
                   complianceDataMap.set(companyId, {
                     id: companyId,
@@ -440,7 +453,9 @@ export function ConnectedCustomersList() {
         }
         
         // Convert map to array and update state
-        setCustomerComplianceData(Array.from(complianceDataMap.values()));
+        const complianceDataArray = Array.from(complianceDataMap.values());
+        console.log(`Setting compliance data for ${complianceDataArray.length} companies:`, complianceDataArray);
+        setCustomerComplianceData(complianceDataArray);
       } catch (error) {
         console.error("Error fetching compliance data:", error);
       }
@@ -448,7 +463,7 @@ export function ConnectedCustomersList() {
     
     // Call the async function
     fetchComplianceData();
-  }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer]);
+  }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer, certificationsLoading, insurancesLoading]);
 
   // Prepare pending connections to show at the top - only where we are the supplier
   const pendingConnections = [
