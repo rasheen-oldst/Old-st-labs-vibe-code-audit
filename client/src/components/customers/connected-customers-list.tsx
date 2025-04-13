@@ -290,10 +290,10 @@ export function ConnectedCustomersList() {
             ? connection.customerCompany?.name || "Unknown"
             : connection.supplierCompany?.name || "Unknown";
           
-          // Get the connected company's uniqueId
+          // Get the connected company's uniqueId - always use A format
           const uniqueId = asSupplierConnections.some(c => c.id === connection.id)
-            ? connection.customerCompany?.uniqueId || `C${connection.customerCompanyId.toString().padStart(7, '0')}`
-            : connection.supplierCompany?.uniqueId || `C${connection.supplierCompanyId.toString().padStart(7, '0')}`;
+            ? connection.customerCompany?.uniqueId || `A${connection.customerCompanyId.toString().padStart(7, '0')}`
+            : connection.supplierCompany?.uniqueId || `A${connection.supplierCompanyId.toString().padStart(7, '0')}`;
           
           // Fetch compliance data for this company
           try {
