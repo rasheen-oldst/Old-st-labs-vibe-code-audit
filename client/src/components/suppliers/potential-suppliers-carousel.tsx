@@ -3,10 +3,11 @@ import { EmblaCarouselType, EmblaOptionsType } from 'embla-carousel';
 import useEmblaCarousel from 'embla-carousel-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Building, MapPin, User2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { Building, MapPin, User2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 
 type Company = {
   id: number;
@@ -94,11 +95,12 @@ export function PotentialSuppliersCarousel({
 
   // Create mutation for sending connection requests
   const sendConnectionRequest = useMutation({
-    mutationFn: async (supplierUniqueId: string) => {
-      const response = await apiRequest("POST", "/api/supplier-connections", {
-        supplierUniqueId,
-        // We don't need to send name and email as we're using the current user's info
-        message: "I'd like to connect with your organization."
+    mutationFn: async (supplierCompanyId: number) => {
+      const response = await apiRequest("POST", "/api/customer-connections", {
+        // The current user's company wants to be a customer of the supplier
+        supplierCompanyId,
+        customerCompanyId: currentCompanyId,
+        requestMessage: "I'd like to connect with your organization as a customer."
       });
       
       if (!response.ok) {
@@ -192,12 +194,20 @@ export function PotentialSuppliersCarousel({
                           View
                         </Button>
                         <Button 
-                          variant="outline" 
+                          variant="default" 
                           size="sm" 
                           className="flex-1"
-                          onClick={() => onInvite(company.id)}
+                          onClick={() => handleInvite(company)}
+                          disabled={sendingInvite === company.id}
                         >
-                          Invite as Supplier
+                          {sendingInvite === company.id ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> 
+                              Sending...
+                            </>
+                          ) : (
+                            "Connect"
+                          )}
                         </Button>
                       </div>
                     </CardContent>

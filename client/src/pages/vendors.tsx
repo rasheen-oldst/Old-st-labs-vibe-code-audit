@@ -349,10 +349,6 @@ export default function Vendors() {
                 /* Show potential suppliers carousel only when not searching */
                 <PotentialSuppliersCarousel 
                   currentCompanyId={user?.companyId || 0}
-                  onInvite={(companyId) => {
-                    // Open the invite modal or handle the invite logic here
-                    setIsInviteModalOpen(true);
-                  }}
                 />
               )}
             </div>
