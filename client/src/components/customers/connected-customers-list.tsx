@@ -388,10 +388,13 @@ export function ConnectedCustomersList() {
                     i.type.toLowerCase().includes('professional') && i.type.toLowerCase().includes('indemnity'));
                   
                   // Process ESG and policies data
-                  const isCarbonNeutral = complianceData.esg?.isCarbonNeutral || false;
-                  const hasPrivacyPolicy = complianceData.policies.some((p: { type: string; isPublished: boolean }) => 
+                  const isCarbonNeutral = complianceData.carbonNeutral || false;
+                  
+                  // Use businessDocuments instead of policies since that's what the API returns
+                  const businessDocuments = complianceData.businessDocuments || [];
+                  const hasPrivacyPolicy = businessDocuments.some((p: { type: string; isPublished: boolean }) => 
                     p.type.toLowerCase().includes('privacy') && p.isPublished);
-                  const hasSupplyChainPolicy = complianceData.policies.some((p: { type: string; isPublished: boolean }) => 
+                  const hasSupplyChainPolicy = businessDocuments.some((p: { type: string; isPublished: boolean }) => 
                     p.type.toLowerCase().includes('supply chain') && p.isPublished);
                   
                   // Add company to compliance data map with actual compliance data
