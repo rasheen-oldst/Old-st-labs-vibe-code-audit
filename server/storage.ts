@@ -141,6 +141,7 @@ export interface IStorage {
   getCustomerConnection(id: number): Promise<CustomerConnection | undefined>;
   getCustomerConnectionsBySupplier(supplierCompanyId: number): Promise<CustomerConnection[]>;
   getCustomerConnectionsByCustomer(customerCompanyId: number): Promise<CustomerConnection[]>;
+  getCustomerConnectionByCompanies(supplierCompanyId: number, customerCompanyId: number): Promise<CustomerConnection | undefined>;
   createCustomerConnection(connection: InsertCustomerConnection): Promise<CustomerConnection>;
   updateCustomerConnection(id: number, connection: Partial<InsertCustomerConnection>): Promise<CustomerConnection | undefined>;
   deleteCustomerConnection(id: number): Promise<boolean>;
@@ -990,6 +991,14 @@ export class MemStorage implements IStorage {
     );
   }
   
+  async getCustomerConnectionByCompanies(supplierCompanyId: number, customerCompanyId: number): Promise<CustomerConnection | undefined> {
+    return Array.from(this.customerConnections.values()).find(
+      (connection) => 
+        connection.supplierCompanyId === supplierCompanyId && 
+        connection.customerCompanyId === customerCompanyId
+    );
+  }
+  
   async createCustomerConnection(insertConnection: InsertCustomerConnection): Promise<CustomerConnection> {
     const id = this.customerConnectionCurrentId++;
     const now = new Date();
@@ -1557,6 +1566,18 @@ export class DatabaseStorage implements IStorage {
     return await db.select()
       .from(customerConnections)
       .where(eq(customerConnections.customerCompanyId, customerCompanyId));
+  }
+  
+  async getCustomerConnectionByCompanies(supplierCompanyId: number, customerCompanyId: number): Promise<CustomerConnection | undefined> {
+    const [connection] = await db.select()
+      .from(customerConnections)
+      .where(
+        and(
+          eq(customerConnections.supplierCompanyId, supplierCompanyId),
+          eq(customerConnections.customerCompanyId, customerCompanyId)
+        )
+      );
+    return connection || undefined;
   }
   
   async createCustomerConnection(insertConnection: InsertCustomerConnection): Promise<CustomerConnection> {
