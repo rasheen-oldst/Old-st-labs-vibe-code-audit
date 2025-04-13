@@ -116,8 +116,9 @@ export function PotentialSuppliersCarousel({
         description: "Your connection request was sent successfully"
       });
       setSendingInvite(null);
-      // Refresh the vendors list to show updated pending status
-      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+      // Refresh the connections lists to show updated pending status
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer"] });
     },
     onError: (error: Error) => {
       toast({
@@ -132,7 +133,7 @@ export function PotentialSuppliersCarousel({
   // Handle invitation click
   const handleInvite = (company: Company) => {
     setSendingInvite(company.id);
-    sendConnectionRequest.mutate(company.uniqueId);
+    sendConnectionRequest.mutate(company.id);
   };
 
   // Avoid showing component at all if we can't get any suppliers
