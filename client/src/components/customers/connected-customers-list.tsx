@@ -587,7 +587,7 @@ export function ConnectedCustomersList() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem asChild>
-                                  <Link to={`/companies/${connection.supplierCompanyId === connection.customerCompanyId 
+                                  <Link to={`/public/companies/${connection.supplierCompanyId === connection.customerCompanyId 
                                     ? connection.customerCompany?.uniqueId
                                     : (asSupplierConnections.some(c => c.id === connection.id)
                                       ? connection.customerCompany?.uniqueId
@@ -601,7 +601,7 @@ export function ConnectedCustomersList() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
                                   <a 
-                                    href={`/companies/${connection.supplierCompanyId === connection.customerCompanyId 
+                                    href={`/public/companies/${connection.supplierCompanyId === connection.customerCompanyId 
                                       ? connection.customerCompany?.uniqueId
                                       : (asSupplierConnections.some(c => c.id === connection.id)
                                         ? connection.customerCompany?.uniqueId
