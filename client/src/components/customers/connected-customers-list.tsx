@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
-import { Building2, MoreVertical, ExternalLink, Eye, UserX, Clock, CheckCircle, XCircle, History, Info } from "lucide-react";
+import { Building2, MoreVertical, ExternalLink, Eye, UserX, Clock, CheckCircle, XCircle, History, Info, Loader2 } from "lucide-react";
 import FindCustomerModal from "@/components/modals/find-customer-modal";
 import { formatDistanceToNow, format } from "date-fns";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -419,7 +419,7 @@ export function ConnectedCustomersList() {
                           <TableCell>{formatDate(connection.createdAt)}</TableCell>
                           <TableCell>{getStatusBadge(connection.status)}</TableCell>
                           <TableCell className="text-right">
-                            {canProcessConnection(connection) && asSupplierConnections.some(c => c.id === connection.id) && (
+                            {canProcessConnection(connection) ? (
                               <div className="flex justify-end gap-2">
                                 <Button
                                   variant="outline"
@@ -427,7 +427,10 @@ export function ConnectedCustomersList() {
                                   onClick={() => handleApprove(connection)}
                                   disabled={updateConnectionMutation.isPending}
                                 >
-                                  Approve
+                                  {updateConnectionMutation.isPending && updateConnectionMutation.variables?.id === connection.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                  ) : null}
+                                  Accept
                                 </Button>
                                 <Button
                                   variant="destructive"
@@ -438,8 +441,7 @@ export function ConnectedCustomersList() {
                                   Reject
                                 </Button>
                               </div>
-                            )}
-                            {!asSupplierConnections.some(c => c.id === connection.id) && (
+                            ) : (
                               <span className="text-sm text-neutral-500">Awaiting response</span>
                             )}
                           </TableCell>
