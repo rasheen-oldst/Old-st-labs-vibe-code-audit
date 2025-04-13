@@ -535,7 +535,7 @@ export function ConnectedCustomersList() {
                     </TableHeader>
                     <TableBody>
                       {[
-                        ...asSupplierConnections.filter(c => c.status !== "pending")
+                        ...asCustomerConnections.filter(c => c.status !== "pending")
                       ].map((connection) => (
                         <TableRow key={connection.id}>
                           <TableCell className="font-medium">
