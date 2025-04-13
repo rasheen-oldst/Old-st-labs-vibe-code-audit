@@ -532,8 +532,26 @@ export function ConnectedCustomersList() {
                     (privacyPolicy?.statusDate === 'current' || privacyPolicy?.statusDate === 'in date');
                   
                   // Supply Chain Policy: GREEN if in date AND published, GREY if not
-                  const hasSupplyChainPolicy = supplyChainPolicy?.status === 'Published' && 
-                    (supplyChainPolicy?.statusDate === 'current' || supplyChainPolicy?.statusDate === 'in date');
+                  // Add much more detailed logging for supply chain policy
+                  console.log(`SUPPLY CHAIN POLICY RAW DATA for ${companyToShow.name}:`, {
+                    found: !!supplyChainPolicy,
+                    title: supplyChainPolicy?.title,
+                    status: supplyChainPolicy?.status,
+                    statusDate: supplyChainPolicy?.statusDate,
+                    publishedAt: supplyChainPolicy?.publishedAt,
+                  });
+                  
+                  // Ensure consistency of condition with compliance-status.tsx
+                  const supplyChainPublished = supplyChainPolicy?.status === 'Published';
+                  const supplyChainInDate = supplyChainPolicy?.statusDate === 'current' || 
+                                          supplyChainPolicy?.statusDate === 'in date';
+                  const hasSupplyChainPolicy = supplyChainPublished && supplyChainInDate;
+                  
+                  console.log(`Supply Chain Policy status checks for ${companyToShow.name}:`, {
+                    published: supplyChainPublished,
+                    inDate: supplyChainInDate,
+                    available: hasSupplyChainPolicy
+                  });
                   
                   console.log(`Policy check for ${companyToShow.name}:`, { 
                     privacyPolicy: privacyPolicy?.title, 
@@ -548,7 +566,11 @@ export function ConnectedCustomersList() {
                   
                   // Process carbon neutral status using the same logic as compliance-status.tsx
                   // Returns 'current' for green, 'none' for grey
-                  const carbonNeutralStatus = isCarbonNeutral ? 'current' : 'none';
+                  // Use strict equality check to match compliance-status.tsx behavior
+                  console.log(`Carbon neutral RAW value: ${complianceData.carbonNeutral}, TYPE: ${typeof complianceData.carbonNeutral}`);
+                  const isCarbonNeutralStrict = complianceData.carbonNeutral === true;
+                  console.log(`Carbon neutral STRICT equality check: ${isCarbonNeutralStrict}`);
+                  const carbonNeutralStatus = isCarbonNeutralStrict ? 'current' : 'none';
                   
                   // Process policy statuses using the same logic as compliance-status.tsx
                   // Returns 'current' for green (available), 'none' for grey (not available)
@@ -564,7 +586,7 @@ export function ConnectedCustomersList() {
                     iso14001: getComplianceStatus(iso14001Cert),
                     carbonNeutral: { 
                       status: statusToColor(carbonNeutralStatus) as StatusColor, 
-                      tooltip: isCarbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral'
+                      tooltip: isCarbonNeutralStrict ? 'Carbon Neutral' : 'Not Carbon Neutral'
                     },
                     publicLiability: getInsuranceStatus(publicLiabilityIns, 'public'),
                     professionalIndemnity: getInsuranceStatus(professionalIndemnityIns, 'professional'),
