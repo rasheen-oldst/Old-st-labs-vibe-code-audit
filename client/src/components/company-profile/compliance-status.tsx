@@ -85,23 +85,47 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
+  
+  // ADDED: Fetch compliance data directly from the compliance API endpoint
+  // This is the same endpoint used by connected-customers-list.tsx
+  const { data: complianceData } = useQuery<any>({
+    queryKey: [`/api/public/companies/${companyUniqueId}/compliance`],
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
+  
+  // Log the compliance data for debugging
+  React.useEffect(() => {
+    if (complianceData) {
+      console.log("Compliance data from API for public profile:", complianceData);
+    }
+  }, [complianceData]);
 
   // Simple function to determine status of each item
   const getComplianceStatus = (type: string, key: string) => {
     // CARBON NEUTRAL STATUS
     // Completely isolated from all other logic
     if (type === 'company' && key === 'isCarbonNeutral') {
-      // Ultra-direct approach
-      // Extract the value from the object with ?. to handle undefined safely
-      const carbonValue = company?.is_carbon_neutral;
+      // Extract the value directly from the data - use carbonNeutral value from compliance data API
+      // or fallback to company.is_carbon_neutral from company API
+      let carbonValue;
+      if (typeof complianceData?.carbonNeutral === 'boolean') {
+        // Use compliance data if available - IMPORTANT match with connected-customers-list.tsx
+        carbonValue = complianceData.carbonNeutral;
+      } else {
+        // Fallback to company data
+        carbonValue = company?.is_carbon_neutral;
+      }
       
       // Use === true to force a true boolean check, not truthy/falsy
+      // IMPORTANT: This exactly matches the connected-customers-list.tsx implementation
       const isChecked = carbonValue === true;
       
       // Log values for debugging
       console.log(`CARBON NEUTRAL: [${company?.uniqueId}]`, 
         `Raw value: [${String(carbonValue)}]`, 
         `Type: [${typeof carbonValue}]`, 
+        `Source: ${typeof complianceData?.carbonNeutral === 'boolean' ? 'compliance API' : 'company API'}`,
         `Status: [${isChecked ? 'CHECKED/GREEN' : 'NOT CHECKED/GREY'}]`
       );
       
@@ -246,6 +270,34 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
         d.title?.toLowerCase().includes(key.toLowerCase())
       );
       
+      // IMPORTANT: This function exactly matches isPolicyActive in connected-customers-list.tsx
+      const isPolicyActive = (policy: any): boolean => {
+        if (!policy) return false;
+        
+        // 1. Check if published
+        const isPublished = policy.status === 'Published';
+        if (!isPublished) return false;
+        
+        // 2. Check if current status date
+        const hasCurrentStatusDate = 
+          policy.statusDate === 'current' || 
+          policy.statusDate === 'in date';
+        
+        // 3. Check publish date (backup check if no status date)
+        let isRecentlyPublished = false;
+        if (policy.publishedAt) {
+          const publishDate = new Date(policy.publishedAt);
+          const today = new Date();
+          if (!isNaN(publishDate.getTime())) {
+            const daysSincePublished = Math.ceil((today.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24));
+            isRecentlyPublished = daysSincePublished <= 365; // Within last year
+          }
+        }
+        
+        // Return true if either condition is met
+        return hasCurrentStatusDate || isRecentlyPublished;
+      };
+      
       // If no document found, return 'none' (grey indicator)
       if (!doc) {
         console.log(`No ${key} document found - marking as NONE/GREY`);
@@ -259,42 +311,25 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
         publishDate: doc.publishedAt
       });
       
-      // For a document to be "current" (green), it must be:
-      // 1. Published status
-      // 2. Also have a current statusDate OR be published within the last year
-      const isPublished = doc.status === 'Published';
+      // Use the exact same policy active check as in ConnectedCustomersList
+      const isActive = isPolicyActive(doc);
       
-      if (!isPublished) {
-        console.log(`${key} document not published - marking as NONE/GREY`);
+      console.log(`${key} document activity check:`, {
+        title: doc.title,
+        isActive: isActive,
+        status: doc.status,
+        statusDate: doc.statusDate,
+        isPublished: doc.status === 'Published',
+        hasCurrentStatusDate: doc.statusDate === 'current' || doc.statusDate === 'in date'
+      });
+      
+      if (isActive) {
+        console.log(`${key} document is active - marking as CURRENT/GREEN`);
+        return 'current';
+      } else {
+        console.log(`${key} document is not active - marking as NONE/GREY`);
         return 'none';
       }
-      
-      // Check if statusDate is current
-      const hasCurrentStatusDate = 
-        doc.statusDate === 'current' || 
-        doc.statusDate === 'in date';
-      
-      // Check if published recently (within 1 year)
-      let isRecentlyPublished = false;
-      if (doc.publishedAt) {
-        const publishDate = new Date(doc.publishedAt);
-        const today = new Date();
-        if (!isNaN(publishDate.getTime())) {
-          const daysSincePublished = Math.ceil((today.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24));
-          isRecentlyPublished = daysSincePublished <= 365; // Within last year
-          console.log(`${key} document published ${daysSincePublished} days ago`);
-        }
-      }
-      
-      // Only mark as current if either condition is met
-      if (hasCurrentStatusDate || isRecentlyPublished) {
-        console.log(`${key} document is current and published - marking as CURRENT/GREEN`);
-        return 'current';
-      }
-      
-      // Otherwise, it's published but not current
-      console.log(`${key} document is published but not current - marking as NONE/GREY`);
-      return 'none';
     }
     
     return 'none';
