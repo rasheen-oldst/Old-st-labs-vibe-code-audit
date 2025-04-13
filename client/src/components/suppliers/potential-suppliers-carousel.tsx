@@ -96,9 +96,10 @@ export function PotentialSuppliersCarousel({
   // Create mutation for sending connection requests
   const sendConnectionRequest = useMutation({
     mutationFn: async (supplierCompanyId: number) => {
+      // In this case, the supplier is the company we're connecting with
+      // and we (currentCompanyId) are the customer
       const response = await apiRequest("POST", "/api/customer-connections", {
-        // The current user's company wants to be a customer of the supplier
-        supplierCompanyId,
+        supplierCompanyId: supplierCompanyId,
         customerCompanyId: currentCompanyId,
         requestMessage: "I'd like to connect with your organization as a customer."
       });

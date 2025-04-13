@@ -2524,6 +2524,44 @@ Keep the content professional, clear, and concise.
         return res.status(403).json({ message: "Forbidden: You can only create connections involving your company" });
       }
       
+      // Check if connection already exists
+      const existingConnection = await storage.getCustomerConnectionByCompanies(
+        connectionData.supplierCompanyId, 
+        connectionData.customerCompanyId
+      );
+      
+      if (existingConnection) {
+        // If connection exists but was rejected, allow to reconnect
+        if (existingConnection.status === "rejected") {
+          // Update existing rejected connection to pending
+          const updatedConnection = await storage.updateCustomerConnection(existingConnection.id, {
+            status: "pending",
+            requestMessage: connectionData.requestMessage,
+            requestedBy: req.user.id,
+            processedBy: null,
+            processedAt: null,
+            updatedAt: new Date()
+          });
+          
+          await storage.createActivity({
+            userId: req.user.id,
+            action: "updated",
+            details: "Re-requested customer connection",
+            entityType: "customer_connection",
+            entityId: updatedConnection.id
+          });
+          
+          return res.status(200).json(updatedConnection);
+        }
+        
+        // Return the existing connection with appropriate message
+        return res.status(200).json({
+          ...existingConnection,
+          message: `Connection request already ${existingConnection.status}`
+        });
+      }
+      
+      // Create new connection
       const connection = await storage.createCustomerConnection(connectionData);
       
       // Log activity
