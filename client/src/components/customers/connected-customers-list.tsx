@@ -267,11 +267,8 @@ export function ConnectedCustomersList() {
   useEffect(() => {
     if (isLoadingAsSupplier || isLoadingAsCustomer) return;
 
-    // Get all approved connections
-    const approvedConnections = [
-      ...asSupplierConnections.filter(c => c.status === "approved"),
-      ...asCustomerConnections.filter(c => c.status === "approved")
-    ];
+    // Get all approved connections where we are the supplier (these are our customers)
+    const approvedConnections = asSupplierConnections.filter(c => c.status === "approved");
     
     // Create a map to store compliance data by company ID
     const complianceDataMap = new Map<number, CustomerComplianceData>();
@@ -280,20 +277,15 @@ export function ConnectedCustomersList() {
     const fetchComplianceData = async () => {
       try {
         for (const connection of approvedConnections) {
-          // Determine which company ID to use
-          const companyId = asSupplierConnections.some(c => c.id === connection.id)
-            ? connection.customerCompanyId
-            : connection.supplierCompanyId;
+          // Since we're filtering only for connections where we are the supplier,
+          // the customer is always the other company
+          const companyId = connection.customerCompanyId;
             
-          // Get the connected company's name - since we have enhanced the API, we should now have real company data
-          const name = asSupplierConnections.some(c => c.id === connection.id)
-            ? connection.customerCompany?.name || `Customer ${connection.customerCompanyId}`
-            : connection.supplierCompany?.name || `Supplier ${connection.supplierCompanyId}`;
+          // Get the connected company's name
+          const name = connection.customerCompany?.name || `Customer ${connection.customerCompanyId}`;
           
-          // Get the connected company's uniqueId - always use A format
-          const uniqueId = asSupplierConnections.some(c => c.id === connection.id)
-            ? connection.customerCompany?.uniqueId || `A${connection.customerCompanyId.toString().padStart(7, '0')}`
-            : connection.supplierCompany?.uniqueId || `A${connection.supplierCompanyId.toString().padStart(7, '0')}`;
+          // Get the connected company's uniqueId
+          const uniqueId = connection.customerCompany?.uniqueId || `A${connection.customerCompanyId.toString().padStart(7, '0')}`;
           
           // Fetch compliance data for this company
           try {

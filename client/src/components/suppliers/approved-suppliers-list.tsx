@@ -78,8 +78,10 @@ export default function ApprovedSuppliersList() {
     const fetchComplianceData = async () => {
       try {
         for (const connection of approvedConnections) {
+          // For connections where we are the customer, the supplier is the other company
           if (!connection.supplierCompany) continue;
           
+          // When we are the customer, the supplierCompanyId is the ID of the supplier company
           const companyId = connection.supplierCompanyId;
           const name = connection.supplierCompany?.name || `Supplier ${companyId}`;
           const uniqueId = connection.supplierCompany?.uniqueId || `A${companyId.toString().padStart(7, '0')}`;
