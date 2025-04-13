@@ -230,12 +230,12 @@ export function ConnectedCustomersList() {
     if (certification.status) {
       console.log(`Using database status for certification: ${certification.type} -> ${certification.status}`);
       
-      // Map database status values to UI status values
-      if (certification.status === 'expired') {
+      // Map database status values to UI status values exactly as per rules
+      if (certification.status.toLowerCase() === 'expired') {
         return { status: 'red' as const, tooltip: 'Expired' };
-      } else if (certification.status === 'renewal_due') {
+      } else if (certification.status.toLowerCase() === 'renewal_due' || certification.status.toLowerCase() === 'renewal due') {
         return { status: 'amber' as const, tooltip: 'Renewal Due' };
-      } else if (certification.status === 'current') {
+      } else if (certification.status.toLowerCase() === 'current' || certification.status.toLowerCase() === 'in date') {
         return { status: 'green' as const, tooltip: 'Valid' };
       } else {
         // Any other status we don't recognize
@@ -257,75 +257,88 @@ export function ConnectedCustomersList() {
     if (daysUntilExpiry < 0) {
       return { 
         status: 'red' as const, 
-        tooltip: `Expired ${Math.abs(daysUntilExpiry)} days ago` 
+        tooltip: `Expired` 
       };
     }
     
     if (daysUntilExpiry <= 90) {
       return { 
         status: 'amber' as const, 
-        tooltip: `Expiring soon (${daysUntilExpiry} days remaining)` 
+        tooltip: `Renewal Due` 
       };
     }
     
     return { 
       status: 'green' as const, 
-      tooltip: `Valid (expires in ${daysUntilExpiry} days)` 
+      tooltip: `Valid` 
     };
   };
   
   // Helper function to determine insurance compliance status
-  const getInsuranceStatus = (insurance: any) => {
+  const getInsuranceStatus = (insurance: any, type: 'public' | 'professional') => {
     // If no insurance found at all
     if (!insurance) {
-      return { status: 'grey' as const, tooltip: 'Not available' };
+      // According to rules, we should show RED if there's no insurance for liability types
+      return { 
+        status: 'red' as const, 
+        tooltip: `No ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
+      };
     }
     
     // Check for database status first - we want to use this value if available
     if (insurance.status) {
       console.log(`Using database status for insurance: ${insurance.type} -> ${insurance.status}`);
       
-      // Map database status values to UI status values
-      if (insurance.status === 'expired') {
+      // Map database status values to UI status values exactly as per the rules
+      if (insurance.status.toLowerCase() === 'expired') {
         return { status: 'red' as const, tooltip: 'Expired' };
-      } else if (insurance.status === 'renewal_due') {
+      } else if (insurance.status.toLowerCase() === 'renewal_due' || insurance.status.toLowerCase() === 'renewal due') {
         return { status: 'amber' as const, tooltip: 'Renewal Due' };
-      } else if (insurance.status === 'current') {
+      } else if (insurance.status.toLowerCase() === 'current' || insurance.status.toLowerCase() === 'in date') {
         return { status: 'green' as const, tooltip: 'Valid' };
       } else {
-        // Any other status we don't recognize
-        return { status: 'grey' as const, tooltip: insurance.status || 'Status unknown' };
+        // Any other status would be treated as not having insurance
+        return { 
+          status: 'red' as const, 
+          tooltip: `Invalid ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
+        };
       }
     }
     
     // If we don't have a status, try to calculate from expiry date
     if (!insurance.expiryDate) {
-      return { status: 'grey' as const, tooltip: 'No expiry date available' };
+      return { 
+        status: 'red' as const, 
+        tooltip: `No Expiry Date for ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
+      };
     }
     
     const daysUntilExpiry = getDaysUntilExpiry(new Date(insurance.expiryDate));
     
     if (daysUntilExpiry === null) {
-      return { status: 'grey' as const, tooltip: 'Invalid expiry date' };
+      return { 
+        status: 'red' as const, 
+        tooltip: `Invalid Expiry Date for ${type === 'public' ? 'Public Liability' : 'Professional Indemnity'} Insurance` 
+      };
     }
     
     if (daysUntilExpiry < 0) {
       return { 
         status: 'red' as const, 
-        tooltip: `Expired ${Math.abs(daysUntilExpiry)} days ago` 
+        tooltip: `Expired Insurance` 
       };
     }
     
     if (daysUntilExpiry <= 30) {
       return { 
         status: 'amber' as const, 
-        tooltip: `Expiring soon (${daysUntilExpiry} days remaining)` 
+        tooltip: `Renewal Due` 
       };
     }
     
     return { 
       status: 'green' as const, 
-      tooltip: `Valid (expires in ${daysUntilExpiry} days)` 
+      tooltip: `Valid Insurance` 
     };
   };
 
@@ -414,10 +427,14 @@ export function ConnectedCustomersList() {
                   console.log("Compliance data received:", complianceData);
                   
                   // Process certifications (ISO)
+                  // Find both ISO certifications
                   const iso9001Cert = complianceData.certifications.find((c: { type: string }) => 
                     c.type.toLowerCase().includes('iso') && c.type.includes('9001'));
                   const iso14001Cert = complianceData.certifications.find((c: { type: string }) => 
                     c.type.toLowerCase().includes('iso') && c.type.includes('14001'));
+                  
+                  console.log(`ISO 9001 certification for ${companyToShow.name}:`, iso9001Cert);
+                  console.log(`ISO 14001 certification for ${companyToShow.name}:`, iso14001Cert);
                   
                   // Process insurance data
                   const publicLiabilityIns = complianceData.insurances.find((i: { type: string }) => 
@@ -425,8 +442,10 @@ export function ConnectedCustomersList() {
                   const professionalIndemnityIns = complianceData.insurances.find((i: { type: string }) => 
                     i.type.toLowerCase().includes('professional') && i.type.toLowerCase().includes('indemnity'));
                   
-                  // Process ESG and policies data
-                  // Explicitly check for exact Boolean true value as per your requirement
+                  console.log(`Public Liability insurance for ${companyToShow.name}:`, publicLiabilityIns);
+                  console.log(`Professional Indemnity insurance for ${companyToShow.name}:`, professionalIndemnityIns);
+                  
+                  // Process ESG data - Carbon Neutral is a boolean flag
                   const isCarbonNeutral = complianceData.carbonNeutral === true;
                   console.log(`Carbon neutral value for ${companyToShow.name}: ${complianceData.carbonNeutral} (${typeof complianceData.carbonNeutral})`);
                   
@@ -437,15 +456,24 @@ export function ConnectedCustomersList() {
                   const supplyChainPolicy = businessDocuments.find((p: any) => 
                     p.title?.toLowerCase().includes('supply chain'));
                   
-                  // Check if policies are published
-                  const hasPrivacyPolicy = privacyPolicy?.status?.toLowerCase() === 'published';
-                  const hasSupplyChainPolicy = supplyChainPolicy?.status?.toLowerCase() === 'published';
+                  // Check if policies are published and in date according to rules
+                  // Privacy Policy: GREEN if in date AND published, GREY if not
+                  const hasPrivacyPolicy = privacyPolicy?.status === 'Published' && 
+                    (privacyPolicy?.statusDate === 'current' || privacyPolicy?.statusDate === 'in date');
+                  
+                  // Supply Chain Policy: GREEN if in date AND published, GREY if not
+                  const hasSupplyChainPolicy = supplyChainPolicy?.status === 'Published' && 
+                    (supplyChainPolicy?.statusDate === 'current' || supplyChainPolicy?.statusDate === 'in date');
                   
                   console.log(`Policy check for ${companyToShow.name}:`, { 
                     privacyPolicy: privacyPolicy?.title, 
                     privacyStatus: privacyPolicy?.status,
+                    privacyStatusDate: privacyPolicy?.statusDate,
+                    privacyIsPublished: hasPrivacyPolicy,
                     supplyChainPolicy: supplyChainPolicy?.title,
-                    supplyChainStatus: supplyChainPolicy?.status
+                    supplyChainStatus: supplyChainPolicy?.status,
+                    supplyChainStatusDate: supplyChainPolicy?.statusDate,
+                    supplyChainIsPublished: hasSupplyChainPolicy,
                   });
                   
                   // Add company to compliance data map with actual compliance data
@@ -458,8 +486,8 @@ export function ConnectedCustomersList() {
                     carbonNeutral: isCarbonNeutral 
                       ? { status: 'green', tooltip: 'Carbon Neutral' }
                       : { status: 'grey', tooltip: 'Not Carbon Neutral' },
-                    publicLiability: getInsuranceStatus(publicLiabilityIns),
-                    professionalIndemnity: getInsuranceStatus(professionalIndemnityIns),
+                    publicLiability: getInsuranceStatus(publicLiabilityIns, 'public'),
+                    professionalIndemnity: getInsuranceStatus(professionalIndemnityIns, 'professional'),
                     privacyPolicy: hasPrivacyPolicy
                       ? { status: 'green', tooltip: 'Privacy Policy Available' }
                       : { status: 'grey', tooltip: 'Privacy Policy Not Available' },
@@ -480,8 +508,8 @@ export function ConnectedCustomersList() {
                     iso9001: { status: 'grey', tooltip: 'Data not available' },
                     iso14001: { status: 'grey', tooltip: 'Data not available' },
                     carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                    publicLiability: { status: 'grey', tooltip: 'Data not available' },
-                    professionalIndemnity: { status: 'grey', tooltip: 'Data not available' },
+                    publicLiability: { status: 'red', tooltip: 'No Public Liability Insurance' },
+                    professionalIndemnity: { status: 'red', tooltip: 'No Professional Indemnity Insurance' },
                     privacyPolicy: { status: 'grey', tooltip: 'Data not available' },
                     supplyChainPolicy: { status: 'grey', tooltip: 'Data not available' }
                   });
@@ -496,8 +524,8 @@ export function ConnectedCustomersList() {
                   iso9001: { status: 'grey', tooltip: 'Not available' },
                   iso14001: { status: 'grey', tooltip: 'Not available' },
                   carbonNeutral: { status: 'grey', tooltip: 'Information not available' },
-                  publicLiability: { status: 'grey', tooltip: 'Not available' },
-                  professionalIndemnity: { status: 'grey', tooltip: 'Not available' },
+                  publicLiability: { status: 'red', tooltip: 'No Public Liability Insurance' },
+                  professionalIndemnity: { status: 'red', tooltip: 'No Professional Indemnity Insurance' },
                   privacyPolicy: { status: 'grey', tooltip: 'Not available' },
                   supplyChainPolicy: { status: 'grey', tooltip: 'Not available' }
                 });
