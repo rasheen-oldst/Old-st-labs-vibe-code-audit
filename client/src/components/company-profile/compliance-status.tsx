@@ -109,32 +109,162 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
       return isChecked ? 'current' : 'none';
     }
     
-    // ISO Certifications
+    // ISO Certifications - Updated rules:
+    // - Green if valid
+    // - Amber if expiring within 90 days (3 months)
+    // - Red if expired
+    // - Grey if none available
     if (type === 'certification') {
       const cert = certifications.find(c => c.type.includes(key));
-      return cert ? cert.status : 'none';
+      
+      // If no certification found, return 'none' (grey indicator)
+      if (!cert) {
+        console.log(`No ${key} certification found - marking as NONE/GREY`);
+        return 'none';
+      }
+      
+      // If we have a status field directly from database, use that
+      if (cert.status) {
+        console.log(`Using database status for ${key} certification: ${cert.status}`);
+        return cert.status;
+      }
+      
+      // If no status but we have an expiry date, calculate status based on expiry
+      if (cert.expiryDate) {
+        const expiryDate = new Date(cert.expiryDate);
+        const today = new Date();
+        
+        // Validate date object
+        if (isNaN(expiryDate.getTime())) {
+          console.log(`Invalid expiry date for ${key} certification - marking as NONE/GREY`);
+          return 'none';
+        }
+        
+        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        console.log(`${key} certification expires in ${daysUntilExpiry} days`);
+        
+        if (daysUntilExpiry < 0) {
+          return 'expired';
+        }
+        
+        if (daysUntilExpiry <= 90) { // 3 months warning period for certifications
+          return 'renewal_due';
+        }
+        
+        return 'current';
+      }
+      
+      // Default to none if we can't determine status
+      return 'none';
     }
     
-    // Insurance
+    // Insurance - Updated rules:
+    // - Green if valid
+    // - Amber if expiring within 30 days
+    // - Red if expired or not available
     if (type === 'insurance') {
       const insurance = insurances.find(i => 
         i.type.toLowerCase().includes(key.toLowerCase())
       );
-      return insurance ? insurance.status : 'expired';
+      
+      // If no insurance found, show as expired/red (according to updated business rule)
+      if (!insurance) {
+        console.log(`No ${key} insurance found - marking as EXPIRED/RED`);
+        return 'expired';
+      }
+      
+      // First check the status field (explicit status from database)
+      if (insurance.status) {
+        console.log(`Using database status for ${key} insurance: ${insurance.status}`);
+        return insurance.status;
+      }
+      
+      // If we don't have a status, check expiry date
+      if (!insurance.expiryDate) {
+        console.log(`No expiry date for ${key} insurance - marking as EXPIRED/RED`);
+        return 'expired';
+      }
+      
+      // Calculate days until expiry
+      const expiryDate = new Date(insurance.expiryDate);
+      const today = new Date();
+      
+      // Validate date objects
+      if (isNaN(expiryDate.getTime())) {
+        console.log(`Invalid expiry date for ${key} insurance - marking as EXPIRED/RED`);
+        return 'expired';
+      }
+      
+      const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      console.log(`${key} insurance expires in ${daysUntilExpiry} days`);
+      
+      if (daysUntilExpiry < 0) {
+        return 'expired';
+      }
+      
+      if (daysUntilExpiry <= 30) {
+        return 'renewal_due';
+      }
+      
+      return 'current';
     }
     
-    // Policy documents
+    // Policy documents - Updated rules:
+    // - GREEN if published AND in date/current
+    // - GREY if not published, draft, archived, or not available
     if (type === 'document') {
       const doc = businessDocuments.find(d => 
         d.title?.toLowerCase().includes(key.toLowerCase())
       );
       
-      if (!doc) return 'none';
+      // If no document found, return 'none' (grey indicator)
+      if (!doc) {
+        console.log(`No ${key} document found - marking as NONE/GREY`);
+        return 'none';
+      }
       
-      if (doc.status === 'Published') return 'current';
-      if (doc.status === 'Draft') return 'renewal_due';
-      if (doc.status === 'Archived') return 'expired';
+      console.log(`${key} document status check:`, {
+        title: doc.title,
+        status: doc.status,
+        statusDate: doc.statusDate,
+        publishDate: doc.publishedAt
+      });
       
+      // For a document to be "current" (green), it must be:
+      // 1. Published status
+      // 2. Also have a current statusDate OR be published within the last year
+      const isPublished = doc.status === 'Published';
+      
+      if (!isPublished) {
+        console.log(`${key} document not published - marking as NONE/GREY`);
+        return 'none';
+      }
+      
+      // Check if statusDate is current
+      const hasCurrentStatusDate = 
+        doc.statusDate === 'current' || 
+        doc.statusDate === 'in date';
+      
+      // Check if published recently (within 1 year)
+      let isRecentlyPublished = false;
+      if (doc.publishedAt) {
+        const publishDate = new Date(doc.publishedAt);
+        const today = new Date();
+        if (!isNaN(publishDate.getTime())) {
+          const daysSincePublished = Math.ceil((today.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24));
+          isRecentlyPublished = daysSincePublished <= 365; // Within last year
+          console.log(`${key} document published ${daysSincePublished} days ago`);
+        }
+      }
+      
+      // Only mark as current if either condition is met
+      if (hasCurrentStatusDate || isRecentlyPublished) {
+        console.log(`${key} document is current and published - marking as CURRENT/GREEN`);
+        return 'current';
+      }
+      
+      // Otherwise, it's published but not current
+      console.log(`${key} document is published but not current - marking as NONE/GREY`);
       return 'none';
     }
     
