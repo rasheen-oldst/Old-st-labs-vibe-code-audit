@@ -198,13 +198,13 @@ export function ConnectedCustomersList() {
     id: number;
     name: string;
     uniqueId: string;
-    iso9001: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
-    iso14001: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
-    carbonNeutral: { status: 'green' | 'grey'; tooltip: string; };
-    publicLiability: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
-    professionalIndemnity: { status: 'green' | 'amber' | 'red' | 'grey'; tooltip: string; };
-    privacyPolicy: { status: 'green' | 'grey'; tooltip: string; };
-    supplyChainPolicy: { status: 'green' | 'grey'; tooltip: string; };
+    iso9001: { status: StatusColor; tooltip: string; };
+    iso14001: { status: StatusColor; tooltip: string; };
+    carbonNeutral: { status: StatusColor; tooltip: string; };
+    publicLiability: { status: StatusColor; tooltip: string; };
+    professionalIndemnity: { status: StatusColor; tooltip: string; };
+    privacyPolicy: { status: StatusColor; tooltip: string; };
+    supplyChainPolicy: { status: StatusColor; tooltip: string; };
   }
 
   // State for customer compliance data
@@ -563,13 +563,13 @@ export function ConnectedCustomersList() {
                     iso9001: getComplianceStatus(iso9001Cert),
                     iso14001: getComplianceStatus(iso14001Cert),
                     carbonNeutral: { 
-                      status: statusToColor(carbonNeutralStatus), 
+                      status: statusToColor(carbonNeutralStatus) as StatusColor, 
                       tooltip: isCarbonNeutral ? 'Carbon Neutral' : 'Not Carbon Neutral'
                     },
                     publicLiability: getInsuranceStatus(publicLiabilityIns, 'public'),
                     professionalIndemnity: getInsuranceStatus(professionalIndemnityIns, 'professional'),
                     privacyPolicy: { 
-                      status: statusToColor(privacyPolicyStatus), 
+                      status: statusToColor(privacyPolicyStatus) as StatusColor, 
                       tooltip: hasPrivacyPolicy ? 'Privacy Policy Available' : 'Privacy Policy Not Available'
                     },
                     supplyChainPolicy: { 
