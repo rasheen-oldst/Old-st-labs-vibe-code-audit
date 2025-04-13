@@ -285,10 +285,10 @@ export function ConnectedCustomersList() {
             ? connection.customerCompanyId
             : connection.supplierCompanyId;
             
-          // Get the connected company's name
+          // Get the connected company's name - since we have enhanced the API, we should now have real company data
           const name = asSupplierConnections.some(c => c.id === connection.id)
-            ? connection.customerCompany?.name || "Unknown"
-            : connection.supplierCompany?.name || "Unknown";
+            ? connection.customerCompany?.name || `Customer ${connection.customerCompanyId}`
+            : connection.supplierCompany?.name || `Supplier ${connection.supplierCompanyId}`;
           
           // Get the connected company's uniqueId - always use A format
           const uniqueId = asSupplierConnections.some(c => c.id === connection.id)

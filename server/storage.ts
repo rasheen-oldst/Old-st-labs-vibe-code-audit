@@ -1550,22 +1550,106 @@ export class DatabaseStorage implements IStorage {
   
   // Customer Connection methods
   async getCustomerConnection(id: number): Promise<CustomerConnection | undefined> {
-    const [connection] = await db.select()
-      .from(customerConnections)
-      .where(eq(customerConnections.id, id));
-    return connection || undefined;
+    // First retrieve the connection
+    const [conn] = await db.select().from(customerConnections).where(eq(customerConnections.id, id));
+    if (!conn) return undefined;
+    
+    // Then get the supplier company
+    const [supplierCompany] = await db.select({
+      id: companies.id,
+      name: companies.name,
+      uniqueId: companies.uniqueId
+    })
+    .from(companies)
+    .where(eq(companies.id, conn.supplierCompanyId));
+    
+    // Then get the customer company
+    const [customerCompany] = await db.select({
+      id: companies.id,
+      name: companies.name,
+      uniqueId: companies.uniqueId
+    })
+    .from(companies)
+    .where(eq(companies.id, conn.customerCompanyId));
+    
+    // Combine the results
+    const connection = {
+      ...conn,
+      supplierCompany,
+      customerCompany
+    };
+    
+    return connection;
   }
   
   async getCustomerConnectionsBySupplier(supplierCompanyId: number): Promise<CustomerConnection[]> {
-    return await db.select()
-      .from(customerConnections)
+    // First get all connections
+    const connections = await db.select().from(customerConnections)
       .where(eq(customerConnections.supplierCompanyId, supplierCompanyId));
+    
+    // For each connection, get the company information
+    const result = await Promise.all(connections.map(async (conn) => {
+      // Get supplier company
+      const [supplierCompany] = await db.select({
+        id: companies.id,
+        name: companies.name,
+        uniqueId: companies.uniqueId
+      })
+      .from(companies)
+      .where(eq(companies.id, conn.supplierCompanyId));
+      
+      // Get customer company
+      const [customerCompany] = await db.select({
+        id: companies.id,
+        name: companies.name,
+        uniqueId: companies.uniqueId
+      })
+      .from(companies)
+      .where(eq(companies.id, conn.customerCompanyId));
+      
+      return {
+        ...conn,
+        supplierCompany,
+        customerCompany
+      };
+    }));
+    
+    return result;
   }
   
   async getCustomerConnectionsByCustomer(customerCompanyId: number): Promise<CustomerConnection[]> {
-    return await db.select()
-      .from(customerConnections)
+    // First get all connections
+    const connections = await db.select().from(customerConnections)
       .where(eq(customerConnections.customerCompanyId, customerCompanyId));
+    
+    // For each connection, get the company information
+    const result = await Promise.all(connections.map(async (conn) => {
+      // Get supplier company
+      const [supplierCompany] = await db.select({
+        id: companies.id,
+        name: companies.name,
+        uniqueId: companies.uniqueId
+      })
+      .from(companies)
+      .where(eq(companies.id, conn.supplierCompanyId));
+      
+      // Get customer company
+      const [customerCompany] = await db.select({
+        id: companies.id,
+        name: companies.name,
+        uniqueId: companies.uniqueId
+      })
+      .from(companies)
+      .where(eq(companies.id, conn.customerCompanyId));
+      
+      return {
+        ...conn,
+        supplierCompany,
+        customerCompany
+      };
+    }));
+    
+    return result;
   }
   
   async getCustomerConnectionByCompanies(supplierCompanyId: number, customerCompanyId: number): Promise<CustomerConnection | undefined> {
