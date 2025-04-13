@@ -9,46 +9,61 @@ import { useState } from "react";
 import { ImageGallery } from "@/components/company-profile/image-gallery";
 import { ComplianceStatus } from "@/components/company-profile/compliance-status";
 
-// Form for supplier request
-const SupplierRequestForm = ({ companyId }: { companyId: string }) => {
+// Form for supplier and customer connections
+const ConnectionForm = ({ companyId }: { companyId: string }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmittingSupplier, setIsSubmittingSupplier] = useState(false);
+  const [isSubmittingCustomer, setIsSubmittingCustomer] = useState(false);
   const { toast } = useToast();
   
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  // Common validation and setup function
+  const prepareSubmission = (): { customerUniqueId: string, isValid: boolean } | null => {
     if (!name || !email) {
       toast({
         title: "Missing information",
         description: "Please provide your name and email",
         variant: "destructive"
       });
-      return;
+      return null;
     }
     
+    // Default return with empty customerUniqueId
+    return { customerUniqueId: "", isValid: true };
+  };
+  
+  // Get current user's company ID (if authenticated)
+  const getCurrentUserCompany = async (): Promise<string> => {
     try {
-      setIsSubmitting(true);
-      
-      // Get current user's company ID (if authenticated)
-      let customerUniqueId = "";
-      try {
-        const userResponse = await apiRequest("GET", "/api/user");
-        if (userResponse.ok) {
-          const userData = await userResponse.json();
-          if (userData.companyId) {
-            const companyResponse = await apiRequest("GET", `/api/companies/${userData.companyId}`);
-            if (companyResponse.ok) {
-              const companyData = await companyResponse.json();
-              customerUniqueId = companyData.uniqueId;
-            }
+      const userResponse = await apiRequest("GET", "/api/user");
+      if (userResponse.ok) {
+        const userData = await userResponse.json();
+        if (userData.companyId) {
+          const companyResponse = await apiRequest("GET", `/api/companies/${userData.companyId}`);
+          if (companyResponse.ok) {
+            const companyData = await companyResponse.json();
+            return companyData.uniqueId;
           }
         }
-      } catch (error) {
-        // If not authenticated or no company found, continue with empty customerUniqueId
-        console.error("Error fetching user company:", error);
       }
+    } catch (error) {
+      console.error("Error fetching user company:", error);
+    }
+    return "";
+  };
+  
+  // Handler for supplier connection requests
+  const handleSupplierSubmit = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    
+    const preparation = prepareSubmission();
+    if (!preparation) return;
+    
+    try {
+      setIsSubmittingSupplier(true);
+      
+      // Get current user's company ID
+      const customerUniqueId = await getCurrentUserCompany();
       
       // Submit the supplier request
       const response = await apiRequest("POST", "/api/public/supplier-requests", {
@@ -81,15 +96,61 @@ const SupplierRequestForm = ({ companyId }: { companyId: string }) => {
         variant: "destructive"
       });
     } finally {
-      setIsSubmitting(false);
+      setIsSubmittingSupplier(false);
+    }
+  };
+  
+  // Handler for customer connection requests
+  const handleCustomerSubmit = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    
+    const preparation = prepareSubmission();
+    if (!preparation) return;
+    
+    try {
+      setIsSubmittingCustomer(true);
+      
+      // Get current user's company ID
+      const supplierUniqueId = await getCurrentUserCompany();
+      
+      // Submit the customer request
+      const response = await apiRequest("POST", "/api/public/supplier-requests", {
+        supplierUniqueId: supplierUniqueId,
+        customerUniqueId: companyId,
+        contactName: name,
+        contactEmail: email
+      });
+      
+      if (response.ok) {
+        toast({
+          title: "Request submitted",
+          description: "Your customer connection request has been submitted successfully"
+        });
+        setName("");
+        setEmail("");
+      } else {
+        const errorData = await response.json().catch(() => null);
+        toast({
+          title: "Error submitting request",
+          description: errorData?.message || "An unexpected error occurred",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error("Error submitting customer request:", error);
+      toast({
+        title: "Error submitting request",
+        description: "An unexpected error occurred",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmittingCustomer(false);
     }
   };
   
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <h3 className="text-lg font-medium">Become a supplier</h3>
-      <p className="text-sm text-muted-foreground">Submit your information to connect with this organization</p>
-      
+    <div className="space-y-6">
+      {/* Common input fields */}
       <div className="space-y-2">
         <label htmlFor="name" className="text-sm font-medium">
           Your Name
@@ -118,10 +179,36 @@ const SupplierRequestForm = ({ companyId }: { companyId: string }) => {
         />
       </div>
       
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Submitting..." : "Request Connection"}
-      </Button>
-    </form>
+      {/* Supplier Connection Section */}
+      <div className="pt-4 border-t border-border">
+        <h3 className="text-lg font-medium">Become a supplier</h3>
+        <p className="text-sm text-muted-foreground mt-1 mb-3">
+          Submit a connection request to join us as a supplier
+        </p>
+        <Button 
+          disabled={isSubmittingSupplier || isSubmittingCustomer}
+          className="w-full" 
+          onClick={handleSupplierSubmit}
+        >
+          {isSubmittingSupplier ? "Submitting..." : "Become our supplier"}
+        </Button>
+      </div>
+      
+      {/* Customer Connection Section */}
+      <div className="pt-4 border-t border-border">
+        <h3 className="text-lg font-medium">Become a customer</h3>
+        <p className="text-sm text-muted-foreground mt-1 mb-3">
+          Submit a connection request to join us as a customer
+        </p>
+        <Button 
+          disabled={isSubmittingSupplier || isSubmittingCustomer}
+          className="w-full" 
+          onClick={handleCustomerSubmit}
+        >
+          {isSubmittingCustomer ? "Submitting..." : "Become our customer"}
+        </Button>
+      </div>
+    </div>
   );
 };
 
@@ -309,7 +396,7 @@ export default function PublicProfilePage() {
           <div className="w-full md:w-64 lg:w-80">
             <Card className="mb-6">
               <CardContent className="pt-6">
-                <SupplierRequestForm companyId={company.uniqueId} />
+                <ConnectionForm companyId={company.uniqueId} />
               </CardContent>
             </Card>
             
