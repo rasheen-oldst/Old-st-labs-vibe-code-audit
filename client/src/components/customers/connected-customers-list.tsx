@@ -516,40 +516,84 @@ export function ConnectedCustomersList() {
                   console.log(`Professional Indemnity insurance for ${companyToShow.name}:`, professionalIndemnityIns);
                   
                   // Process ESG data - Carbon Neutral is a boolean flag
+                  // Use strict equality check for consistency with compliance-status.tsx
                   const isCarbonNeutral = complianceData.carbonNeutral === true;
                   console.log(`Carbon neutral value for ${companyToShow.name}: ${complianceData.carbonNeutral} (${typeof complianceData.carbonNeutral})`);
                   
                   // Use businessDocuments instead of policies since that's what the API returns
                   const businessDocuments = complianceData.businessDocuments || [];
+                  
+                  // Find privacy and supply chain policies using the exact same logic as compliance-status.tsx
                   const privacyPolicy = businessDocuments.find((p: any) => 
                     p.title?.toLowerCase().includes('privacy'));
                   const supplyChainPolicy = businessDocuments.find((p: any) => 
                     p.title?.toLowerCase().includes('supply chain'));
                   
-                  // Check if policies are published and in date according to rules
-                  // Privacy Policy: GREEN if in date AND published, GREY if not
-                  const hasPrivacyPolicy = privacyPolicy?.status === 'Published' && 
-                    (privacyPolicy?.statusDate === 'current' || privacyPolicy?.statusDate === 'in date');
+                  // Add extensive logging for policy data debugging
+                  console.log(`POLICY DATA for ${companyToShow.name}:`, {
+                    allPolicies: businessDocuments.map((p: any) => ({
+                      title: p.title,
+                      status: p.status,
+                      statusDate: p.statusDate,
+                      publishedAt: p.publishedAt
+                    }))
+                  });
                   
-                  // Supply Chain Policy: GREEN if in date AND published, GREY if not
-                  // Add much more detailed logging for supply chain policy
-                  console.log(`SUPPLY CHAIN POLICY RAW DATA for ${companyToShow.name}:`, {
+                  // IMPORTANT: Mirror exactly the logic from compliance-status.tsx
+                  // For a policy to be "current/green", it must be:
+                  // 1. Status === 'Published'
+                  // 2. AND (statusDate === 'current' OR statusDate === 'in date' OR published in last year)
+                  
+                  // Extract calculation to a shared function for consistency
+                  const isPolicyActive = (policy: any): boolean => {
+                    if (!policy) return false;
+                    
+                    // 1. Check if published
+                    const isPublished = policy.status === 'Published';
+                    if (!isPublished) return false;
+                    
+                    // 2. Check if current status date
+                    const hasCurrentStatusDate = 
+                      policy.statusDate === 'current' || 
+                      policy.statusDate === 'in date';
+                    
+                    // 3. Check publish date (backup check if no status date)
+                    let isRecentlyPublished = false;
+                    if (policy.publishedAt) {
+                      const publishDate = new Date(policy.publishedAt);
+                      const today = new Date();
+                      if (!isNaN(publishDate.getTime())) {
+                        const daysSincePublished = Math.ceil((today.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24));
+                        isRecentlyPublished = daysSincePublished <= 365; // Within last year
+                      }
+                    }
+                    
+                    // Return true if either condition is met
+                    return hasCurrentStatusDate || isRecentlyPublished;
+                  };
+                  
+                  // Apply the shared logic to both policies
+                  const hasPrivacyPolicy = isPolicyActive(privacyPolicy);
+                  const hasSupplyChainPolicy = isPolicyActive(supplyChainPolicy);
+                  
+                  // Add detailed logging for supply chain policy checks
+                  console.log(`SUPPLY CHAIN POLICY DETAILED CHECK for ${companyToShow.name}:`, {
                     found: !!supplyChainPolicy,
                     title: supplyChainPolicy?.title,
                     status: supplyChainPolicy?.status,
                     statusDate: supplyChainPolicy?.statusDate,
                     publishedAt: supplyChainPolicy?.publishedAt,
+                    isActive: hasSupplyChainPolicy
                   });
                   
-                  // Ensure consistency of condition with compliance-status.tsx
-                  const supplyChainPublished = supplyChainPolicy?.status === 'Published';
-                  const supplyChainInDate = supplyChainPolicy?.statusDate === 'current' || 
-                                          supplyChainPolicy?.statusDate === 'in date';
-                  const hasSupplyChainPolicy = supplyChainPublished && supplyChainInDate;
-                  
+                  // Get individual checks for logging
+                  const isPublished = supplyChainPolicy?.status === 'Published';
+                  const isInDate = supplyChainPolicy?.statusDate === 'current' || 
+                                  supplyChainPolicy?.statusDate === 'in date';
+                                  
                   console.log(`Supply Chain Policy status checks for ${companyToShow.name}:`, {
-                    published: supplyChainPublished,
-                    inDate: supplyChainInDate,
+                    published: isPublished,
+                    inDate: isInDate,
                     available: hasSupplyChainPolicy
                   });
                   
