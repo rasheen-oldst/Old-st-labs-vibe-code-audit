@@ -407,10 +407,9 @@ export function ConnectedCustomersList() {
     fetchComplianceData();
   }, [asSupplierConnections, asCustomerConnections, isLoadingAsSupplier, isLoadingAsCustomer]);
 
-  // Prepare pending connections to show at the top
+  // Prepare pending connections to show at the top - only where we are the supplier
   const pendingConnections = [
-    ...asSupplierConnections.filter(c => c.status === "pending"),
-    ...asCustomerConnections.filter(c => c.status === "pending")
+    ...asSupplierConnections.filter(c => c.status === "pending")
   ];
 
   const isLoading = isLoadingAsSupplier || isLoadingAsCustomer;
@@ -544,8 +543,7 @@ export function ConnectedCustomersList() {
                     </TableHeader>
                     <TableBody>
                       {[
-                        ...asSupplierConnections.filter(c => c.status !== "pending"),
-                        ...asCustomerConnections.filter(c => c.status !== "pending")
+                        ...asSupplierConnections.filter(c => c.status !== "pending")
                       ].map((connection) => (
                         <TableRow key={connection.id}>
                           <TableCell className="font-medium">
