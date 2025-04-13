@@ -46,7 +46,7 @@ export default function AskSusanPage() {
   };
 
   return (
-    <div className="container py-4 max-w-4xl mx-auto flex flex-col gap-4">
+    <div className="container py-4 max-w-4xl mx-auto flex flex-col h-[calc(100vh-64px)] sticky top-[64px]">
       <div className="flex items-center gap-3 mb-4">
         <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
           <span className="text-primary font-bold text-xl">S</span>
@@ -69,8 +69,8 @@ export default function AskSusanPage() {
         </Alert>
       )}
 
-      <Card className="flex-1 overflow-hidden flex flex-col min-h-[500px]">
-        <CardContent className="p-4 flex-1 overflow-y-auto flex flex-col gap-4 max-h-[70vh]">
+      <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
+        <CardContent className="p-4 flex-1 overflow-y-auto flex flex-col gap-4">
           {isLoadingHistory ? (
             <div className="flex items-center justify-center h-full">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
