@@ -1139,29 +1139,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           parsedBody.paymentMilestones = JSON.parse(parsedBody.paymentMilestones);
         } catch (e) {
+          console.warn("Failed to parse payment milestones:", e);
           parsedBody.paymentMilestones = [];
         }
       }
       
       // Handle boolean values
-      if (parsedBody.autoRenew && typeof parsedBody.autoRenew === 'string') {
+      if (parsedBody.autoRenew !== undefined && typeof parsedBody.autoRenew === 'string') {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
       // Handle numeric values
-      if (parsedBody.value && typeof parsedBody.value === 'string') {
-        parsedBody.value = parseFloat(parsedBody.value);
+      if (parsedBody.value !== undefined && parsedBody.value !== '') {
+        try {
+          parsedBody.value = typeof parsedBody.value === 'string' 
+            ? parseFloat(parsedBody.value)
+            : Number(parsedBody.value);
+        } catch (e) {
+          console.warn("Failed to parse contract value:", e);
+          parsedBody.value = null;
+        }
       }
       
-      // Combine request body with user and company information
-      const contractData = insertContractSchema.parse({
+      if (parsedBody.renewalPeriod !== undefined && parsedBody.renewalPeriod !== '') {
+        try {
+          parsedBody.renewalPeriod = typeof parsedBody.renewalPeriod === 'string'
+            ? parseInt(parsedBody.renewalPeriod)
+            : Number(parsedBody.renewalPeriod);
+        } catch (e) {
+          console.warn("Failed to parse renewal period:", e);
+          parsedBody.renewalPeriod = null;
+        }
+      }
+      
+      if (parsedBody.noticePeriod !== undefined && parsedBody.noticePeriod !== '') {
+        try {
+          parsedBody.noticePeriod = typeof parsedBody.noticePeriod === 'string'
+            ? parseInt(parsedBody.noticePeriod)
+            : Number(parsedBody.noticePeriod);
+        } catch (e) {
+          console.warn("Failed to parse notice period:", e);
+          parsedBody.noticePeriod = null;
+        }
+      }
+      
+      // Ensure required fields are present with correct types
+      const contractData = {
         ...parsedBody,
         createdBy: req.user!.id,
         updatedBy: req.user!.id,
         companyId: req.user!.companyId
-      });
+      };
       
-      const contract = await storage.createContract(contractData);
+      console.log("Prepared contract data:", JSON.stringify(contractData, null, 2));
+      
+      // Validate with the schema
+      const validatedData = insertContractSchema.parse(contractData);
+      
+      // Create the contract
+      const contract = await storage.createContract(validatedData);
       
       // Log activity
       await storage.createActivity({
@@ -1176,9 +1212,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating contract:", error);
       if (error instanceof z.ZodError) {
+        console.error("Validation errors:", JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ message: "Validation failed", errors: error.errors });
       }
-      res.status(500).json({ message: "Failed to create contract" });
+      
+      // More specific error handling
+      if (error instanceof Error) {
+        console.error("Error name:", error.name);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
+      
+      res.status(500).json({ message: "Failed to create contract", error: error.message });
     }
   });
   
