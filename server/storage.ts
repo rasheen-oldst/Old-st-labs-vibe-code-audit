@@ -185,6 +185,7 @@ export class MemStorage implements IStorage {
   insuranceCurrentId: number;
   certificationCurrentId: number;
   contractCurrentId: number;
+  contractAnalysisCurrentId: number;
   businessDocumentCurrentId: number;
   companyImageCurrentId: number;
   customerConnectionCurrentId: number;
@@ -200,6 +201,7 @@ export class MemStorage implements IStorage {
     this.insurances = new Map();
     this.certifications = new Map();
     this.contracts = new Map();
+    this.contractAnalyses = new Map();
     this.businessDocuments = new Map();
     this.companyImages = new Map();
     this.customerConnections = new Map();
@@ -214,6 +216,7 @@ export class MemStorage implements IStorage {
     this.insuranceCurrentId = 1;
     this.certificationCurrentId = 1;
     this.contractCurrentId = 1;
+    this.contractAnalysisCurrentId = 1;
     this.businessDocumentCurrentId = 1;
     this.companyImageCurrentId = 1;
     this.customerConnectionCurrentId = 1;
@@ -868,6 +871,58 @@ export class MemStorage implements IStorage {
   
   async deleteContract(id: number): Promise<boolean> {
     return this.contracts.delete(id);
+  }
+  
+  // Contract Analysis methods
+  async getContractAnalysis(id: number): Promise<ContractAnalysis | undefined> {
+    return this.contractAnalyses.get(id);
+  }
+  
+  async getContractAnalysisByContractId(contractId: number): Promise<ContractAnalysis | undefined> {
+    return Array.from(this.contractAnalyses.values()).find(
+      (analysis) => analysis.contractId === contractId
+    );
+  }
+  
+  async getContractAnalysesByCompany(companyId: number): Promise<ContractAnalysis[]> {
+    return Array.from(this.contractAnalyses.values()).filter(
+      (analysis) => analysis.companyId === companyId
+    );
+  }
+  
+  async createContractAnalysis(insertAnalysis: InsertContractAnalysis): Promise<ContractAnalysis> {
+    const id = this.contractAnalysisCurrentId++;
+    const now = new Date();
+    
+    const analysis: ContractAnalysis = {
+      ...insertAnalysis,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      // Ensure optional fields are set to null if not provided
+      createdBy: insertAnalysis.createdBy || null
+    };
+    
+    this.contractAnalyses.set(id, analysis);
+    return analysis;
+  }
+  
+  async updateContractAnalysis(id: number, analysisData: Partial<InsertContractAnalysis>): Promise<ContractAnalysis | undefined> {
+    const existingAnalysis = this.contractAnalyses.get(id);
+    if (!existingAnalysis) return undefined;
+    
+    const updatedAnalysis = { 
+      ...existingAnalysis, 
+      ...analysisData,
+      updatedAt: new Date()
+    };
+    
+    this.contractAnalyses.set(id, updatedAnalysis);
+    return updatedAnalysis;
+  }
+  
+  async deleteContractAnalysis(id: number): Promise<boolean> {
+    return this.contractAnalyses.delete(id);
   }
   
   // Company Images methods
