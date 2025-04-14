@@ -28,36 +28,26 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-// Contract form validation schema
-const formSchema = insertContractSchema.extend({
+// Simplified contract form validation schema for MVP
+const formSchema = z.object({
+  name: z.string().min(1, "Contract name is required"),
+  type: z.string().min(1, "Contract type is required"),
+  counterpartyName: z.string().min(1, "Counterparty name is required"),
   startDate: z.date({
     required_error: "Start date is required",
   }),
   expiryDate: z.date({
     required_error: "Expiry date is required",
-  }).refine(date => date > new Date(), {
-    message: "Expiry date must be in the future",
   }),
   value: z.coerce.number().optional(),
-  renewalPeriod: z.coerce.number().optional(),
-  noticePeriod: z.coerce.number().optional(),
-  paymentMilestones: z.array(z.object({
-    date: z.date().optional(),
-    amount: z.coerce.number().optional(),
-    description: z.string().optional(),
-    isPaid: z.boolean().default(false),
-    paidDate: z.date().optional().nullable(),
-  })).optional(),
+  currency: z.string().default("GBP"),
+  notes: z.string().optional(),
   contractFile: z.any().optional(), // File input handling
-}).refine(data => {
-  // If auto-renew is true, renewalPeriod should be provided
-  if (data.autoRenew && !data.renewalPeriod) {
-    return false;
-  }
-  return true;
-}, {
-  message: "Renewal period is required when auto-renew is enabled",
-  path: ["renewalPeriod"],
+  
+  // Required fields for database
+  companyId: z.number().optional(),
+  createdBy: z.number().optional(),
+  updatedBy: z.number().optional(),
 });
 
 // Contract status calculation
@@ -256,28 +246,19 @@ export default function Contracts() {
     archived: contracts.filter(c => calculateContractStatus(c) === "archived").length,
   };
   
-  // Add contract form
+  // Simplified Add contract form for MVP
   const addForm = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: "",
       type: "",
       counterpartyName: "",
-      counterpartyContact: "",
-      counterpartyEmail: "",
-      counterpartyPhone: "",
       startDate: new Date(),
       expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)), // 1 year from now
       value: undefined,
       currency: "GBP",
-      autoRenew: false,
-      renewalPeriod: undefined,
-      noticePeriod: undefined,
       contractFile: undefined,
       notes: "",
-      paymentTerms: "",
-      paymentMilestones: [],
-      status: "active",
       companyId: user?.companyId,
       createdBy: user?.id,
       updatedBy: user?.id,
@@ -442,77 +423,55 @@ export default function Contracts() {
     },
   });
   
-  // Handle form submissions
+  // Simplified form submission handler for MVP
   const onAddSubmit = (values: z.infer<typeof formSchema>) => {
     console.log("Form submitted with values:", values);
     
     try {
       const formData = new FormData();
       
-      // Ensure required fields are present
-      if (!values.name || !values.type || !values.counterpartyName || !values.startDate || !values.expiryDate) {
-        toast({
-          title: "Missing required fields",
-          description: "Please fill in all required fields marked with *",
-          variant: "destructive",
-        });
-        return;
+      // Just create a simple FormData with the essential fields
+      formData.append('name', values.name);
+      formData.append('type', values.type);
+      formData.append('counterpartyName', values.counterpartyName);
+      
+      // Format dates as ISO strings
+      if (values.startDate instanceof Date) {
+        formData.append('startDate', values.startDate.toISOString());
       }
       
-      // Calculate status based on expiry date (similar to how certifications work)
-      const status = calculateContractStatus({
-        ...values,
-        expiryDate: values.expiryDate || new Date(),
-        status: "current" // Default status
-      });
+      if (values.expiryDate instanceof Date) {
+        formData.append('expiryDate', values.expiryDate.toISOString());
+      }
       
-      // Set company ID and user ID
+      // Add optional fields if they exist
+      if (values.value !== undefined) {
+        formData.append('value', String(values.value));
+      }
+      
+      formData.append('currency', values.currency || 'GBP');
+      
+      if (values.notes) {
+        formData.append('notes', values.notes);
+      }
+      
+      // Add file if provided
+      if (values.contractFile instanceof FileList && values.contractFile.length > 0) {
+        formData.append('contractFile', values.contractFile[0]);
+      }
+      
+      // Set required metadata
       formData.append('companyId', String(user?.companyId));
       formData.append('createdBy', String(user?.id));
       formData.append('updatedBy', String(user?.id));
-      formData.append('status', status);
       
-      // Append form fields to FormData
-      Object.entries(values).forEach(([key, value]) => {
-        console.log(`Processing field ${key}:`, value);
-        
-        if (key === 'contractFile' && value instanceof FileList && value.length > 0) {
-          console.log("Appending file:", value[0].name);
-          formData.append('contractFile', value[0]);
-        } else if (key === 'paymentMilestones' && value) {
-          formData.append('paymentMilestones', JSON.stringify(value));
-        } else if (key === 'startDate' || key === 'expiryDate') {
-          // Ensure we have a proper ISO string representation of the date for the server
-          if (value instanceof Date) {
-            // Use toISOString() to ensure proper date format
-            const isoString = value.toISOString();
-            console.log(`Converting ${key} Date to ISO string:`, isoString);
-            formData.append(key, isoString);
-          } else if (typeof value === 'string') {
-            // If it's already a string, try to ensure it's in ISO format
-            try {
-              const dateObj = new Date(value);
-              const isoString = dateObj.toISOString();
-              console.log(`Converting ${key} string to ISO string:`, isoString);
-              formData.append(key, isoString);
-            } catch (err) {
-              console.error(`Error converting ${key} string to date:`, err);
-              formData.append(key, value);
-            }
-          } else {
-            console.warn(`Invalid ${key} value:`, value);
-            formData.append(key, '');
-          }
-        } else if (key === 'autoRenew') {
-          formData.append(key, value ? 'true' : 'false');
-        } else if (value !== undefined && value !== null && key !== 'status') { // Skip status as we set it above
-          formData.append(key, String(value));
-        }
-      });
+      // Set default status as current
+      formData.append('status', 'current');
       
-      // Log FormData contents for debugging (FormData can't be directly console.logged)
-      for (const pair of formData.entries()) {
-        console.log(`${pair[0]}: ${pair[1]}`);
+      // Debug log
+      console.log("Submitting contract with data:");
+      for (const entry of Array.from(formData.entries())) {
+        console.log(`${entry[0]}: ${entry[1]}`);
       }
       
       createContractMutation.mutate(formData);
