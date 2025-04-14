@@ -2286,6 +2286,82 @@ export class DatabaseStorage implements IStorage {
     return !!result;
   }
   
+  // Contract Analysis methods
+  async getContractAnalysis(id: number): Promise<ContractAnalysis | undefined> {
+    try {
+      const [analysis] = await db.select().from(contractAnalyses).where(eq(contractAnalyses.id, id));
+      return analysis || undefined;
+    } catch (error) {
+      console.error("Error getting contract analysis:", error);
+      return undefined;
+    }
+  }
+  
+  async getContractAnalysisByContractId(contractId: number): Promise<ContractAnalysis | undefined> {
+    try {
+      const [analysis] = await db.select().from(contractAnalyses).where(eq(contractAnalyses.contractId, contractId));
+      return analysis || undefined;
+    } catch (error) {
+      console.error("Error getting contract analysis by contract ID:", error);
+      return undefined;
+    }
+  }
+  
+  async getContractAnalysesByCompany(companyId: number): Promise<ContractAnalysis[]> {
+    try {
+      return await db.select().from(contractAnalyses).where(eq(contractAnalyses.companyId, companyId));
+    } catch (error) {
+      console.error("Error getting contract analyses by company:", error);
+      return [];
+    }
+  }
+  
+  async createContractAnalysis(insertAnalysis: InsertContractAnalysis): Promise<ContractAnalysis> {
+    try {
+      const now = new Date();
+      const analysisToInsert = {
+        ...insertAnalysis,
+        createdAt: now,
+        createdBy: insertAnalysis.createdBy || null
+      };
+      
+      const [analysis] = await db.insert(contractAnalyses).values(analysisToInsert).returning();
+      return analysis;
+    } catch (error) {
+      console.error("Error creating contract analysis:", error);
+      throw error;
+    }
+  }
+  
+  async updateContractAnalysis(id: number, analysisData: Partial<InsertContractAnalysis>): Promise<ContractAnalysis | undefined> {
+    try {
+      const dataToUpdate = {
+        ...analysisData
+      };
+      
+      const [updatedAnalysis] = await db
+        .update(contractAnalyses)
+        .set(dataToUpdate)
+        .where(eq(contractAnalyses.id, id))
+        .returning();
+        
+      return updatedAnalysis || undefined;
+    } catch (error) {
+      console.error("Error updating contract analysis:", error);
+      return undefined;
+    }
+  }
+  
+  async deleteContractAnalysis(id: number): Promise<boolean> {
+    try {
+      const result = await db.delete(contractAnalyses).where(eq(contractAnalyses.id, id));
+      return !!result;
+    } catch (error) {
+      console.error("Error deleting contract analysis:", error);
+      return false;
+    }
+  }
+  
   // Company Image methods
   async getCompanyImage(id: number): Promise<CompanyImage | undefined> {
     const [image] = await db.select().from(companyImages).where(eq(companyImages.id, id));
