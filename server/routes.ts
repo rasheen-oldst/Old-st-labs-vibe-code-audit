@@ -11,6 +11,7 @@ import path from "path";
 import fs from "fs";
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
+import { analyzeContract } from './contract-analysis-service';
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
@@ -20,13 +21,15 @@ import {
   insertInsuranceSchema,
   insertCertificationSchema,
   insertContractSchema,
+  insertContractAnalysisSchema,
   insertBusinessDocumentSchema,
   insertCompanyImageSchema,
   insertCustomerConnectionSchema,
   User,
   BusinessDocument,
   CompanyImage,
-  CustomerConnection
+  CustomerConnection,
+  ContractAnalysis
 } from "@shared/schema";
 
 /**
