@@ -996,6 +996,7 @@ export default function Contracts() {
             <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-6 py-6">
               <ScrollArea className="h-[calc(100vh-180px)] pr-4">
                 <div className="space-y-6">
+                  {/* Basic Contract Info */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                       control={editForm.control}
@@ -1044,9 +1045,9 @@ export default function Contracts() {
                     />
                   </div>
                   
-                  <div className="space-y-4">
+                  {/* Simplified Counterparty - Just Name */}
+                  <div>
                     <h3 className="text-lg font-medium">Counterparty Information</h3>
-                    
                     <FormField
                       control={editForm.control}
                       name="counterpartyName"
@@ -1060,55 +1061,11 @@ export default function Contracts() {
                         </FormItem>
                       )}
                     />
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <FormField
-                        control={editForm.control}
-                        name="counterpartyContact"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Contact Person</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Contact name" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={editForm.control}
-                        name="counterpartyEmail"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Contact Email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="Email address" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={editForm.control}
-                        name="counterpartyPhone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Contact Phone</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Phone number" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
                   </div>
                   
+                  {/* Contract Dates */}
                   <div className="space-y-4">
-                    <h3 className="text-lg font-medium">Contract Details</h3>
-                    
+                    <h3 className="text-lg font-medium">Contract Duration</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
                         control={editForm.control}
@@ -1140,8 +1097,12 @@ export default function Contracts() {
                         )}
                       />
                     </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  </div>
+                  
+                  {/* Simple Value and Currency */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-medium">Financial Details</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
                         control={editForm.control}
                         name="value"
@@ -1175,13 +1136,9 @@ export default function Contracts() {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
+                                <SelectItem value="GBP">GBP - British Pound</SelectItem>
                                 <SelectItem value="USD">USD - US Dollar</SelectItem>
                                 <SelectItem value="EUR">EUR - Euro</SelectItem>
-                                <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                                <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
-                                <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
-                                <SelectItem value="AUD">AUD - Australian Dollar</SelectItem>
-                                <SelectItem value="CHF">CHF - Swiss Franc</SelectItem>
                               </SelectContent>
                             </Select>
                             <FormMessage />
@@ -1189,67 +1146,31 @@ export default function Contracts() {
                         )}
                       />
                     </div>
-                    
-                    <FormField
-                      control={editForm.control}
-                      name="autoRenew"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-base">Auto-Renewal</FormLabel>
-                            <FormDescription>
-                              Does this contract automatically renew?
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {editForm.watch("autoRenew") && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField
-                          control={editForm.control}
-                          name="renewalPeriod"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Renewal Period (months)</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  placeholder="Renewal period" 
-                                  {...field}
-                                  value={field.value ?? ''}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={editForm.control}
-                          name="noticePeriod"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Notice Period (days)</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  placeholder="Notice period" 
-                                  {...field}
-                                  value={field.value ?? ''}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                  </div>
+                  
+                  {/* Contract File Section */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-medium">Contract File</h3>
+                    {currentEditContract && currentEditContract.contractFile && (
+                      <div className="flex items-center gap-2 mb-2">
+                        <FileText className="h-5 w-5 text-muted-foreground" />
+                        <span className="text-sm">{getContractFileName(currentEditContract)}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => viewContractFile(currentEditContract)}
+                        >
+                          View
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => downloadContractFile(currentEditContract)}
+                        >
+                          Download
+                        </Button>
                       </div>
                     )}
                     
@@ -1258,25 +1179,17 @@ export default function Contracts() {
                       name="contractFile"
                       render={({ field: { value, onChange, ...fieldProps } }) => (
                         <FormItem>
-                          <FormLabel>Contract File (PDF)</FormLabel>
+                          <FormLabel>Replace Contract File</FormLabel>
                           <FormControl>
                             <Input
                               type="file"
-                              accept=".pdf"
+                              accept=".pdf,.doc,.docx"
                               onChange={(e) => onChange(e.target.files)}
                               {...fieldProps}
                             />
                           </FormControl>
-                          {selectedContract?.contractFile && (
-                            <div className="flex items-center mt-2 text-sm text-muted-foreground">
-                              <FileText className="h-4 w-4 mr-2" />
-                              <span className="truncate">
-                                Current file: {selectedContract.contractFile.split('/').pop()}
-                              </span>
-                            </div>
-                          )}
                           <FormDescription>
-                            Upload a new file to replace the current one
+                            Upload a new contract document (PDF, DOC, or DOCX format)
                           </FormDescription>
                           <FormMessage />
                         </FormItem>
@@ -1284,34 +1197,7 @@ export default function Contracts() {
                     />
                   </div>
                   
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-medium">Payment Information</h3>
-                    
-                    <FormField
-                      control={editForm.control}
-                      name="paymentTerms"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Payment Terms</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              placeholder="Enter payment terms (e.g., Net 30, payment schedule, etc.)"
-                              className="min-h-[80px]"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <PaymentMilestoneFields 
-                      control={editForm.control} 
-                      register={editForm.register}
-                      watch={editForm.watch}
-                    />
-                  </div>
-                  
+                  {/* Notes */}
                   <FormField
                     control={editForm.control}
                     name="notes"
