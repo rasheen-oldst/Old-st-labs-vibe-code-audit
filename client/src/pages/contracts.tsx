@@ -1155,15 +1155,15 @@ export default function Contracts() {
                   {/* Contract File Section */}
                   <div className="space-y-4">
                     <h3 className="text-lg font-medium">Contract File</h3>
-                    {currentEditContract && currentEditContract.contractFile && (
+                    {selectedContract && selectedContract.contractFile && (
                       <div className="flex items-center gap-2 mb-2">
                         <FileText className="h-5 w-5 text-muted-foreground" />
-                        <span className="text-sm">{getContractFileName(currentEditContract)}</span>
+                        <span className="text-sm">{selectedContract.contractFile.split('/').pop()}</span>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => viewContractFile(currentEditContract)}
+                          onClick={() => viewContractFile(selectedContract)}
                         >
                           View
                         </Button>
@@ -1171,7 +1171,7 @@ export default function Contracts() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => downloadContractFile(currentEditContract)}
+                          onClick={() => downloadContractFile(selectedContract)}
                         >
                           Download
                         </Button>
