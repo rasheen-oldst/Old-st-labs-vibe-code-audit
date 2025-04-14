@@ -48,6 +48,15 @@ const formSchema = z.object({
   companyId: z.number().optional(),
   createdBy: z.number().optional(),
   updatedBy: z.number().optional(),
+
+  // Removing fields we don't need for MVP
+  // counterpartyContact: z.string().optional(),  
+  // counterpartyEmail: z.string().email().optional(),
+  // counterpartyPhone: z.string().optional(),
+  // paymentMilestones: z.array(z.any()).optional(),
+  // autoRenew: z.boolean().default(false),
+  // renewalPeriod: z.number().optional(),
+  // renewalTerms: z.string().optional(),
 });
 
 // Contract status calculation
@@ -265,59 +274,38 @@ export default function Contracts() {
     },
   });
   
-  // Edit contract form
+  // Simplified edit contract form for MVP
   const editForm = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: "",
       type: "",
       counterpartyName: "",
-      counterpartyContact: "",
-      counterpartyEmail: "",
-      counterpartyPhone: "",
       startDate: new Date(),
       expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)), // 1 year from now
       value: undefined,
       currency: "GBP",
-      autoRenew: false,
-      renewalPeriod: undefined,
-      noticePeriod: undefined,
       contractFile: undefined,
       notes: "",
-      paymentTerms: "",
-      paymentMilestones: [],
-      status: "active",
       companyId: user?.companyId,
       createdBy: user?.id,
       updatedBy: user?.id,
     },
   });
   
-  // Reset and initialize the edit form when a contract is selected
+  // Simplified reset and initialize the edit form for MVP
   const initEditForm = (contract: Contract) => {
-    let paymentMilestones: PaymentMilestone[] = [];
-    
-    // Parse payment milestones if they exist
-    if (contract.paymentMilestones && typeof contract.paymentMilestones === 'string') {
-      try {
-        paymentMilestones = JSON.parse(contract.paymentMilestones);
-        
-        // Convert date strings to Date objects
-        paymentMilestones = paymentMilestones.map(milestone => ({
-          ...milestone,
-          date: milestone.date ? new Date(milestone.date) : undefined,
-          paidDate: milestone.paidDate ? new Date(milestone.paidDate) : null
-        }));
-      } catch (error) {
-        console.error("Error parsing payment milestones", error);
-      }
-    }
-    
+    // Only include the fields we need for our simplified form
     editForm.reset({
-      ...contract,
-      startDate: contract.startDate ? new Date(contract.startDate) : undefined,
-      expiryDate: contract.expiryDate ? new Date(contract.expiryDate) : undefined,
-      paymentMilestones,
+      name: contract.name,
+      type: contract.type,
+      counterpartyName: contract.counterpartyName,
+      startDate: contract.startDate ? new Date(contract.startDate) : new Date(),
+      expiryDate: contract.expiryDate ? new Date(contract.expiryDate) : new Date(),
+      value: contract.value,
+      currency: contract.currency || "GBP",
+      notes: contract.notes || "",
+      companyId: user?.companyId,
       updatedBy: user?.id,
     });
   };
@@ -485,63 +473,79 @@ export default function Contracts() {
     }
   };
   
+  // Simplified edit form submission handler for MVP
   const onEditSubmit = (values: z.infer<typeof formSchema>) => {
     if (!selectedContract) return;
     
-    const formData = new FormData();
-    
-    // Calculate status based on expiry date (similar to how certifications work)
-    // But preserve archived status if it's already archived
-    let status = "current";
-    
-    if (selectedContract.status === "archived") {
-      status = "archived";
-    } else {
-      status = calculateContractStatus({
-        ...values,
-        expiryDate: values.expiryDate || new Date(),
-        status: "current" // Default status
+    try {
+      const formData = new FormData();
+      
+      // Calculate status based on expiry date but preserve archived status
+      let status = "current";
+      if (selectedContract.status === "archived") {
+        status = "archived";
+      } else {
+        status = calculateContractStatus({
+          ...values,
+          expiryDate: values.expiryDate || new Date(),
+          status: "current" 
+        });
+      }
+      
+      // Add essential fields
+      formData.append('name', values.name);
+      formData.append('type', values.type);
+      formData.append('counterpartyName', values.counterpartyName);
+      formData.append('status', status);
+      
+      // Format dates as ISO strings
+      if (values.startDate instanceof Date) {
+        formData.append('startDate', values.startDate.toISOString());
+      }
+      
+      if (values.expiryDate instanceof Date) {
+        formData.append('expiryDate', values.expiryDate.toISOString());
+      }
+      
+      // Add optional fields if they exist
+      if (values.value !== undefined) {
+        formData.append('value', String(values.value));
+      }
+      
+      formData.append('currency', values.currency || 'GBP');
+      
+      if (values.notes) {
+        formData.append('notes', values.notes);
+      }
+      
+      // Add file if provided
+      if (values.contractFile instanceof FileList && values.contractFile.length > 0) {
+        formData.append('contractFile', values.contractFile[0]);
+      }
+      
+      // Set required metadata
+      formData.append('companyId', String(user?.companyId));
+      formData.append('updatedBy', String(user?.id));
+      
+      // Debug log
+      console.log("Editing contract with data:");
+      for (const entry of Array.from(formData.entries())) {
+        console.log(`${entry[0]}: ${entry[1]}`);
+      }
+      
+      // Call the API
+      updateContractMutation.mutate({ 
+        id: selectedContract.id, 
+        formData 
+      });
+    } catch (error) {
+      console.error("Error in edit form submission:", error);
+      toast({
+        title: "Error updating contract",
+        description: error instanceof Error ? error.message : "An unknown error occurred",
+        variant: "destructive",
       });
     }
-    
-    formData.append('status', status);
-    
-    // Append form fields to FormData
-    Object.entries(values).forEach(([key, value]) => {
-      if (key === 'contractFile' && value instanceof FileList && value.length > 0) {
-        formData.append('contractFile', value[0]);
-      } else if (key === 'paymentMilestones' && value) {
-        formData.append('paymentMilestones', JSON.stringify(value));
-      } else if (key === 'startDate' || key === 'expiryDate') {
-        // Ensure we have a proper ISO string representation of the date for the server
-        if (value instanceof Date) {
-          // Use toISOString() to ensure proper date format
-          const isoString = value.toISOString();
-          console.log(`Edit form: Converting ${key} Date to ISO string:`, isoString);
-          formData.append(key, isoString);
-        } else if (typeof value === 'string') {
-          // If it's already a string, try to ensure it's in ISO format
-          try {
-            const dateObj = new Date(value);
-            const isoString = dateObj.toISOString();
-            console.log(`Edit form: Converting ${key} string to ISO string:`, isoString);
-            formData.append(key, isoString);
-          } catch (err) {
-            console.error(`Edit form: Error converting ${key} string to date:`, err);
-            formData.append(key, value);
-          }
-        } else {
-          console.warn(`Edit form: Invalid ${key} value:`, value);
-          formData.append(key, '');
-        }
-      } else if (key === 'autoRenew') {
-        formData.append(key, value ? 'true' : 'false');
-      } else if (value !== undefined && value !== null && key !== 'status') { // Skip status as we set it above
-        formData.append(key, String(value));
-      }
-    });
-    
-    updateContractMutation.mutate({ id: selectedContract.id, formData });
   };
   
   // Download contract file
