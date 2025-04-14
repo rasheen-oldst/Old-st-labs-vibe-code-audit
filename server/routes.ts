@@ -1311,6 +1311,150 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Contract Analysis routes
+  
+  // Get analysis for a specific contract
+  app.get("/api/contracts/:id/analysis", isAuthenticated, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Users can only view analyses for contracts from their company
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this contract" });
+      }
+      
+      // Get the analysis
+      const analysis = await storage.getContractAnalysisByContractId(contractId);
+      
+      if (!analysis) {
+        return res.status(404).json({ message: "No analysis found for this contract" });
+      }
+      
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching contract analysis:", error);
+      res.status(500).json({ message: "Failed to fetch contract analysis" });
+    }
+  });
+  
+  // Create a new analysis for a contract
+  app.post("/api/contracts/:id/analyze", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to analyze this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to analyze this contract" });
+      }
+      
+      // Check if file exists
+      if (!contract.contractFile || !fs.existsSync(contract.contractFile)) {
+        return res.status(400).json({ message: "Contract file not found. Please upload a contract file first." });
+      }
+      
+      console.log(`Analyzing contract ID ${contractId}...`);
+      
+      // Check if there's an existing analysis
+      const existingAnalysis = await storage.getContractAnalysisByContractId(contractId);
+      
+      if (existingAnalysis) {
+        return res.status(409).json({ 
+          message: "Analysis already exists for this contract", 
+          analysis: existingAnalysis 
+        });
+      }
+      
+      // Perform AI analysis
+      try {
+        const analysisData = await analyzeContract(contractId, req.user!.id);
+        
+        if (!analysisData) {
+          return res.status(500).json({ message: "Failed to analyze contract" });
+        }
+        
+        // Store the analysis in the database
+        const analysis = await storage.createContractAnalysis(analysisData);
+        
+        // Log activity
+        await storage.createActivity({
+          userId: req.user!.id,
+          action: "analyzed",
+          details: `Analyzed contract: ${contract.name}`,
+          entityType: "contract",
+          entityId: contractId
+        });
+        
+        res.status(201).json(analysis);
+      } catch (analysisError) {
+        console.error("Error during contract analysis:", analysisError);
+        res.status(500).json({ 
+          message: "Failed to analyze contract", 
+          error: analysisError instanceof Error ? analysisError.message : "Unknown error" 
+        });
+      }
+    } catch (error) {
+      console.error("Error processing contract analysis request:", error);
+      res.status(500).json({ message: "Failed to process contract analysis request" });
+    }
+  });
+  
+  // Delete an analysis
+  app.delete("/api/contracts/:contractId/analysis/:analysisId", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.contractId);
+      const analysisId = parseInt(req.params.analysisId);
+      
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to delete this analysis
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this analysis" });
+      }
+      
+      const analysis = await storage.getContractAnalysis(analysisId);
+      
+      if (!analysis) {
+        return res.status(404).json({ message: "Analysis not found" });
+      }
+      
+      // Double check that the analysis belongs to the specified contract
+      if (analysis.contractId !== contractId) {
+        return res.status(400).json({ message: "Analysis does not belong to the specified contract" });
+      }
+      
+      // Delete the analysis
+      await storage.deleteContractAnalysis(analysisId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted contract analysis for: ${contract.name}`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting contract analysis:", error);
+      res.status(500).json({ message: "Failed to delete contract analysis" });
+    }
+  });
+  
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {
     try {

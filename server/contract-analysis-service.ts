@@ -87,8 +87,10 @@ async function performContractAnalysis(
       ? contractContent.substring(0, maxContentLength) + "... [content truncated]"
       : contractContent;
 
-    // Get jurisdiction from contract or fallback to "generic"
-    const jurisdiction = contract.jurisdiction || "generic";
+    // Determine jurisdiction based on contract country information or default to "generic"
+    const jurisdiction = contract.notes?.includes("Jurisdiction:") 
+      ? contract.notes.split("Jurisdiction:")[1].trim().split("\n")[0]
+      : "generic";
 
     // Create a prompt for contract analysis
     const systemPrompt = `You are a legal contract AI analyzer. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations. 
