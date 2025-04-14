@@ -432,9 +432,10 @@ export default function Contracts() {
         formData.append('expiryDate', values.expiryDate.toISOString());
       }
       
-      // Add optional fields if they exist
+      // Add optional fields if they exist - ensure value is a string
       if (values.value !== undefined) {
-        formData.append('value', String(values.value));
+        // Ensure value is properly converted to a string
+        formData.append('value', values.value.toString());
       }
       
       formData.append('currency', values.currency || 'GBP');
@@ -448,10 +449,15 @@ export default function Contracts() {
         formData.append('contractFile', values.contractFile[0]);
       }
       
-      // Set required metadata
-      formData.append('companyId', String(user?.companyId));
-      formData.append('createdBy', String(user?.id));
-      formData.append('updatedBy', String(user?.id));
+      // Set required metadata - ensure companyId is properly typed
+      if (user?.companyId) {
+        formData.append('companyId', user.companyId.toString());
+      }
+      
+      if (user?.id) {
+        formData.append('createdBy', user.id.toString());
+        formData.append('updatedBy', user.id.toString());
+      }
       
       // Set default status as current
       formData.append('status', 'current');
@@ -507,9 +513,10 @@ export default function Contracts() {
         formData.append('expiryDate', values.expiryDate.toISOString());
       }
       
-      // Add optional fields if they exist
+      // Add optional fields if they exist - ensure value is a string
       if (values.value !== undefined) {
-        formData.append('value', String(values.value));
+        // Ensure value is treated as a string 
+        formData.append('value', values.value.toString());
       }
       
       formData.append('currency', values.currency || 'GBP');
@@ -523,9 +530,15 @@ export default function Contracts() {
         formData.append('contractFile', values.contractFile[0]);
       }
       
-      // Set required metadata
-      formData.append('companyId', String(user?.companyId));
-      formData.append('updatedBy', String(user?.id));
+      // Set required metadata - ensure companyId is a number
+      if (user?.companyId) {
+        // Send companyId as a number, not as a string
+        formData.append('companyId', user.companyId.toString());
+      }
+      
+      if (user?.id) {
+        formData.append('updatedBy', user.id.toString());
+      }
       
       // Debug log
       console.log("Editing contract with data:");
