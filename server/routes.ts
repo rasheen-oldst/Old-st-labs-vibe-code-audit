@@ -153,6 +153,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve static files from the uploads directory
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
   
+  // Document view route
+  app.get("/api/documents/view", async (req, res) => {
+    try {
+      const filePath = req.query.path as string;
+      
+      if (!filePath) {
+        return res.status(400).json({ message: "No file path provided" });
+      }
+      
+      // Security check to prevent directory traversal
+      const normalizedPath = path.normalize(filePath);
+      if (normalizedPath.includes('..') || !normalizedPath.startsWith('uploads/')) {
+        return res.status(403).json({ message: "Invalid file path" });
+      }
+      
+      // Check if file exists
+      if (!fs.existsSync(normalizedPath)) {
+        return res.status(404).json({ message: "Failed to fetch document" });
+      }
+      
+      // For PDF files, serve them directly
+      if (normalizedPath.toLowerCase().endsWith('.pdf')) {
+        res.setHeader('Content-Type', 'application/pdf');
+        return res.sendFile(path.resolve(normalizedPath));
+      }
+      
+      // For other file types, handle appropriately
+      res.sendFile(path.resolve(normalizedPath));
+    } catch (error) {
+      console.error("Error viewing document:", error);
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+  
+  // Document download route
+  app.get("/api/documents/download", async (req, res) => {
+    try {
+      const filePath = req.query.path as string;
+      
+      if (!filePath) {
+        return res.status(400).json({ message: "No file path provided" });
+      }
+      
+      // Security check to prevent directory traversal
+      const normalizedPath = path.normalize(filePath);
+      if (normalizedPath.includes('..') || !normalizedPath.startsWith('uploads/')) {
+        return res.status(403).json({ message: "Invalid file path" });
+      }
+      
+      // Check if file exists
+      if (!fs.existsSync(normalizedPath)) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // Get filename from path
+      const fileName = path.basename(normalizedPath);
+      
+      // Set headers for download
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.sendFile(path.resolve(normalizedPath));
+    } catch (error) {
+      console.error("Error downloading document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+  
   // Search companies endpoint (accessible without authentication)
   app.get("/api/public/companies/search", async (req, res) => {
     try {
