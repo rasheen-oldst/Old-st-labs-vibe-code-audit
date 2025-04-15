@@ -63,8 +63,15 @@ export default function ApprovedSuppliersList() {
   useEffect(() => {
     if (connectionsLoading || !user?.companyId) return;
     
-    // Filter for approved connections only
-    const approvedConnections = customerConnections?.filter(connection => connection.status === "approved") || [];
+    // Filter for approved connections where we are the customer (our suppliers)
+    // FIXED: Ensure we only show suppliers in the approved suppliers list (not customers)
+    // So here we filter for connections where we are the customerCompanyId
+    const approvedConnections = customerConnections?.filter(connection => 
+      connection.status === "approved" &&
+      connection.customerCompanyId === user.companyId
+    ) || [];
+    
+    console.log(`Found ${approvedConnections.length} approved supplier connections`);
     
     if (approvedConnections.length === 0) {
       setSupplierComplianceData([]);
@@ -86,9 +93,11 @@ export default function ApprovedSuppliersList() {
           const name = connection.supplierCompany?.name || `Supplier ${companyId}`;
           const uniqueId = connection.supplierCompany?.uniqueId || `A${companyId.toString().padStart(7, '0')}`;
           
-          // Fetch compliance data for this supplier
+          console.log(`Fetching compliance data for supplier ${name} (${uniqueId})`);
+          
+          // Fetch compliance data for this supplier - use uniqueId for API call
           try {
-            const response = await fetch(`/api/public/companies/${companyId}/compliance`);
+            const response = await fetch(`/api/public/companies/${uniqueId}/compliance`);
             
             if (response.ok) {
               const data = await response.json();

@@ -447,10 +447,12 @@ export function ConnectedCustomersList() {
       try {
         console.log("Fetching compliance data for connected organizations...");
         
-        // Get both types of connections to show in the table
+        // Get connections to show in the table - IMPORTANT FIX: Only show connections where we're the supplier
+        // In this context, "connected customers" means organizations that we supply to
         let connectionsToProcess: CustomerConnection[] = [];
         
-        // Include both supplier and customer approved connections
+        // FIXED: Only include connections where we are the supplier (our customers)
+        // For a customer connection, we are the supplier and they are the customer
         if (asSupplierConnections.length > 0) {
           connectionsToProcess = [
             ...connectionsToProcess,
@@ -458,32 +460,21 @@ export function ConnectedCustomersList() {
           ];
         } 
         
-        if (asCustomerConnections.length > 0) {
-          connectionsToProcess = [
-            ...connectionsToProcess,
-            ...asCustomerConnections.filter(c => c.status === "approved")
-          ];
-        }
-        
-        console.log(`Found ${connectionsToProcess.length} total connections to process`);
+        console.log(`Found ${connectionsToProcess.length} total connections to process (only where we are the supplier)`);
         
         // Create a map to store compliance data by company ID
         const complianceDataMap = new Map<number, CustomerComplianceData>();
         
         // Process all the connections
         for (const connection of connectionsToProcess) {
-          // Determine which company to show based on if we're viewing as supplier or customer
-          const isSupplierConnection = asSupplierConnections.includes(connection);
-          const companyToShow = isSupplierConnection 
-            ? connection.customerCompany 
-            : connection.supplierCompany;
+          // In a supplier connection, we are the supplier and the other company is the customer
+          // So we want to show the customer company
+          const companyToShow = connection.customerCompany;
           
           if (companyToShow) {
-            const companyId = isSupplierConnection 
-              ? connection.customerCompanyId
-              : connection.supplierCompanyId;
+            const companyId = connection.customerCompanyId;
             
-            console.log(`Processing ${isSupplierConnection ? 'customer' : 'supplier'} company: ${companyToShow.name} (${companyToShow.uniqueId})`);
+            console.log(`Processing customer company: ${companyToShow.name} (${companyToShow.uniqueId})`);
             
             // Initialize company in the map if it doesn't exist
             if (!complianceDataMap.has(companyId) && companyToShow) {
