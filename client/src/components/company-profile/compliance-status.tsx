@@ -56,38 +56,32 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     }
   }, [company]);
 
-  // Fetch certifications using the appropriate endpoint
+  // IMPORTANT FIX: Always use company-specific endpoints for fetching compliance data
+  // This fixes the issue where the wrong company's data is displayed in public profiles
+  
+  // Fetch certifications using company-specific endpoint
   const { data: certifications = [] } = useQuery<any[]>({
-    queryKey: [isPublicView
-      ? `/api/public/companies/${companyUniqueId}/certifications`
-      : `/api/certifications`
-    ],
+    queryKey: [`/api/public/companies/${companyUniqueId}/certifications`],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch insurances using the appropriate endpoint
+  // Fetch insurances using company-specific endpoint
   const { data: insurances = [] } = useQuery<any[]>({
-    queryKey: [isPublicView
-      ? `/api/public/companies/${companyUniqueId}/insurances`
-      : `/api/insurances`
-    ],
+    queryKey: [`/api/public/companies/${companyUniqueId}/insurances`],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // Fetch business documents (policies) using the appropriate endpoint
+  // Fetch business documents (policies) using company-specific endpoint
   const { data: businessDocuments = [] } = useQuery<any[]>({
-    queryKey: [isPublicView
-      ? `/api/public/companies/${companyUniqueId}/business-documents`
-      : `/api/business-documents`
-    ],
+    queryKey: [`/api/public/companies/${companyUniqueId}/business-documents`],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   
-  // ADDED: Fetch compliance data directly from the compliance API endpoint
-  // This is the same endpoint used by connected-customers-list.tsx
+  // Fetch compliance data directly from the compliance API endpoint
+  // This endpoint consolidates all compliance information for a company
   const { data: complianceData = {} } = useQuery<any>({
     queryKey: [`/api/public/companies/${companyUniqueId}/compliance`],
     refetchOnWindowFocus: true,
