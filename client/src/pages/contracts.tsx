@@ -1439,6 +1439,197 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      {/* Contract Review Dialog */}
+      <Dialog 
+        open={isReviewDialogOpen} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsReviewDialogOpen(false);
+            setReviewingContract(null);
+            setContractAnalysis(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileScan className="h-5 w-5" />
+              Contract Review
+            </DialogTitle>
+            <DialogDescription>
+              AI-powered analysis of your contract to identify key terms, potential issues, and recommendations.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {reviewingContract && (
+            <div className="space-y-6">
+              {/* Contract Details */}
+              <div className="bg-muted/50 rounded-lg p-4">
+                <h3 className="font-medium text-lg">{reviewingContract.name}</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Type:</span> {reviewingContract.type}
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Counterparty:</span> {reviewingContract.counterpartyName}
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Start Date:</span> {format(new Date(reviewingContract.startDate), "MMM d, yyyy")}
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Expiry Date:</span> {format(new Date(reviewingContract.expiryDate), "MMM d, yyyy")}
+                  </div>
+                </div>
+              </div>
+              
+              {/* Loading State */}
+              {isAnalyzing && (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+                  <p className="text-center text-muted-foreground">
+                    Analyzing your contract. This may take a minute...
+                  </p>
+                </div>
+              )}
+              
+              {/* Analysis Results */}
+              {contractAnalysis && !isAnalyzing && (
+                <div className="space-y-6">
+                  {/* Risk Score */}
+                  {contractAnalysis.riskScore !== null && (
+                    <div className="flex items-center justify-center">
+                      <div className="relative w-32 h-32">
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className={`text-4xl font-bold ${
+                            contractAnalysis.riskScore <= 3 ? "text-green-600" : 
+                            contractAnalysis.riskScore <= 6 ? "text-amber-500" : 
+                            "text-red-600"
+                          }`}>
+                            {contractAnalysis.riskScore}/10
+                          </div>
+                        </div>
+                        <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r="45"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="10"
+                            className="text-muted-foreground/20"
+                          />
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r="45"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="10"
+                            strokeDasharray={`${2 * Math.PI * 45 * (contractAnalysis.riskScore / 10)} ${2 * Math.PI * 45}`}
+                            className={`${
+                              contractAnalysis.riskScore <= 3 ? "text-green-600" : 
+                              contractAnalysis.riskScore <= 6 ? "text-amber-500" : 
+                              "text-red-600"
+                            }`}
+                          />
+                        </svg>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Main Analysis */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Analysis Summary</CardTitle>
+                    </CardHeader>
+                    <CardContent className="prose prose-sm max-w-full">
+                      <div className="whitespace-pre-line">
+                        {contractAnalysis.analysis}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  {/* Key Issues */}
+                  {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 && (
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center">
+                          <FileWarning className="h-5 w-5 mr-2 text-amber-500" />
+                          Key Issues
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {contractAnalysis.keyIssues.map((issue, index) => (
+                            <li key={index} className="flex items-start gap-2">
+                              <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                              <span>{issue}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {/* Recommendations */}
+                  {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center">
+                          <FileCheck className="h-5 w-5 mr-2 text-green-600" />
+                          Recommendations
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {contractAnalysis.recommendations.map((rec, index) => (
+                            <li key={index} className="flex items-start gap-2">
+                              <div className="h-5 w-5 rounded-full flex items-center justify-center bg-green-100 text-green-800 font-medium shrink-0 mt-0.5">
+                                {index + 1}
+                              </div>
+                              <span>{rec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {/* Disclaimer */}
+                  <Alert>
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Disclaimer</AlertTitle>
+                    <AlertDescription>
+                      This is a draft review only. No liability is accepted with these results. For a full legal review, please consult with a qualified lawyer.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
+            </div>
+          )}
+          
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsReviewDialogOpen(false);
+                setReviewingContract(null);
+                setContractAnalysis(null);
+              }}
+            >
+              Close
+            </Button>
+            
+            {contractAnalysis && !isAnalyzing && (
+              <Button onClick={downloadContractAnalysis}>
+                <Download className="h-4 w-4 mr-2" />
+                Download Analysis
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
