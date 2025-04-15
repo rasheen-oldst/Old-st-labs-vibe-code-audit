@@ -4,8 +4,11 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Plus, FileText, AlertTriangle, Download, Archive, Pencil, Trash2, Eye } from "lucide-react";
-import { Contract, insertContractSchema, PaymentMilestone } from "@shared/schema";
+import { 
+  Loader2, Plus, FileText, AlertTriangle, Download, Archive, 
+  Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan 
+} from "lucide-react";
+import { Contract, insertContractSchema, PaymentMilestone, ContractAnalysis } from "@shared/schema";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
@@ -14,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,7 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 // Simplified contract form validation schema for MVP
 const formSchema = z.object({
@@ -226,6 +229,12 @@ export default function Contracts() {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
+  
+  // Contract review states
+  const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
+  const [reviewingContract, setReviewingContract] = useState<Contract | null>(null);
+  const [contractAnalysis, setContractAnalysis] = useState<ContractAnalysis | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -618,6 +627,96 @@ export default function Contracts() {
     }).format(value);
   };
   
+  // Contract review mutation
+  const reviewContractMutation = useMutation({
+    mutationFn: async (contractId: number) => {
+      setIsAnalyzing(true);
+      const response = await apiRequest("POST", `/api/contracts/${contractId}/analyze`);
+      return await response.json();
+    },
+    onSuccess: (data: ContractAnalysis) => {
+      setContractAnalysis(data);
+      setIsAnalyzing(false);
+    },
+    onError: (error: Error) => {
+      setIsAnalyzing(false);
+      toast({
+        title: "Contract review failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+  
+  // Handle contract review request
+  const handleReviewContract = (contract: Contract) => {
+    // Check if contract has a file
+    if (!contract.contractFile) {
+      toast({
+        title: "No contract file",
+        description: "This contract does not have an associated file for review. Please upload a PDF contract first.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Set the contract for review
+    setReviewingContract(contract);
+    setContractAnalysis(null);
+    setIsReviewDialogOpen(true);
+    
+    // Start the analysis
+    reviewContractMutation.mutate(contract.id);
+  };
+  
+  // Download contract analysis as PDF
+  const downloadContractAnalysis = async () => {
+    if (!contractAnalysis || !reviewingContract) return;
+    
+    try {
+      // Create a formatted analysis text with disclaimer
+      const analysisText = `
+# Legal Review for: ${reviewingContract.name}
+## Contract with: ${reviewingContract.counterpartyName}
+
+${contractAnalysis.analysis}
+
+${contractAnalysis.keyIssues && contractAnalysis.keyIssues.length > 0 ? 
+`## Key Issues
+${contractAnalysis.keyIssues.map(issue => `- ${issue}`).join('\n')}` : ''}
+
+${contractAnalysis.recommendations && contractAnalysis.recommendations.length > 0 ? 
+`## Recommendations
+${contractAnalysis.recommendations.map(rec => `- ${rec}`).join('\n')}` : ''}
+
+---
+DISCLAIMER: This is a draft review only. No liability is accepted with these results. For a full review consult with a lawyer.
+`;
+      
+      // Create a blob and download it
+      const blob = new Blob([analysisText], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${reviewingContract.name}-legal-review.txt`;
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Analysis downloaded",
+        description: "The contract review has been downloaded successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: "Failed to download the contract analysis.",
+        variant: "destructive",
+      });
+    }
+  };
+  
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -695,6 +794,7 @@ export default function Contracts() {
                         </TableCell>
                         <TableCell>
                           <div className="flex space-x-1">
+                            {/* View contract file */}
                             {contract.contractFile && (
                               <Button
                                 variant="ghost"
@@ -706,6 +806,7 @@ export default function Contracts() {
                               </Button>
                             )}
                             
+                            {/* Download contract file */}
                             {contract.contractFile && (
                               <Button 
                                 variant="ghost"
@@ -717,8 +818,21 @@ export default function Contracts() {
                               </Button>
                             )}
                             
+                            {/* Review contract with AI */}
+                            {contract.contractFile && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleReviewContract(contract)}
+                                title="Review"
+                              >
+                                <FileScan className="h-4 w-4" />
+                              </Button>
+                            )}
+                            
                             {user?.role !== "viewer" && (
                               <>
+                                {/* Edit contract */}
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -733,6 +847,7 @@ export default function Contracts() {
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                                 
+                                {/* Archive contract */}
                                 {contract.status !== "archived" && (
                                   <Button
                                     variant="ghost"
@@ -747,6 +862,7 @@ export default function Contracts() {
                                   </Button>
                                 )}
                                 
+                                {/* Delete contract */}
                                 <Button
                                   variant="ghost"
                                   size="icon"
