@@ -196,7 +196,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setIsGenerating(false);
       toast({
         title: "Failed to generate content",
-        description: error.message || "Please check if OpenAI API key is configured",
+        description: error.message || "Please check if xAI API key is configured",
         variant: "destructive"
       });
     }
