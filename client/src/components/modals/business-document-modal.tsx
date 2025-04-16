@@ -139,16 +139,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Create form data with the generated content
       const formData = {
-        title: data.title,
+        title: data.title || `${data.documentType} for ${data.topic}`,
         type: data.documentType,
         content: generatedContent || data.content,
         publiclyAvailable: data.isPubliclyAvailable,
         category: data.topic,
         description: `${data.documentType} for ${data.topic}`,
-        status: "Published", // Start as published
-        publishedAt: today.toISOString(),
+        status: "Draft", // Always start as draft to match server expectations
         reviewDate: reviewDate.toISOString(),
-        version: "1.0",
         keywords: [data.topic, data.documentType],
         // Add relevant standards to the document description
         isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
@@ -158,9 +156,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                      documentTopicStandards.includes("ISO 22301") ? "ISO 22301" :
                      documentTopicStandards.includes("ISO 50001") ? "ISO 50001" : "None"
       };
+      
+      console.log("Submitting document data:", formData);
 
       const response = await apiRequest("POST", "/api/business-documents", formData);
-      return response.json();
+      const jsonResponse = await response.json();
+      console.log("Response from server:", jsonResponse);
+      return jsonResponse;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
