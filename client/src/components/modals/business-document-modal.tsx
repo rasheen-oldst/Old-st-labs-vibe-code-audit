@@ -132,14 +132,31 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // Create business document mutation
   const createBusinessDocument = useMutation({
     mutationFn: async (data: FormValues) => {
+      // Calculate the review date (created date + 364 days)
+      const today = new Date();
+      const reviewDate = new Date(today);
+      reviewDate.setDate(reviewDate.getDate() + 364);
+      
       // Create form data with the generated content
       const formData = {
         title: data.title,
         type: data.documentType,
         content: generatedContent || data.content,
-        isPubliclyAvailable: data.isPubliclyAvailable,
-        topic: data.topic,
-        relevantStandards: documentTopicStandards
+        publiclyAvailable: data.isPubliclyAvailable,
+        category: data.topic,
+        description: `${data.documentType} for ${data.topic}`,
+        status: "Published", // Start as published
+        publishedAt: today.toISOString(),
+        reviewDate: reviewDate.toISOString(),
+        version: "1.0",
+        keywords: [data.topic, data.documentType],
+        // Add relevant standards to the document description
+        isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
+                     documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
+                     documentTopicStandards.includes("ISO 27001") ? "ISO 27001" :
+                     documentTopicStandards.includes("ISO 45001") ? "ISO 45001" :
+                     documentTopicStandards.includes("ISO 22301") ? "ISO 22301" :
+                     documentTopicStandards.includes("ISO 50001") ? "ISO 50001" : "None"
       };
 
       const response = await apiRequest("POST", "/api/business-documents", formData);
