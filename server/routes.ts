@@ -2269,16 +2269,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Document Generation Route
   app.post("/api/ai/generate-document", isUser, async (req, res) => {
     try {
-      const { documentType, title, isoStandard } = req.body;
+      const { documentType, topic, standards, title } = req.body;
       
-      if (!documentType || !title) {
-        return res.status(400).json({ message: "Document type and title are required" });
+      if (!documentType || !topic || !title) {
+        return res.status(400).json({ message: "Document type, topic, and title are required" });
       }
       
-      // Check if xAI API key is configured
-      if (!process.env.XAI_API_KEY) {
+      // Check if OpenAI API key is configured
+      if (!process.env.OPENAI_API_KEY) {
         return res.status(500).json({ 
-          message: "XAI_API_KEY is not configured. Document generation is not available." 
+          message: "OPENAI_API_KEY is not configured. Document generation is not available." 
         });
       }
       
@@ -2292,38 +2292,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Import OpenAI dynamically
       const { default: OpenAI } = await import("openai");
       const openai = new OpenAI({ 
-        baseURL: "https://api.x.ai/v1", 
-        apiKey: process.env.XAI_API_KEY 
+        apiKey: process.env.OPENAI_API_KEY 
       });
+      
+      // Get country for legal context
+      const country = company.country || "United Kingdom";
       
       // Build a prompt using the company profile as context
       const prompt = `
-You are an expert at writing professional business documentation. 
-Create a ${documentType.toLowerCase()} document titled "${title}"${isoStandard && isoStandard !== "None" ? ` that is compliant with ${isoStandard}` : ""}.
+You are an expert at writing professional business documentation with expertise in compliance and standards.
+Create a ${documentType.toLowerCase()} document on the topic of "${topic}" titled "${title}" for ${company.name}.
 
-Here's information about the company to incorporate into the document:
+Use these relevant standards and guidance for reference:
+${standards || "Follow general best practices for this type of document"}
+
+Legal jurisdiction: ${country}
+
+Organization information:
 - Company name: ${company.name}
 - Description: ${company.description || "Not provided"}
 - Industry: ${company.industry || "Not provided"}
 - Organization type: ${company.organizationType || "Not provided"}
+- Website: ${company.website || "Not provided"}
+- Location: ${company.city}, ${country}
 
-Please format the document in markdown with the following sections:
+For Quality Plans and procedures, follow the format in ISO 10005.
+
+Please format the document in markdown with appropriate heading structure and sections, including:
 1. Title (as H1)
-2. Introduction - Brief description of the document purpose
-3. Scope - Who/what this applies to
-4. Responsibilities - Who is responsible for implementing and following this document
-5. Main content - The actual policy/procedure content
-6. References - Any references to standards or other documents
+2. Document Control Information (version, date, approvals)
+3. Introduction - Purpose and context
+4. Scope - Who/what this applies to
+5. Definitions - Any key terms
+6. Responsibilities - Who is responsible for implementing and following this document
+7. Main content - The detailed ${documentType.toLowerCase()} content, structured appropriately for ${topic}
+8. Compliance requirements - Legal and regulatory requirements specific to ${country}
+9. References - Citations of standards and other resources
 
-Make the content specific to ${company.name} and their industry (${company.industry || "technology"}). 
-Keep the content professional, clear, and concise.
+Make the content specific to ${company.name} and their industry (${company.industry || "technology"}).
+Keep the content professional, clear, and compliant with relevant standards.
+Format the content to be visually appealing with appropriate headings, lists, and sections.
 `;
 
-      // Call the xAI API
+      // Call the OpenAI API with GPT-4o
       const response = await openai.chat.completions.create({
-        model: "grok-2-1212",
+        model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
         messages: [{ role: "user", content: prompt }],
-        max_tokens: 1500,
+        max_tokens: 2000,
       });
       
       const generatedContent = response.choices[0].message.content;

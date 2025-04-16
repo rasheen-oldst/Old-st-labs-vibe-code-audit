@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
@@ -28,35 +28,42 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, RefreshCcw } from "lucide-react";
+import { 
+  Loader2, 
+  FileEdit,
+  RefreshCcw,
+  FileText
+} from "lucide-react";
+
+// Define the document topics from the table
+const DOCUMENT_TOPICS = [
+  "Data Protection & Privacy",
+  "Environmental",
+  "Health & Safety",
+  "Information Security",
+  "Mental Health",
+  "Modern Slavery",
+  "Quality",
+  "Risk Management",
+  "Supply Chain"
+];
+
+// Define the document types from the table
+const DOCUMENT_TYPES = [
+  "Policy",
+  "Strategy",
+  "Plan",
+  "Procedure",
+  "Checklist"
+];
 
 // Document creation form schema
 const formSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
-  type: z.enum([
-    "Strategy", 
-    "Policy", 
-    "Procedure", 
-    "Checklist", 
-    "Form", 
-    "Manual", 
-    "Plan", 
-    "Report", 
-    "Template", 
-    "Other"
-  ]),
+  topic: z.string().min(1, "Please select a topic"),
+  documentType: z.string().min(1, "Please select a document type"),
   content: z.string().min(1), // Minimal validation since we'll check in onSubmit
-  isoStandard: z.enum([
-    "ISO 9001", 
-    "ISO 14001", 
-    "ISO 27001", 
-    "ISO 45001", 
-    "ISO 22301", 
-    "ISO 50001", 
-    "None"
-  ]).default("None"),
-  isPubliclyAvailable: z.boolean().default(false),
-  useAI: z.boolean().default(false)
+  isPubliclyAvailable: z.boolean().default(false)
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -68,37 +75,71 @@ interface BusinessDocumentModalProps {
 
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
   const { toast } = useToast();
-  const [currentTab, setCurrentTab] = useState("manual");
+  const [currentTab, setCurrentTab] = useState("ai");
   const [generatedContent, setGeneratedContent] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
 
   // Create form with validation
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
-      type: "Policy",
+      topic: "",
+      documentType: "",
       content: "",
-      isoStandard: "None",
-      isPubliclyAvailable: false,
-      useAI: false
+      isPubliclyAvailable: false
     }
   });
 
-  // Watch form values for AI generation
-  const documentType = form.watch("type");
-  const useAI = form.watch("useAI");
+  // Watch form values
+  const selectedTopic = form.watch("topic");
+  const selectedDocumentType = form.watch("documentType");
+
+  // Get the company data for organization context
+  const { data: company } = useQuery({
+    queryKey: ["/api/companies/current"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/companies/current");
+      return response.json();
+    },
+    enabled: isOpen
+  });
+
+  // Update standards information when topic changes
+  useEffect(() => {
+    // Map of topics to their standards information
+    const standardsMap: Record<string, string> = {
+      "Data Protection & Privacy": "ISO/IEC 27701:2019, ISO/IEC 29100, ISO/IEC 29134, ISO/IEC 29151, UK GDPR, ICO Accountability Framework",
+      "Environmental": "ISO 14001:2015, ISO 14004, ISO 14006, ISO 14064, ISO 14046, ISO 14067, ISO 14090",
+      "Health & Safety": "ISO 45001:2018, ISO 45003:2021, ISO 45002, ISO 45004",
+      "Information Security": "ISO/IEC 27001:2022, ISO/IEC 27002, ISO/IEC 27005, ISO/IEC 27017, ISO/IEC 27018, ISO/IEC 27701",
+      "Mental Health": "ISO 45003:2021, WHO Guidance, ISO 45001:2018, NICE Guidelines",
+      "Modern Slavery": "ISO 37001, ISO 20400, BS 25700:2022, ISO/CD 37200, UK Modern Slavery Act 2015, UN Guiding Principles",
+      "Quality": "ISO 9001:2015, ISO 9004, ISO 10001-10008, ISO 10005 - Quality Plans",
+      "Risk Management": "ISO 31000:2018, ISO 31010, ISO/IEC 31022, ISO 22301, ISO 22317, ISO 22320",
+      "Supply Chain": "ISO 28000, ISO 28001, ISO 28002, ISO 20400, ISO 22301, ISO 44001"
+    };
+    
+    setDocumentTopicStandards(standardsMap[selectedTopic] || "");
+    
+    // If topic changes, auto-generate content if we have both topic and document type
+    if (selectedTopic && selectedDocumentType && isOpen) {
+      handleGenerate();
+    }
+  }, [selectedTopic, selectedDocumentType, isOpen]);
 
   // Create business document mutation
   const createBusinessDocument = useMutation({
     mutationFn: async (data: FormValues) => {
-      // Use generated content if available and AI is enabled
-      const finalContent = (useAI && generatedContent) ? generatedContent : data.content;
-
-      // Create form data with the correct content
+      // Create form data with the generated content
       const formData = {
-        ...data,
-        content: finalContent
+        title: data.title,
+        type: data.documentType,
+        content: generatedContent || data.content,
+        isPubliclyAvailable: data.isPubliclyAvailable,
+        topic: data.topic,
+        relevantStandards: documentTopicStandards
       };
 
       const response = await apiRequest("POST", "/api/business-documents", formData);
@@ -125,12 +166,21 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // AI Content generation mutation
   const generateContent = useMutation({
-    mutationFn: async (promptData: {
-      documentType: string;
-      title: string;
-      isoStandard?: string;
-    }) => {
+    mutationFn: async () => {
       setIsGenerating(true);
+      
+      const title = form.getValues("title") || `${selectedDocumentType} for ${selectedTopic}`;
+      if (title.trim().length === 0) {
+        form.setValue("title", `${selectedDocumentType} for ${selectedTopic}`);
+      }
+      
+      const promptData = {
+        documentType: selectedDocumentType,
+        topic: selectedTopic,
+        standards: documentTopicStandards,
+        title: form.getValues("title") || `${selectedDocumentType} for ${selectedTopic}`
+      };
+      
       const response = await apiRequest("POST", "/api/ai/generate-document", promptData);
       return response.json();
     },
@@ -146,7 +196,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setIsGenerating(false);
       toast({
         title: "Failed to generate content",
-        description: error.message || "Please check if xAI API key is configured",
+        description: error.message || "Please check if OpenAI API key is configured",
         variant: "destructive"
       });
     }
@@ -154,11 +204,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // Handle form submission
   const onSubmit = (data: FormValues) => {
-    // Use generated content if AI is enabled
-    const finalContent = (useAI && generatedContent) ? generatedContent : data.content;
-    
     // Validate content length
-    if (finalContent.length < 10) {
+    if (!generatedContent && (!data.content || data.content.trim().length < 10)) {
       toast({
         title: "Invalid content",
         description: "Document content must be at least 10 characters",
@@ -167,51 +214,104 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       return;
     }
     
-    // Make sure form data includes the content
-    form.setValue("content", finalContent);
-    
-    createBusinessDocument.mutate({
-      ...data,
-      content: finalContent
-    });
+    createBusinessDocument.mutate(data);
   };
 
   // Handle AI generation
   const handleGenerate = () => {
-    const title = form.getValues("title");
-    const isoStandard = form.getValues("isoStandard");
-    
-    if (!title) {
+    if (!selectedTopic || !selectedDocumentType) {
       toast({
         title: "Missing information",
-        description: "Please provide a document title before generating content",
+        description: "Please select both a topic and document type before generating content",
         variant: "destructive"
       });
       return;
     }
 
-    generateContent.mutate({ 
-      documentType: documentType,
-      title: title,
-      isoStandard: isoStandard
-    });
+    generateContent.mutate();
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Business Document</DialogTitle>
+          <DialogTitle>Create Document</DialogTitle>
         </DialogHeader>
 
-        <Tabs defaultValue="manual" onValueChange={setCurrentTab}>
+        <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
           <TabsList className="mb-4">
+            <TabsTrigger value="ai">AI Document Generation</TabsTrigger>
             <TabsTrigger value="manual">Manual Creation</TabsTrigger>
-            <TabsTrigger value="ai">AI Assistant</TabsTrigger>
           </TabsList>
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="flex items-center gap-2 mb-6">
+                <span className="text-sm font-medium text-gray-700">I need a</span>
+                
+                <div className="flex-1">
+                  <FormField
+                    control={form.control}
+                    name="topic"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select topic" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {DOCUMENT_TOPICS.map((topic) => (
+                              <SelectItem key={topic} value={topic}>{topic}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <div className="flex-1">
+                  <FormField
+                    control={form.control}
+                    name="documentType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                          disabled={!selectedTopic}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select document type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {DOCUMENT_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+              
+              {documentTopicStandards && (
+                <div className="bg-blue-50 p-3 rounded-md mb-4">
+                  <p className="text-xs text-blue-600 mb-1 font-semibold">Relevant Standards</p>
+                  <p className="text-xs text-blue-800">{documentTopicStandards}</p>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -220,76 +320,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     <FormItem>
                       <FormLabel>Document Title</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter document title" {...field} />
+                        <Input 
+                          placeholder={selectedTopic && selectedDocumentType ? 
+                            `${selectedDocumentType} for ${selectedTopic}` : 
+                            "Enter document title"}
+                          {...field} 
+                        />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="type"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Document Type</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select document type" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="Strategy">Strategy</SelectItem>
-                          <SelectItem value="Policy">Policy</SelectItem>
-                          <SelectItem value="Procedure">Procedure</SelectItem>
-                          <SelectItem value="Checklist">Checklist</SelectItem>
-                          <SelectItem value="Form">Form</SelectItem>
-                          <SelectItem value="Manual">Manual</SelectItem>
-                          <SelectItem value="Plan">Plan</SelectItem>
-                          <SelectItem value="Report">Report</SelectItem>
-                          <SelectItem value="Template">Template</SelectItem>
-                          <SelectItem value="Other">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="isoStandard"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ISO Standard</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select ISO standard" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="ISO 9001">ISO 9001 - Quality Management</SelectItem>
-                          <SelectItem value="ISO 14001">ISO 14001 - Environmental Management</SelectItem>
-                          <SelectItem value="ISO 27001">ISO 27001 - Information Security</SelectItem>
-                          <SelectItem value="ISO 45001">ISO 45001 - Occupational Health &amp; Safety</SelectItem>
-                          <SelectItem value="ISO 22301">ISO 22301 - Business Continuity</SelectItem>
-                          <SelectItem value="ISO 50001">ISO 50001 - Energy Management</SelectItem>
-                          <SelectItem value="None">None</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        Which ISO standard is this document compliant with?
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -299,7 +336,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   control={form.control}
                   name="isPubliclyAvailable"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 pt-6">
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 pt-8">
                       <FormControl>
                         <Checkbox
                           checked={field.value}
@@ -307,7 +344,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
-                        <FormLabel>Publicly Available</FormLabel>
+                        <FormLabel>Make document public</FormLabel>
                         <FormDescription>
                           Make this document visible to external parties
                         </FormDescription>
@@ -318,89 +355,74 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               </div>
 
               {currentTab === "ai" && (
-                <div className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="useAI"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel>Use AI-generated content</FormLabel>
-                          <FormDescription>
-                            Use AI to generate document content based on your organization profile and document type
-                          </FormDescription>
-                        </div>
-                      </FormItem>
+                <div className="flex justify-center mb-4">
+                  <Button 
+                    type="button" 
+                    onClick={handleGenerate}
+                    disabled={isGenerating || !selectedTopic || !selectedDocumentType}
+                    className="w-full md:w-auto"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        Generating Document...
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-4 w-4 mr-2" />
+                        Create Document
+                      </>
                     )}
-                  />
-
-                  <div className="flex justify-end">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={handleGenerate}
-                      disabled={isGenerating}
-                    >
-                      {isGenerating ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <RefreshCcw className="h-4 w-4 mr-2" />
-                          Generate Content
-                        </>
-                      )}
-                    </Button>
-                  </div>
-
-                  {generatedContent && (
-                    <div className="border p-4 rounded-md bg-slate-50">
-                      <h3 className="text-sm font-medium mb-2">AI Generated Content</h3>
-                      <div 
-                        className="text-sm text-slate-600 prose prose-sm max-w-none"
-                        dangerouslySetInnerHTML={{ __html: formatDocumentContent(generatedContent) }}
-                      />
-                    </div>
-                  )}
+                  </Button>
                 </div>
               )}
 
-              <FormField
-                control={form.control}
-                name="content"
-                render={({ field }) => {
-                  // Update form content when AI content is generated and AI is enabled
-                  if (useAI && generatedContent && field.value !== generatedContent) {
-                    // We need to use setTimeout to ensure this happens after render
-                    setTimeout(() => {
-                      form.setValue("content", generatedContent);
-                    }, 0);
-                  }
-                  
-                  return (
-                    <FormItem>
-                      <FormLabel>Document Content</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Enter document content..." 
-                          className="min-h-[200px]"
-                          {...field}
-                          value={useAI && generatedContent ? generatedContent : field.value}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
+              {/* Document content */}
+              <div className="mt-2 border rounded-md">
+                <div className="flex justify-between items-center border-b p-2 bg-gray-50">
+                  <h3 className="text-sm font-medium">Document Content</h3>
+                  {currentTab === "ai" && generatedContent && (
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => setCurrentTab("manual")}
+                    >
+                      <FileEdit className="h-4 w-4 mr-1" />
+                      Edit Content
+                    </Button>
+                  )}
+                </div>
+                
+                {isGenerating ? (
+                  <div className="p-8 flex justify-center items-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+                    <span className="ml-2 text-gray-600">Generating document content...</span>
+                  </div>
+                ) : generatedContent ? (
+                  <div 
+                    className="p-4 prose prose-sm max-w-none h-[400px] overflow-y-auto"
+                    dangerouslySetInnerHTML={{ __html: formatDocumentContent(generatedContent) }}
+                  />
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="content"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="Enter document content or use the AI assistant..." 
+                            className="border-0 rounded-none min-h-[400px]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
 
               <DialogFooter>
                 <Button
@@ -417,10 +439,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   {createBusinessDocument.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Creating...
+                      Publishing...
                     </>
                   ) : (
-                    "Create Document"
+                    "Publish Document"
                   )}
                 </Button>
               </DialogFooter>
