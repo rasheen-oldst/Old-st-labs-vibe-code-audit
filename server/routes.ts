@@ -397,6 +397,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Get the current user's company - this route must be before :id route to avoid path conflicts
+  app.get("/api/companies/current", isAuthenticated, async (req, res) => {
+    try {
+      if (!req.user || !req.user.companyId) {
+        return res.status(401).json({ message: "Unauthorized: User does not have a company" });
+      }
+      
+      const company = await storage.getCompany(req.user.companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      res.json(company);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch company" });
+    }
+  });
+  
+  // Get company by ID
   app.get("/api/companies/:id", isAuthenticated, async (req, res) => {
     try {
       const companyId = parseInt(req.params.id);
@@ -411,7 +431,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch company" });
     }
   });
-  
+
   app.post("/api/companies", isAdmin, async (req, res) => {
     try {
       // Ensure company data has a uniqueId in A0000030 format
