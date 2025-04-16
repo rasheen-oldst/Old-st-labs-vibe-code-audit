@@ -2295,10 +2295,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Document type, topic, and title are required" });
       }
       
-      // Check if OpenAI API key is configured
-      if (!process.env.OPENAI_API_KEY) {
+      // Check if xAI API key is configured
+      if (!process.env.XAI_API_KEY) {
         return res.status(500).json({ 
-          message: "OPENAI_API_KEY is not configured. Document generation is not available." 
+          message: "XAI_API_KEY is not configured. Document generation is not available." 
         });
       }
       
@@ -2312,7 +2312,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Import OpenAI dynamically
       const { default: OpenAI } = await import("openai");
       const openai = new OpenAI({ 
-        apiKey: process.env.OPENAI_API_KEY 
+        baseURL: "https://api.x.ai/v1", 
+        apiKey: process.env.XAI_API_KEY 
       });
       
       // Get country for legal context
@@ -2354,9 +2355,9 @@ Keep the content professional, clear, and compliant with relevant standards.
 Format the content to be visually appealing with appropriate headings, lists, and sections.
 `;
 
-      // Call the OpenAI API with GPT-4o
+      // Call the xAI API with Grok
       const response = await openai.chat.completions.create({
-        model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+        model: "grok-2-1212",
         messages: [{ role: "user", content: prompt }],
         max_tokens: 2000,
       });
