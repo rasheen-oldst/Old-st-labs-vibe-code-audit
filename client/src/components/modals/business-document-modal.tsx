@@ -164,12 +164,33 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       console.log("Response from server:", jsonResponse);
       return jsonResponse;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log("Document created successfully:", data);
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-      toast({
-        title: "Document created",
-        description: "The business document has been created successfully.",
-      });
+      
+      // Once created, attempt to publish the document
+      if (data && data.id) {
+        // Call the publish endpoint
+        apiRequest("POST", `/api/business-documents/${data.id}/publish`)
+          .then(async (response) => {
+            const publishResult = await response.json();
+            console.log("Document published:", publishResult);
+            
+            toast({
+              title: "Document published",
+              description: "The document has been created and published successfully.",
+            });
+          })
+          .catch(error => {
+            console.error("Error publishing document:", error);
+            toast({
+              title: "Document created but not published",
+              description: "The document was created as a draft but could not be published.",
+              variant: "destructive"
+            });
+          });
+      }
+      
       onClose();
       form.reset();
       setGeneratedContent("");
@@ -458,10 +479,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   {createBusinessDocument.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Publishing...
+                      Creating document...
                     </>
                   ) : (
-                    "Publish Document"
+                    "Create & Publish Document"
                   )}
                 </Button>
               </DialogFooter>
