@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
+import 'react-quill/dist/quill.snow.css';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Form,
@@ -230,6 +231,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       onClose();
       form.reset();
       setGeneratedContent("");
+      setEditorContent("");
     },
     onError: (error) => {
       toast({
@@ -281,13 +283,19 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // Handle form submission
   const onSubmit = (data: FormValues) => {
     // Validate content length
-    if (!generatedContent && (!data.content || data.content.trim().length < 10)) {
+    const contentToCheck = editorContent || generatedContent || data.content;
+    if (!contentToCheck || contentToCheck.trim().length < 10) {
       toast({
         title: "Invalid content",
         description: "Document content must be at least 10 characters",
         variant: "destructive"
       });
       return;
+    }
+    
+    // Set the title in a consistent format if it's not already set
+    if (!data.title && company?.name) {
+      form.setValue("title", `${company.name} ${data.topic} ${data.documentType}`);
     }
     
     createBusinessDocument.mutate(data);
@@ -476,10 +484,87 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     <span className="ml-2 text-gray-600">Generating document content...</span>
                   </div>
                 ) : generatedContent ? (
-                  <div 
-                    className="p-4 prose prose-sm max-w-none h-[400px] overflow-y-auto"
-                    dangerouslySetInnerHTML={{ __html: formatDocumentContent(generatedContent) }}
-                  />
+                  <div className="p-2">
+                    {/* Add document metadata/control information at the top */}
+                    <div className="mb-4 p-3 bg-gray-50 rounded text-sm">
+                      <h2 className="font-bold text-lg">
+                        {form.getValues("title") || 
+                          (company?.name ? 
+                            `${company.name} ${selectedTopic} ${selectedDocumentType}` : 
+                            `${selectedDocumentType} for ${selectedTopic}`)}
+                      </h2>
+                      <div className="mt-3 text-xs text-gray-600">
+                        <p><strong>Document Control Information</strong></p>
+                        <p>| Attribute | Details | {'-'.repeat(40)} | Version | 1.0 |</p>
+                        <p>| Date | {new Date().toISOString().split('T')[0]} |</p>
+                        <p>| Review date | {new Date(new Date().setDate(new Date().getDate() + 364)).toISOString().split('T')[0]} |</p>
+                      </div>
+                    </div>
+                    
+                    {/* Rich text editor with toolbar */}
+                    <div className="border rounded">
+                      <div className="bg-gray-50 p-2 border-b flex gap-1">
+                        <button 
+                          type="button"
+                          className="p-1 hover:bg-gray-200 rounded"
+                          onClick={() => {
+                            // Handle editing
+                            setEditorContent(generatedContent);
+                            setCurrentTab("manual");
+                          }}
+                        >
+                          <Bold className="h-4 w-4" />
+                        </button>
+                        <button 
+                          type="button"
+                          className="p-1 hover:bg-gray-200 rounded"
+                          onClick={() => {
+                            setEditorContent(generatedContent);
+                            setCurrentTab("manual");
+                          }}
+                        >
+                          <Italic className="h-4 w-4" />
+                        </button>
+                        <button 
+                          type="button"
+                          className="p-1 hover:bg-gray-200 rounded"
+                          onClick={() => {
+                            setEditorContent(generatedContent);
+                            setCurrentTab("manual");
+                          }}
+                        >
+                          <Underline className="h-4 w-4" />
+                        </button>
+                        <span className="border-r mx-1 h-6"></span>
+                        <button 
+                          type="button"
+                          className="p-1 hover:bg-gray-200 rounded"
+                          onClick={() => {
+                            setEditorContent(generatedContent);
+                            setCurrentTab("manual");
+                          }}
+                        >
+                          <List className="h-4 w-4" />
+                        </button>
+                        <span className="border-r mx-1 h-6"></span>
+                        <button 
+                          type="button"
+                          className="p-1 hover:bg-gray-200 rounded"
+                          onClick={() => {
+                            setEditorContent(generatedContent);
+                            setCurrentTab("manual");
+                          }}
+                        >
+                          <FileEdit className="h-4 w-4" />
+                          <span className="ml-1 text-xs">Edit Content</span>
+                        </button>
+                      </div>
+                      <div 
+                        className="p-4 prose prose-sm max-w-none h-[400px] overflow-y-auto"
+                        dangerouslySetInnerHTML={{ __html: formatDocumentContent(generatedContent) }}
+                      />
+                    </div>
+                  </div>
                 ) : (
                   <FormField
                     control={form.control}
@@ -487,11 +572,20 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     render={({ field }) => (
                       <FormItem>
                         <FormControl>
-                          <Textarea 
-                            placeholder="Enter document content or use the AI assistant..." 
-                            className="border-0 rounded-none min-h-[400px]"
-                            {...field}
-                          />
+                          {/* Show manual rich text editor interface */}
+                          <div className="border-0 rounded-none min-h-[400px]">
+                            <ReactQuill 
+                              theme="snow"
+                              modules={editorModules}
+                              value={field.value}
+                              onChange={(content) => {
+                                field.onChange(content);
+                                setEditorContent(content);
+                              }}
+                              placeholder="Enter document content or use the AI assistant..."
+                              className="h-[360px]"
+                            />
+                          </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
