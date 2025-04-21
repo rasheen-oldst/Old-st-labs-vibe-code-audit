@@ -26,21 +26,13 @@ import {
   SelectTrigger, 
   SelectValue
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Loader2, 
   FileEdit,
-  RefreshCcw,
   FileText,
-  Bold,
-  Italic,
-  Underline,
-  List,
-  AlignLeft,
-  AlignCenter,
-  AlignRight
+  Pencil
 } from "lucide-react";
 import ReactQuill from 'react-quill';
 
@@ -89,14 +81,25 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const [editorContent, setEditorContent] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
+  const [isEditing, setIsEditing] = useState(false);
   
-  // Define the Quill editor modules/formats
+  // Get today's date and review date for the document
+  const today = new Date();
+  const reviewDate = new Date(today);
+  reviewDate.setDate(reviewDate.getDate() + 364);
+  
+  const todayFormatted = today.toISOString().split('T')[0];
+  const reviewDateFormatted = reviewDate.toISOString().split('T')[0];
+  
+  // Define the Quill editor modules/formats with more formatting options
   const editorModules = {
     toolbar: [
       ['bold', 'italic', 'underline', 'strike'],
       [{'header': [1, 2, 3, 4, 5, 6, false]}],
+      [{'size': ['small', false, 'large', 'huge']}],
       [{'list': 'ordered'}, {'list': 'bullet'}],
-      [{'align': []}],
+      [{'align': ['', 'center', 'right', 'justify']}],
+      [{'color': []}, {'background': []}],
       ['clean']
     ]
   };
@@ -165,40 +168,56 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     }
   }, [selectedTopic, selectedDocumentType, company]);
 
+  // Get formatted creator name
+  const creatorName = userData?.firstName && userData?.lastName
+    ? `${userData.firstName} ${userData.lastName}`
+    : "Current User";
+    
+  // Generate document control header HTML
+  const generateDocumentControl = () => {
+    return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
+      <h1 style="font-size: 24px; font-weight: bold; margin-bottom: 15px;">${form.getValues("title") || 
+        (company?.name ? 
+          `${company.name} ${selectedTopic} ${selectedDocumentType}` : 
+          `${selectedDocumentType} for ${selectedTopic}`)}</h1>
+      <div style="font-size: 12px; color: #555;">
+        <p><strong>Document Control Information</strong></p>
+        <p>Version: 1.0</p>
+        <p>Date: ${todayFormatted}</p>
+        <p>Review date: ${reviewDateFormatted}</p>
+        ${company ? `<p>Company: ${company.name}</p>` : ''}
+        <p>Creator: ${creatorName}</p>
+      </div>
+    </div>`;
+  };
+
   // Create business document mutation
   const createBusinessDocument = useMutation({
     mutationFn: async (data: FormValues) => {
-      // Calculate the review date (created date + 364 days)
-      const today = new Date();
-      const reviewDate = new Date(today);
-      reviewDate.setDate(reviewDate.getDate() + 364);
-      
-      // Get the current date for document creation
-      const createdAt = today.toISOString();
-      
       // Format the title to include organization name first
       let formattedTitle = data.title || `${data.documentType} for ${data.topic}`;
       if (company?.name && !formattedTitle.startsWith(company.name)) {
         formattedTitle = `${company.name} ${data.topic} ${data.documentType}`;
       }
       
+      // Get the document content
+      let finalContent = editorContent || generatedContent || data.content;
+      
       // Create form data with the generated content
       const formData = {
         title: formattedTitle,
         type: data.documentType,
-        content: editorContent || generatedContent || data.content,
+        content: finalContent,
         publiclyAvailable: data.isPubliclyAvailable,
         category: data.topic,
         description: `${data.documentType} for ${data.topic}`,
         status: "Draft", // Always start as draft to match server expectations
-        createdAt: createdAt,
+        createdAt: today.toISOString(),
         reviewDate: reviewDate.toISOString(),
         keywords: [data.topic, data.documentType],
         // Add document creator's real name
         createdBy: userData?.id,
-        creatorName: userData?.firstName && userData?.lastName 
-          ? `${userData.firstName} ${userData.lastName}` 
-          : "Current User",
+        creatorName: creatorName,
         // Add relevant standards to the document description
         isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
                      documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
@@ -246,6 +265,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       form.reset();
       setGeneratedContent("");
       setEditorContent("");
+      setIsEditing(false);
     },
     onError: (error) => {
       toast({
@@ -263,7 +283,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Ensure we have a valid title
       if (!form.getValues("title") && company?.name) {
-        form.setValue("title", `${company.name} ${selectedTopic} ${selectedDocumentType}`);
+        const suggestedTitle = `${company.name} ${selectedTopic} ${selectedDocumentType}`;
+        form.setValue("title", suggestedTitle);
       }
       
       const promptData = {
@@ -278,8 +299,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       return response.json();
     },
     onSuccess: (data) => {
-      setGeneratedContent(data.content);
+      // Insert document control information at the top of the content
+      const documentControl = generateDocumentControl();
+      let formattedContent = formatDocumentContent(data.content);
+      
+      // Set the formatted content with document control info
+      setGeneratedContent(documentControl + formattedContent);
       setIsGenerating(false);
+      
       toast({
         title: "Content generated",
         description: "AI has generated a draft document for you to review.",
@@ -310,7 +337,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     
     // Set the title in a consistent format if it's not already set
     if (!data.title && company?.name) {
-      form.setValue("title", `${company.name} ${data.topic} ${data.documentType}`);
+      const suggestedTitle = `${company.name} ${data.topic} ${data.documentType}`;
+      form.setValue("title", suggestedTitle);
     }
     
     createBusinessDocument.mutate(data);
@@ -330,10 +358,15 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     generateContent.mutate();
   };
 
-  // Get formatted creator name
-  const creatorName = userData?.firstName && userData?.lastName
-    ? `${userData.firstName} ${userData.lastName}`
-    : "Current User";
+  // Toggle edit mode
+  const handleEditToggle = () => {
+    if (!isEditing && !editorContent && generatedContent) {
+      // When starting to edit, initialize with generated content
+      setEditorContent(generatedContent);
+      form.setValue("content", generatedContent);
+    }
+    setIsEditing(!isEditing);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -362,6 +395,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
+                          disabled={isGenerating}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -389,7 +423,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          disabled={!selectedTopic}
+                          disabled={!selectedTopic || isGenerating}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -429,6 +463,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                             `${selectedDocumentType} for ${selectedTopic}` : 
                             "Enter document title"}
                           {...field} 
+                          disabled={isGenerating}
                         />
                       </FormControl>
                       <FormMessage />
@@ -445,6 +480,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Checkbox
                           checked={field.value}
                           onCheckedChange={field.onChange}
+                          disabled={isGenerating}
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
@@ -474,7 +510,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     ) : (
                       <>
                         <FileText className="h-4 w-4 mr-2" />
-                        Create Document
+                        Generate Document Content
                       </>
                     )}
                   </Button>
@@ -482,18 +518,30 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               )}
 
               {/* Document content */}
-              <div className="mt-2 border rounded-md">
+              <div className="mt-2 border rounded-md overflow-hidden">
                 <div className="flex justify-between items-center border-b p-2 bg-gray-50">
                   <h3 className="text-sm font-medium">Document Content</h3>
-                  {currentTab === "ai" && generatedContent && (
+                  
+                  {/* Edit button - always shown if there's content */}
+                  {(generatedContent || editorContent) && (
                     <Button 
                       type="button" 
                       variant="ghost" 
                       size="sm"
-                      onClick={() => setCurrentTab("manual")}
+                      onClick={handleEditToggle}
+                      disabled={isGenerating}
                     >
-                      <FileEdit className="h-4 w-4 mr-1" />
-                      Edit Content
+                      {isEditing ? (
+                        <>
+                          <FileText className="h-4 w-4 mr-1" />
+                          View
+                        </>
+                      ) : (
+                        <>
+                          <Pencil className="h-4 w-4 mr-1" />
+                          Edit
+                        </>
+                      )}
                     </Button>
                   )}
                 </div>
@@ -504,51 +552,41 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     <span className="ml-2 text-gray-600">Generating document content...</span>
                   </div>
                 ) : (
-                  <>
-                    {/* Document metadata/control information */}
-                    <div className="mb-4 p-3 bg-gray-50 rounded text-sm">
-                      <h2 className="font-bold text-lg">
-                        {form.getValues("title") || 
-                          (company?.name ? 
-                            `${company.name} ${selectedTopic} ${selectedDocumentType}` : 
-                            `${selectedDocumentType} for ${selectedTopic}`)}
-                      </h2>
-                      <div className="mt-3 text-xs text-gray-600">
-                        <p><strong>Document Control Information</strong></p>
-                        <p>Version: 1.0</p>
-                        <p>Date: {new Date().toISOString().split('T')[0]}</p>
-                        <p>Review date: {new Date(new Date().setDate(new Date().getDate() + 364)).toISOString().split('T')[0]}</p>
-                        {company && <p>Company: {company.name}</p>}
-                        <p>Creator: {creatorName}</p>
-                      </div>
-                    </div>
-                    
-                    {/* Single rich text editor for both AI-generated and manual content */}
-                    <FormField
-                      control={form.control}
-                      name="content"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <div className="border rounded min-h-[400px]">
+                  <FormField
+                    control={form.control}
+                    name="content"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <div className="min-h-[400px]">
+                            {!isEditing && (generatedContent || editorContent) ? (
+                              // Display formatted content in view mode
+                              <div 
+                                className="p-5 min-h-[400px] max-h-[600px] overflow-y-auto" 
+                                dangerouslySetInnerHTML={{ 
+                                  __html: editorContent || generatedContent || "No content yet. Generate or enter content."
+                                }}
+                              />
+                            ) : (
+                              // Show editor in edit mode
                               <ReactQuill 
                                 theme="snow"
                                 modules={editorModules}
-                                value={generatedContent || field.value}
+                                value={editorContent || generatedContent || field.value}
                                 onChange={(content) => {
                                   field.onChange(content);
                                   setEditorContent(content);
                                 }}
                                 placeholder="Enter document content or use the AI generation button above to create content..."
-                                className="h-[360px]"
+                                className="min-h-[400px]"
                               />
-                            </div>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
+                            )}
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 )}
               </div>
 
@@ -562,7 +600,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={createBusinessDocument.isPending}
+                  disabled={createBusinessDocument.isPending || isGenerating}
                 >
                   {createBusinessDocument.isPending ? (
                     <>
