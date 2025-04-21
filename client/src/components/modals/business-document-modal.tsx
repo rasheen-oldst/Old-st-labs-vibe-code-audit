@@ -84,10 +84,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const [isEditing, setIsEditing] = useState(false);
   
   // Get today's date and review date for the document
+  // Using direct Date objects rather than ISO strings to avoid validation errors
   const today = new Date();
   const reviewDate = new Date(today);
-  reviewDate.setDate(reviewDate.getDate() + 364);
+  reviewDate.setFullYear(reviewDate.getFullYear() + 1); // Set to exactly 1 year ahead
   
+  // Formatted dates for display in the UI and passing to the AI service
   const todayFormatted = today.toISOString().split('T')[0];
   const reviewDateFormatted = reviewDate.toISOString().split('T')[0];
   
