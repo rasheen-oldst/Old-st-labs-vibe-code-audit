@@ -32,8 +32,16 @@ import {
   Loader2, 
   FileEdit,
   RefreshCcw,
-  FileText
+  FileText,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  AlignLeft,
+  AlignCenter,
+  AlignRight
 } from "lucide-react";
+import ReactQuill from 'react-quill';
 
 // Define the document topics from the table
 const DOCUMENT_TOPICS = [
@@ -77,8 +85,20 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const { toast } = useToast();
   const [currentTab, setCurrentTab] = useState("ai");
   const [generatedContent, setGeneratedContent] = useState("");
+  const [editorContent, setEditorContent] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
+  
+  // Define the Quill editor modules/formats
+  const editorModules = {
+    toolbar: [
+      ['bold', 'italic', 'underline', 'strike'],
+      [{'header': [1, 2, 3, 4, 5, 6, false]}],
+      [{'list': 'ordered'}, {'list': 'bullet'}],
+      [{'align': []}],
+      ['clean']
+    ]
+  };
 
   // Create form with validation
   const form = useForm<FormValues>({
@@ -137,17 +157,33 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       const reviewDate = new Date(today);
       reviewDate.setDate(reviewDate.getDate() + 364);
       
+      // Get user data
+      const { data: userData } = await apiRequest("GET", "/api/user").then(res => res.json());
+      
+      // Get the current date for document creation
+      const createdAt = today.toISOString();
+      
+      // Format the title to include organization name first
+      let formattedTitle = data.title || `${data.documentType} for ${data.topic}`;
+      if (company?.name && !formattedTitle.startsWith(company.name)) {
+        formattedTitle = `${company.name} ${data.topic} ${data.documentType}`;
+      }
+      
       // Create form data with the generated content
       const formData = {
-        title: data.title || `${data.documentType} for ${data.topic}`,
+        title: formattedTitle,
         type: data.documentType,
-        content: generatedContent || data.content,
+        content: editorContent || generatedContent || data.content,
         publiclyAvailable: data.isPubliclyAvailable,
         category: data.topic,
         description: `${data.documentType} for ${data.topic}`,
         status: "Draft", // Always start as draft to match server expectations
+        createdAt: createdAt,
         reviewDate: reviewDate.toISOString(),
         keywords: [data.topic, data.documentType],
+        // Add document creator's real name
+        createdBy: userData?.id,
+        creatorName: `${userData?.firstName} ${userData?.lastName}`,
         // Add relevant standards to the document description
         isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
                      documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
