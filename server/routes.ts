@@ -2038,14 +2038,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Set isoStandard to "None" if it's empty
       const isoStandard = req.body.isoStandard === "" ? "None" : req.body.isoStandard;
       
-      const documentData = insertBusinessDocumentSchema.parse({
+      // Ensure dates are properly formatted as Date objects
+      let processedData = {
         ...req.body,
         documentId,
         isoStandard,
         companyId: req.user.companyId,
         createdBy: req.user.id,
         updatedBy: req.user.id
-      });
+      };
+      
+      // Convert string dates to Date objects
+      if (typeof processedData.reviewDate === 'string') {
+        processedData.reviewDate = new Date(processedData.reviewDate);
+      }
+      
+      if (typeof processedData.createdAt === 'string') {
+        processedData.createdAt = new Date(processedData.createdAt);
+      }
+      
+      if (typeof processedData.publishedAt === 'string' && processedData.publishedAt) {
+        processedData.publishedAt = new Date(processedData.publishedAt);
+      }
+      
+      if (typeof processedData.archivedAt === 'string' && processedData.archivedAt) {
+        processedData.archivedAt = new Date(processedData.archivedAt);
+      }
+      
+      // Now parse with the schema
+      const documentData = insertBusinessDocumentSchema.parse(processedData);
+      
+      // Log successful validation
+      console.log("Document successfully validated, creating document in database");
       
       const document = await storage.createBusinessDocument(documentData);
       
