@@ -2289,7 +2289,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Document Generation Route
   app.post("/api/ai/generate-document", isUser, async (req, res) => {
     try {
-      const { documentType, topic, standards, title } = req.body;
+      const { 
+        documentType, 
+        topic, 
+        standards, 
+        title, 
+        creatorName,
+        companyName,
+        currentDate,
+        reviewDate
+      } = req.body;
       
       if (!documentType || !topic || !title) {
         return res.status(400).json({ message: "Document type, topic, and title are required" });
@@ -2319,10 +2328,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get country for legal context
       const country = company.country || "United Kingdom";
       
+      // Get user and date information - use values from client if provided
+      const creator = creatorName || `${req.user.firstName} ${req.user.lastName}`;
+      const today = currentDate || new Date().toISOString().split('T')[0];
+      const reviewDue = reviewDate || new Date(new Date().setDate(new Date().getDate() + 364)).toISOString().split('T')[0];
+      
       // Build a prompt using the company profile as context
       const prompt = `
 You are an expert at writing professional business documentation with expertise in compliance and standards.
 Create a ${documentType.toLowerCase()} document on the topic of "${topic}" titled "${title}" for ${company.name}.
+
+IMPORTANT: Do NOT include any document control information or headers with dates, approvals, etc. at the beginning. 
+I will handle this information separately.
 
 Use these relevant standards and guidance for reference:
 ${standards || "Follow general best practices for this type of document"}
@@ -2340,19 +2357,19 @@ Organization information:
 For Quality Plans and procedures, follow the format in ISO 10005.
 
 Please format the document in markdown with appropriate heading structure and sections, including:
-1. Title (as H1)
-2. Document Control Information (version, date, approvals)
-3. Introduction - Purpose and context
-4. Scope - Who/what this applies to
-5. Definitions - Any key terms
-6. Responsibilities - Who is responsible for implementing and following this document
-7. Main content - The detailed ${documentType.toLowerCase()} content, structured appropriately for ${topic}
-8. Compliance requirements - Legal and regulatory requirements specific to ${country}
-9. References - Citations of standards and other resources
+1. Introduction - Purpose and context
+2. Scope - Who/what this applies to
+3. Definitions - Any key terms
+4. Responsibilities - Who is responsible for implementing and following this document
+5. Main content - The detailed ${documentType.toLowerCase()} content, structured appropriately for ${topic}
+6. Compliance requirements - Legal and regulatory requirements specific to ${country}
+7. References - Citations of standards and other resources
 
+Never include names like "John Doe" or generic dates. Use proper company information from above.
 Make the content specific to ${company.name} and their industry (${company.industry || "technology"}).
 Keep the content professional, clear, and compliant with relevant standards.
 Format the content to be visually appealing with appropriate headings, lists, and sections.
+Do not include version numbers, dates, or author information as I will handle this separately.
 `;
 
       // Call the xAI API with Grok

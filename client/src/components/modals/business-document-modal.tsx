@@ -203,6 +203,11 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       // Get the document content
       let finalContent = editorContent || generatedContent || data.content;
       
+      // Convert ISO string dates to Date objects to fix validation error
+      // The backend expects actual Date objects, not strings
+      const createdDate = new Date(today);
+      const reviewDueDate = new Date(reviewDate);
+      
       // Create form data with the generated content
       const formData = {
         title: formattedTitle,
@@ -212,8 +217,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         category: data.topic,
         description: `${data.documentType} for ${data.topic}`,
         status: "Draft", // Always start as draft to match server expectations
-        createdAt: today.toISOString(),
-        reviewDate: reviewDate.toISOString(),
+        createdAt: createdDate,
+        reviewDate: reviewDueDate,
         keywords: [data.topic, data.documentType],
         // Add document creator's real name
         createdBy: userData?.id,
@@ -230,6 +235,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       console.log("Submitting document data:", formData);
 
       const response = await apiRequest("POST", "/api/business-documents", formData);
+      
+      // If the response is not ok, throw an error with details
+      if (!response.ok) {
+        const errorResponse = await response.json();
+        throw new Error(errorResponse.message || "Failed to create document");
+      }
+      
       const jsonResponse = await response.json();
       console.log("Response from server:", jsonResponse);
       return jsonResponse;
@@ -291,7 +303,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         documentType: selectedDocumentType,
         topic: selectedTopic,
         standards: documentTopicStandards,
-        title: form.getValues("title") || `${selectedDocumentType} for ${selectedTopic}`
+        title: form.getValues("title") || `${selectedDocumentType} for ${selectedTopic}`,
+        // Include creator and company info to prevent placeholder data in generated content
+        creatorName: creatorName,
+        companyName: company?.name || "Your Company",
+        currentDate: todayFormatted,
+        reviewDate: reviewDateFormatted
       };
       
       console.log("Generating content with prompt:", promptData);
@@ -299,9 +316,22 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       return response.json();
     },
     onSuccess: (data) => {
-      // Insert document control information at the top of the content
+      // Process the content - remove any duplicate headers or document control sections
+      const rawContent = data.content;
+      
+      // Remove any "Document Control Information" sections from the AI-generated content
+      // as we'll add our own properly formatted version
+      let processedContent = rawContent
+        .replace(/# .+?(\r?\n|\r)/, '') // Remove the first heading (title)
+        .replace(/#+\s*Document\s+Control\s+Information[\s\S]*?(?=#+|$)/, '') // Remove document control section
+        .replace(/\|?\s*Version\s*\|?\s*Date\s*\|?\s*Approved\s+By[\s\S]*?(?=#+|$)/, '') // Remove version tables
+        .replace(/\s*\|?\s*1\.0[\s\S]*?John\s+Doe[\s\S]*?(?=#+|$)/, ''); // Remove any John Doe references
+      
+      // Format the processed content
+      let formattedContent = formatDocumentContent(processedContent);
+      
+      // Insert our properly formatted document control information at the top
       const documentControl = generateDocumentControl();
-      let formattedContent = formatDocumentContent(data.content);
       
       // Set the formatted content with document control info
       setGeneratedContent(documentControl + formattedContent);
