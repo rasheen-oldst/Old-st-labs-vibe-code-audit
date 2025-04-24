@@ -442,9 +442,12 @@ export default function Contracts() {
       }
       
       // Add optional fields if they exist - ensure value is a string
-      if (values.value !== undefined) {
-        // Ensure value is properly converted to a string
+      if (values.value !== undefined && values.value !== null) {
+        // Ensure value is properly sent as a string
         formData.append('value', values.value.toString());
+      } else {
+        // Don't send a value field at all
+        console.log("Skipping empty value field");
       }
       
       formData.append('currency', values.currency || 'GBP');
@@ -523,9 +526,12 @@ export default function Contracts() {
       }
       
       // Add optional fields if they exist - ensure value is a string
-      if (values.value !== undefined) {
-        // Ensure value is treated as a string 
+      if (values.value !== undefined && values.value !== null) {
+        // Ensure value is properly sent as a string
         formData.append('value', values.value.toString());
+      } else {
+        // Don't send a value field at all
+        console.log("Skipping empty value field in edit form");
       }
       
       formData.append('currency', values.currency || 'GBP');
