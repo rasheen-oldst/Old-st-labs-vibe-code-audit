@@ -1388,16 +1388,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
-      // Handle numeric values
+      // Handle numeric values - keep value as string for Zod validation
       if (parsedBody.value !== undefined && parsedBody.value !== '') {
         try {
-          parsedBody.value = typeof parsedBody.value === 'string' 
-            ? parseFloat(parsedBody.value)
-            : Number(parsedBody.value);
+          // Convert to string to avoid type mismatch with schema
+          // This is important because the schema expects a string for the value field
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value parsed as string:", parsedBody.value);
         } catch (e) {
           console.warn("Failed to parse contract value:", e);
           parsedBody.value = null;
         }
+      } else {
+        // Set to null if not provided
+        parsedBody.value = null;
       }
       
       if (parsedBody.renewalPeriod !== undefined && parsedBody.renewalPeriod !== '') {
@@ -1563,9 +1567,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
-      // Handle numeric values
-      if (parsedBody.value && typeof parsedBody.value === 'string') {
-        parsedBody.value = parseFloat(parsedBody.value);
+      // Handle numeric values - keep value as string for Zod validation
+      if (parsedBody.value !== undefined && parsedBody.value !== '') {
+        try {
+          // Convert to string to avoid type mismatch with schema
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value parsed as string:", parsedBody.value);
+        } catch (e) {
+          console.warn("Failed to parse contract value:", e);
+          parsedBody.value = null;
+        }
+      } else {
+        // Set to null if not provided
+        parsedBody.value = null;
       }
       
       // Update updatedBy field with current user's ID
