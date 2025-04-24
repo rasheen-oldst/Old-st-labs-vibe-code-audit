@@ -590,31 +590,63 @@ export default function Contracts() {
     console.log("Starting download for contract file:", contract.contractFile);
     
     // Make sure we're using the correct path - when files are saved, they're saved relative to the project root
-    const relativePath = contract.contractFile.startsWith('/') 
-      ? contract.contractFile.substring(1) 
-      : contract.contractFile;
+    let relativePath = contract.contractFile;
+    
+    // Handle various path formats to ensure reliability
+    if (relativePath.startsWith('/')) {
+      relativePath = relativePath.substring(1);
+    }
+    
+    // If path doesn't include uploads/contracts, check if it's just the filename
+    if (!relativePath.includes('uploads/contracts') && !relativePath.includes('uploads/')) {
+      // It might be just a filename without the directory
+      console.log("Path might be just a filename, trying to add directory prefix for download");
+      relativePath = `uploads/contracts/${relativePath}`;
+    }
+    
+    console.log("Attempting download using path:", relativePath);
     
     try {
-      console.log("Downloading from path:", relativePath);
+      // Try direct download first
       const response = await fetch(`/api/documents/download?path=${encodeURIComponent(relativePath)}`);
       
       if (!response.ok) {
-        console.error("Download failed with status:", response.status);
-        throw new Error(`Failed to download file: ${response.statusText}`);
+        console.error("Direct download failed with status:", response.status);
+        console.log("Trying alternative download via contract ID API endpoint");
+        
+        // Try alternate API endpoint if direct download fails
+        const altResponse = await fetch(`/api/contracts/${contract.id}/download`);
+        if (!altResponse.ok) {
+          console.error("Alternative download also failed with status:", altResponse.status);
+          throw new Error(`Failed to download file: ${altResponse.statusText}`);
+        }
+        
+        const blob = await altResponse.blob();
+        console.log("File downloaded via contract API, size:", blob.size, "bytes");
+        
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${contract.name.replace(/\s+/g, '_')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } else {
+        const blob = await response.blob();
+        console.log("File downloaded successfully, size:", blob.size, "bytes");
+        
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        // Extract the filename from the path and include the contract name
+        const filename = relativePath.split('/').pop() || 'contract.pdf';
+        a.download = `${contract.name.replace(/\s+/g, '_')}_${filename}`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
       }
-      
-      const blob = await response.blob();
-      console.log("File downloaded, size:", blob.size, "bytes");
-      
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      // Extract the filename from the path
-      a.download = relativePath.split('/').pop() || 'contract.pdf';
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
       
       toast({
         title: "Download successful",
@@ -644,10 +676,21 @@ export default function Contracts() {
     console.log("Opening contract file at path:", contract.contractFile);
     
     // Make sure we're using the correct path - when files are saved, they're saved relative to the project root
-    const relativePath = contract.contractFile.startsWith('/') 
-      ? contract.contractFile.substring(1) 
-      : contract.contractFile;
-      
+    let relativePath = contract.contractFile;
+    
+    // Handle various path formats to ensure reliability
+    if (relativePath.startsWith('/')) {
+      relativePath = relativePath.substring(1);
+    }
+    
+    // If path doesn't include uploads/contracts, check if it's just the filename
+    if (!relativePath.includes('uploads/contracts') && !relativePath.includes('uploads/')) {
+      // It might be just a filename without the directory
+      console.log("Path might be just a filename, trying to add directory prefix");
+      relativePath = `uploads/contracts/${relativePath}`;
+    }
+    
+    console.log("Using adjusted path for viewing:", relativePath);
     window.open(`/api/documents/view?path=${encodeURIComponent(relativePath)}`, '_blank');
   };
   
