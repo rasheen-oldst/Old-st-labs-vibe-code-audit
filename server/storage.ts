@@ -11,7 +11,8 @@ import {
   contractAnalyses, type ContractAnalysis, type InsertContractAnalysis,
   businessDocuments, type BusinessDocument, type InsertBusinessDocument,
   companyImages, type CompanyImage, type InsertCompanyImage,
-  customerConnections, type CustomerConnection, type InsertCustomerConnection
+  customerConnections, type CustomerConnection, type InsertCustomerConnection,
+  aiChatUsage, type AiChatUsage, type InsertAiChatUsage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt, like, lte } from "drizzle-orm";
