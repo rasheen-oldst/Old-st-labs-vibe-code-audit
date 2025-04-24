@@ -1257,9 +1257,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse the form data including any paymentMilestones JSON
       let parsedBody = { ...req.body };
       
-      // Handle file upload
+      // Handle file upload - ensure proper path for contract files
       if (req.file) {
-        parsedBody.contractFile = req.file.path;
+        // Make sure the path starts with uploads/contracts to keep files organized
+        // This is important for consistent file access across the application
+        if (!req.file.path.includes('uploads/contracts')) {
+          // If the file is saved in a different location, move or rename it
+          const oldPath = req.file.path;
+          const filename = req.file.filename || `contract-${Date.now()}-${Math.floor(Math.random() * 1000000)}.pdf`;
+          const newPath = `uploads/contracts/${filename}`;
+          
+          try {
+            // Create uploads/contracts directory if it doesn't exist
+            if (!fs.existsSync('uploads/contracts')) {
+              fs.mkdirSync('uploads/contracts', { recursive: true });
+            }
+            
+            // Copy file to new location
+            fs.copyFileSync(oldPath, newPath);
+            
+            // Attempt to remove the old file
+            try {
+              fs.unlinkSync(oldPath);
+            } catch (e) {
+              console.warn("Could not remove original file:", e);
+            }
+            
+            // Update the path
+            parsedBody.contractFile = newPath;
+          } catch (e) {
+            console.error("Error moving file:", e);
+            // Keep the original path if there's an error
+            parsedBody.contractFile = oldPath;
+          }
+        } else {
+          // Path already contains uploads/contracts
+          parsedBody.contractFile = req.file.path;
+        }
+        
         console.log("File path set:", parsedBody.contractFile);
       }
       
@@ -1385,17 +1420,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse the form data
       let parsedBody = { ...req.body };
       
-      // Handle file upload
+      // Handle file upload - ensure proper path for contract files
       if (req.file) {
-        // Delete the old file if it exists
-        if (contract.contractFile) {
+        // Make sure the path starts with uploads/contracts to keep files organized
+        if (!req.file.path.includes('uploads/contracts')) {
+          // If the file is saved in a different location, move or rename it
+          const oldPath = req.file.path;
+          const filename = req.file.filename || `contract-${Date.now()}-${Math.floor(Math.random() * 1000000)}.pdf`;
+          const newPath = `uploads/contracts/${filename}`;
+          
           try {
-            fs.unlinkSync(contract.contractFile);
+            // Create uploads/contracts directory if it doesn't exist
+            if (!fs.existsSync('uploads/contracts')) {
+              fs.mkdirSync('uploads/contracts', { recursive: true });
+            }
+            
+            // Copy file to new location
+            fs.copyFileSync(oldPath, newPath);
+            
+            // Attempt to remove the old file
+            try {
+              fs.unlinkSync(oldPath);
+            } catch (e) {
+              console.warn("Could not remove original file:", e);
+            }
+            
+            // Update the path
+            parsedBody.contractFile = newPath;
+          } catch (e) {
+            console.error("Error moving file:", e);
+            // Keep the original path if there's an error
+            parsedBody.contractFile = oldPath;
+          }
+        } else {
+          // Path already contains uploads/contracts
+          parsedBody.contractFile = req.file.path;
+        }
+        
+        // Delete the old file if it exists and is different from the new path
+        if (contract.contractFile && contract.contractFile !== parsedBody.contractFile) {
+          try {
+            // Check if file exists before trying to delete
+            if (fs.existsSync(contract.contractFile)) {
+              fs.unlinkSync(contract.contractFile);
+              console.log(`Deleted old contract file: ${contract.contractFile}`);
+            }
           } catch (err) {
             console.warn(`Failed to delete old contract file: ${contract.contractFile}`, err);
           }
         }
-        parsedBody.contractFile = req.file.path;
+        
         console.log("File path set:", parsedBody.contractFile);
       }
       
@@ -1541,8 +1615,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if file exists
-      if (!contract.contractFile || !fs.existsSync(contract.contractFile)) {
+      if (!contract.contractFile) {
         return res.status(400).json({ message: "Contract file not found. Please upload a contract file first." });
+      }
+      
+      // Check if file physically exists on disk
+      if (!fs.existsSync(contract.contractFile)) {
+        console.error(`Contract file doesn't exist at path: ${contract.contractFile}`);
+        
+        // Try to find the file with a fixed path
+        const relPath = contract.contractFile.startsWith('/') 
+          ? contract.contractFile.substring(1) 
+          : contract.contractFile;
+          
+        if (fs.existsSync(relPath)) {
+          console.log(`Found contract file at relative path: ${relPath}`);
+          // Update the contract path in the database
+          await storage.updateContract(contractId, { contractFile: relPath });
+          contract.contractFile = relPath;
+        } else {
+          return res.status(400).json({ 
+            message: "Contract file is missing from disk. Please upload the contract file again.",
+            details: `File was expected at: ${contract.contractFile}`
+          });
+        }
+      }
+      
+      // Log file details
+      try {
+        const stats = fs.statSync(contract.contractFile);
+        console.log(`Contract file confirmed at ${contract.contractFile}, size: ${stats.size} bytes`);
+      } catch (e) {
+        console.error("Error getting file stats:", e);
       }
       
       console.log(`Analyzing contract ID ${contractId}...`);

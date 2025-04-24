@@ -43,14 +43,49 @@ export async function analyzeContract(
       throw new Error("Contract file not found");
     }
 
-    // Get the file path
-    const filePath = contract.contractFile;
+    // Try different path variations to find the file
+    let filePath = contract.contractFile;
+    let relPath = contract.contractFile;
+    
+    // Check if the file exists at the stored path
     if (!fs.existsSync(filePath)) {
-      throw new Error("Contract file does not exist on disk");
+      console.error(`Contract file not found at ${filePath}, trying alternative paths...`);
+      
+      // Try relative path if it starts with a slash
+      if (filePath.startsWith('/')) {
+        relPath = filePath.substring(1);
+        console.log(`Trying relative path: ${relPath}`);
+        
+        if (fs.existsSync(relPath)) {
+          console.log(`Found file at relative path: ${relPath}`);
+          filePath = relPath;
+          
+          // Update the contract in the database with the working path
+          await storage.updateContract(contractId, { contractFile: relPath });
+        } else {
+          // Try checking if file is in uploads/contracts directory with just the filename
+          const filename = path.basename(filePath);
+          const contractsPath = `uploads/contracts/${filename}`;
+          console.log(`Trying contracts directory: ${contractsPath}`);
+          
+          if (fs.existsSync(contractsPath)) {
+            console.log(`Found file in contracts directory: ${contractsPath}`);
+            filePath = contractsPath;
+            
+            // Update the contract in the database with the working path
+            await storage.updateContract(contractId, { contractFile: contractsPath });
+          } else {
+            throw new Error(`Contract file not found. Tried paths: ${filePath}, ${relPath}, ${contractsPath}`);
+          }
+        }
+      } else {
+        throw new Error("Contract file does not exist on disk");
+      }
     }
 
     // Read contract file stats to make sure it's accessible
     const fileStats = fs.statSync(filePath);
+    console.log(`Contract file exists at ${filePath}, Size: ${fileStats.size} bytes`);
     console.log(`Contract file exists: ${fs.existsSync(filePath)}, Size: ${fileStats.size} bytes`);
     
     // For PDF files and other contract documents, we can't directly read the content
