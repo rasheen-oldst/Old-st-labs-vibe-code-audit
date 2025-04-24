@@ -1744,61 +1744,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if file exists
       if (!contract.contractFile) {
         console.log(`Contract ID ${contractId} has no file, continuing with metadata-only analysis`);
-        // Continue with analysis using just the metadata
-      }
-      
-      // Check if file physically exists on disk with comprehensive path resolution
-      console.log(`Checking if contract file exists at: ${contract.contractFile}`);
-      
-      // Try multiple path variations to find the file
-      const possiblePaths = [
-        contract.contractFile,                                          // Original path as stored
-        contract.contractFile.startsWith('/') ? contract.contractFile.substring(1) : contract.contractFile, // Remove leading slash
-        contract.contractFile.startsWith('/') ? contract.contractFile : `/${contract.contractFile}`,        // Add leading slash if missing
-        `uploads/contracts/${path.basename(contract.contractFile)}`,    // Just filename in contracts folder
-        path.join('uploads', 'contracts', path.basename(contract.contractFile))  // Using path.join for better cross-platform
-      ];
-      
-      let foundPath = null;
-      let foundStats = null;
-      
-      for (const testPath of possiblePaths) {
-        try {
-          console.log(`Trying path: ${testPath}`);
-          if (fs.existsSync(testPath)) {
-            const stats = fs.statSync(testPath);
-            console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
-            foundPath = testPath;
-            foundStats = stats;
-            break;
-          }
-        } catch (e) {
-          console.log(`Error checking path ${testPath}:`, e);
-        }
-      }
-      
-      if (foundPath) {
-        // Update contract record if the path is different from the stored one
-        if (foundPath !== contract.contractFile) {
-          console.log(`Updating contract with correct file path: ${foundPath}`);
-          await storage.updateContract(contractId, { contractFile: foundPath });
-          contract.contractFile = foundPath;
-        }
+        // Skip file checks and continue with analysis using just the metadata
       } else {
-        // No file found at any of the tried paths
-        console.error("Contract file not found in any of the following locations:", possiblePaths);
-        return res.status(400).json({ 
-          message: "Contract file is missing from disk. Please upload the contract file again.",
-          details: `File was expected at: ${contract.contractFile}`
-        });
-      }
+        // Check if file physically exists on disk with comprehensive path resolution
+        console.log(`Checking if contract file exists at: ${contract.contractFile}`);
       
-      // Log file details
-      try {
-        const stats = fs.statSync(contract.contractFile);
-        console.log(`Contract file confirmed at ${contract.contractFile}, size: ${stats.size} bytes`);
-      } catch (e) {
-        console.error("Error getting file stats:", e);
+        // Get the non-null file path and try multiple path variations
+        const contractFilePath: string = contract.contractFile;
+        const possiblePaths = [
+          contractFilePath,                                          // Original path as stored
+          contractFilePath.startsWith('/') ? contractFilePath.substring(1) : contractFilePath, // Remove leading slash
+          contractFilePath.startsWith('/') ? contractFilePath : `/${contractFilePath}`,        // Add leading slash if missing
+          `uploads/contracts/${path.basename(contractFilePath)}`,    // Just filename in contracts folder
+          path.join('uploads', 'contracts', path.basename(contractFilePath))  // Using path.join for better cross-platform
+        ];
+        
+        let foundPath = null;
+        let foundStats = null;
+        
+        for (const testPath of possiblePaths) {
+          try {
+            console.log(`Trying path: ${testPath}`);
+            if (fs.existsSync(testPath)) {
+              const stats = fs.statSync(testPath);
+              console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
+              foundPath = testPath;
+              foundStats = stats;
+              break;
+            }
+          } catch (e) {
+            console.log(`Error checking path ${testPath}:`, e);
+          }
+        }
+        
+        if (foundPath) {
+          // Update contract record if the path is different from the stored one
+          if (foundPath !== contract.contractFile) {
+            console.log(`Updating contract with correct file path: ${foundPath}`);
+            await storage.updateContract(contractId, { contractFile: foundPath });
+            contract.contractFile = foundPath;
+          }
+        } else {
+          // No file found at any of the tried paths
+          console.error("Contract file not found in any of the following locations:", possiblePaths);
+          // Update contract record to remove broken file reference
+          console.log("Updating contract record to remove broken file reference");
+          await storage.updateContract(contractId, { contractFile: null });
+          // Continue with analysis using just the metadata
+        }
+        
+        // Log file details if we still have a file reference
+        if (contract.contractFile) {
+          try {
+            const stats = fs.statSync(contract.contractFile);
+            console.log(`Contract file confirmed at ${contract.contractFile}, size: ${stats.size} bytes`);
+          } catch (e) {
+            console.error("Error getting file stats:", e);
+          }
+        }
       }
       
       console.log(`Analyzing contract ID ${contractId}...`);
