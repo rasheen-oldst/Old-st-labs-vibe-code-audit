@@ -38,63 +38,66 @@ export async function analyzeContract(
       throw new Error("Contract not found");
     }
 
-    // Ensure the contract has a file
+    // Check if the contract has a file reference
     if (!contract.contractFile) {
-      throw new Error("Contract file not found");
+      console.log("Contract record doesn't have a file reference. Will perform analysis based on metadata only.");
+      // Continue with analysis without file
+    } else {
+      console.log(`Contract has file reference: ${contract.contractFile}`);
     }
 
-    // Use comprehensive path resolution to find the file
-    console.log(`Checking if contract file exists at: ${contract.contractFile}`);
-    
-    // Try multiple path variations to find the file
-    const possiblePaths = [
-      contract.contractFile,                                          // Original path as stored
-      contract.contractFile.startsWith('/') ? contract.contractFile.substring(1) : contract.contractFile, // Remove leading slash
-      contract.contractFile.startsWith('/') ? contract.contractFile : `/${contract.contractFile}`,        // Add leading slash if missing
-      `uploads/contracts/${path.basename(contract.contractFile)}`,    // Just filename in contracts folder
-      path.join('uploads', 'contracts', path.basename(contract.contractFile))  // Using path.join for better cross-platform
-    ];
-    
+    let contractContent = "";
     let filePath = null;
+    let fileStats = null;
     
-    for (const testPath of possiblePaths) {
-      try {
-        console.log(`Trying path: ${testPath}`);
-        if (fs.existsSync(testPath)) {
-          const stats = fs.statSync(testPath);
-          console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
-          filePath = testPath;
-          
-          // Update contract record if the path is different from the stored one
-          if (filePath !== contract.contractFile) {
-            console.log(`Updating contract with correct file path: ${filePath}`);
-            await storage.updateContract(contractId, { contractFile: filePath });
+    // Only try to find the file if we have a file reference
+    if (contract.contractFile) {
+      // Use comprehensive path resolution to find the file
+      console.log(`Checking if contract file exists at: ${contract.contractFile}`);
+      
+      // Store the contract file path in a non-null variable
+      const contractFilePath: string = contract.contractFile;
+      
+      // Try multiple path variations to find the file
+      const possiblePaths = [
+        contractFilePath,                                          // Original path as stored
+        contractFilePath.startsWith('/') ? contractFilePath.substring(1) : contractFilePath, // Remove leading slash
+        contractFilePath.startsWith('/') ? contractFilePath : `/${contractFilePath}`,        // Add leading slash if missing
+        `uploads/contracts/${path.basename(contractFilePath)}`,    // Just filename in contracts folder
+        path.join('uploads', 'contracts', path.basename(contractFilePath))  // Using path.join for better cross-platform
+      ];
+      
+      for (const testPath of possiblePaths) {
+        try {
+          console.log(`Trying path: ${testPath}`);
+          if (fs.existsSync(testPath)) {
+            const stats = fs.statSync(testPath);
+            console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
+            filePath = testPath;
+            fileStats = stats;
+            
+            // Update contract record if the path is different from the stored one
+            if (filePath !== contract.contractFile) {
+              console.log(`Updating contract with correct file path: ${filePath}`);
+              await storage.updateContract(contractId, { contractFile: filePath });
+            }
+            
+            break;
           }
-          
-          break;
+        } catch (e) {
+          console.log(`Error checking path ${testPath}:`, e);
         }
-      } catch (e) {
-        console.log(`Error checking path ${testPath}:`, e);
+      }
+      
+      // If we couldn't find the file after all our attempts, update the record to remove the file reference
+      if (!filePath) {
+        console.error("Contract file not found in any of the following locations:", possiblePaths);
+        console.log("Updating contract record to remove broken file reference");
+        await storage.updateContract(contractId, { contractFile: null });
       }
     }
     
-    // If no file was found at any of the tried paths
-    if (!filePath) {
-      console.error("Contract file not found in any of the following locations:", possiblePaths);
-      throw new Error(`Contract file is missing from disk. It was expected at: ${contract.contractFile}`);
-    }
-
-    // Read contract file stats to make sure it's accessible
-    const fileStats = fs.statSync(filePath);
-    console.log(`Contract file exists at ${filePath}, Size: ${fileStats.size} bytes`);
-    console.log(`Contract file exists: ${fs.existsSync(filePath)}, Size: ${fileStats.size} bytes`);
-    
-    // For PDF files and other contract documents, we can't directly read the content
-    // This is a simplified approach that uses contract metadata to provide context to the AI
-    // In a real production environment, you'd integrate with a PDF parser
-    let contractContent = "";
-    
-    // Create rich contract context for analysis using available metadata
+    // Create rich contract context for analysis using available metadata, with or without file
     contractContent = `CONTRACT REVIEW: ${contract.name}
     
     CONTRACT METADATA:
@@ -109,9 +112,9 @@ export async function analyzeContract(
     ${contract.notes || "No additional notes provided."}
     
     FILE INFORMATION:
-    - File Path: ${filePath}
-    - File Size: ${fileStats.size} bytes
-    - File Exists: Yes
+    ${filePath && fileStats ? 
+      `- File Path: ${filePath}\n    - File Size: ${fileStats.size} bytes\n    - File Exists: Yes` : 
+      '- No file attached to this contract. Analysis based on metadata only.'}
     
     ANALYSIS REQUEST:
     Please analyze this contract based on the metadata provided, focusing on:
@@ -123,7 +126,7 @@ export async function analyzeContract(
     `;
     
     // For text files (not PDFs), we could read the actual content, but we'll use the metadata approach for consistency
-    if (!filePath.toLowerCase().endsWith('.pdf') && fileStats.size < 1000000) { // < 1MB
+    if (filePath && fileStats && !filePath.toLowerCase().endsWith('.pdf') && fileStats.size < 1000000) { // < 1MB
       try {
         const fileContent = fs.readFileSync(filePath, 'utf8');
         if (fileContent && fileContent.trim().length > 0) {

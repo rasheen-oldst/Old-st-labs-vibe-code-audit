@@ -1743,7 +1743,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Check if file exists
       if (!contract.contractFile) {
-        return res.status(400).json({ message: "Contract file not found. Please upload a contract file first." });
+        console.log(`Contract ID ${contractId} has no file, continuing with metadata-only analysis`);
+        // Continue with analysis using just the metadata
       }
       
       // Check if file physically exists on disk with comprehensive path resolution
