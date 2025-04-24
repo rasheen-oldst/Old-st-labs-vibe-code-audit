@@ -61,6 +61,10 @@ export interface IStorage {
   createCompany(company: InsertCompany): Promise<Company>;
   updateCompany(id: number, company: Partial<InsertCompany>): Promise<Company | undefined>;
   
+  // AI usage methods
+  getCurrentMonthAiUsage(companyId: number): Promise<AiChatUsage | undefined>;
+  getAllAiUsageByCompany(companyId: number): Promise<AiChatUsage[]>;
+  
   // Document methods
   getDocument(id: number): Promise<Document | undefined>;
   getDocumentsByCompany(companyId: number): Promise<Document[]>;
@@ -1294,6 +1298,43 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values());
   }
   
+  // AI usage methods
+  async getCurrentMonthAiUsage(companyId: number): Promise<AiChatUsage | undefined> {
+    // For memory implementation, return a demo record
+    const now = new Date();
+    return {
+      id: 1,
+      companyId,
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      requestCount: 5, // Demo count
+      lastUpdated: now
+    };
+  }
+  
+  async getAllAiUsageByCompany(companyId: number): Promise<AiChatUsage[]> {
+    // For memory implementation, return demo records
+    const now = new Date();
+    return [
+      {
+        id: 1,
+        companyId,
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        requestCount: 5,
+        lastUpdated: now
+      },
+      {
+        id: 2,
+        companyId,
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        requestCount: 8,
+        lastUpdated: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+      }
+    ];
+  }
+  
   async getUserCountByMonth(): Promise<{month: string, count: number}[]> {
     const usersByMonth = new Map<string, number>();
     
@@ -2462,6 +2503,37 @@ export class DatabaseStorage implements IStorage {
       month: row.month,
       count: parseInt(row.count, 10)
     }));
+  }
+  
+  // AI usage methods
+  async getCurrentMonthAiUsage(companyId: number): Promise<AiChatUsage | undefined> {
+    // Get the current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    // Find the AI usage record for this company and month
+    const [usage] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    return usage;
+  }
+  
+  async getAllAiUsageByCompany(companyId: number): Promise<AiChatUsage[]> {
+    // Get all AI usage records for this company
+    return await db
+      .select()
+      .from(aiChatUsage)
+      .where(eq(aiChatUsage.companyId, companyId))
+      .orderBy(aiChatUsage.year, aiChatUsage.month);
   }
 }
 

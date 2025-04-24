@@ -3476,6 +3476,42 @@ Do not include version numbers, dates, or author information as I will handle th
     }
   });
   
+  // Get AI usage stats for current company
+  app.get("/api/ai-usage", isAuthenticated, async (req, res) => {
+    try {
+      const companyId = req.user?.companyId;
+      
+      if (!companyId) {
+        return res.status(400).json({ message: "Company ID is required" });
+      }
+      
+      // Get current month usage
+      const currentMonthUsage = await storage.getCurrentMonthAiUsage(companyId);
+      
+      // Default values if no usage record exists yet
+      const usageData = {
+        currentMonth: {
+          count: currentMonthUsage?.requestCount || 0,
+          year: currentMonthUsage?.year || new Date().getFullYear(),
+          month: currentMonthUsage?.month || (new Date().getMonth() + 1),
+        },
+        isLimitReached: false,
+        isPremium: false, // This would typically come from a subscription service
+        freeLimit: 10, // Free tier limit of 10 AI interactions per month
+      };
+      
+      // Check if the user has reached their limit
+      if (!usageData.isPremium && usageData.currentMonth.count >= usageData.freeLimit) {
+        usageData.isLimitReached = true;
+      }
+      
+      res.json(usageData);
+    } catch (error) {
+      console.error("Error fetching AI usage stats:", error);
+      res.status(500).json({ message: "Failed to fetch AI usage statistics" });
+    }
+  });
+  
   // Delete a specific chat message
   app.delete("/api/ai-chat/:messageId", isAuthenticated, async (req, res) => {
     try {
