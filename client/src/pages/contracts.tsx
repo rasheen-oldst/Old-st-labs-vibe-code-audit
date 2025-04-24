@@ -581,19 +581,41 @@ export default function Contracts() {
       return;
     }
     
+    console.log("Starting download for contract file:", contract.contractFile);
+    
+    // Make sure we're using the correct path - when files are saved, they're saved relative to the project root
+    const relativePath = contract.contractFile.startsWith('/') 
+      ? contract.contractFile.substring(1) 
+      : contract.contractFile;
+    
     try {
-      const response = await fetch(`/api/documents/download?path=${encodeURIComponent(contract.contractFile)}`);
-      if (!response.ok) throw new Error("Failed to download file");
+      console.log("Downloading from path:", relativePath);
+      const response = await fetch(`/api/documents/download?path=${encodeURIComponent(relativePath)}`);
+      
+      if (!response.ok) {
+        console.error("Download failed with status:", response.status);
+        throw new Error(`Failed to download file: ${response.statusText}`);
+      }
       
       const blob = await response.blob();
+      console.log("File downloaded, size:", blob.size, "bytes");
+      
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = contract.contractFile.split('/').pop() || 'contract.pdf';
+      // Extract the filename from the path
+      a.download = relativePath.split('/').pop() || 'contract.pdf';
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Download successful",
+        description: "The contract file has been downloaded.",
+      });
     } catch (error) {
+      console.error("Download error:", error);
       toast({
         title: "Download failed",
         description: error instanceof Error ? error.message : "Failed to download the contract file",

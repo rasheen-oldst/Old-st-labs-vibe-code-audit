@@ -162,25 +162,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No file path provided" });
       }
       
+      console.log("Requested document path:", filePath);
+      
       // Security check to prevent directory traversal
       const normalizedPath = path.normalize(filePath);
-      if (normalizedPath.includes('..') || !normalizedPath.startsWith('uploads/')) {
-        return res.status(403).json({ message: "Invalid file path" });
+      console.log("Normalized path:", normalizedPath);
+      
+      if (normalizedPath.includes('..')) {
+        console.error("Security violation attempt - directory traversal detected");
+        return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
       }
       
+      // Make sure the path is within the uploads directory
+      // Handle both cases: 'uploads/file.pdf' and just 'file.pdf' (which we'll prepend with 'uploads/')
+      let finalPath = normalizedPath;
+      if (!finalPath.startsWith('uploads/')) {
+        finalPath = `uploads/${finalPath}`;
+        console.log("Added uploads prefix to path:", finalPath);
+      }
+      
+      console.log("Final path to serve:", finalPath);
+      
       // Check if file exists
-      if (!fs.existsSync(normalizedPath)) {
-        return res.status(404).json({ message: "Failed to fetch document" });
+      if (!fs.existsSync(finalPath)) {
+        console.error("File not found on disk:", finalPath);
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // Get file stats to verify it's accessible
+      const stats = fs.statSync(finalPath);
+      console.log(`File exists: ${stats.isFile()}, size: ${stats.size} bytes`);
+      
+      if (!stats.isFile()) {
+        console.error("Path exists but is not a file:", finalPath);
+        return res.status(400).json({ message: "Path is not a file" });
       }
       
       // For PDF files, serve them directly
-      if (normalizedPath.toLowerCase().endsWith('.pdf')) {
+      if (finalPath.toLowerCase().endsWith('.pdf')) {
+        console.log("Serving PDF file:", finalPath);
         res.setHeader('Content-Type', 'application/pdf');
-        return res.sendFile(path.resolve(normalizedPath));
+        return res.sendFile(path.resolve(finalPath));
       }
       
       // For other file types, handle appropriately
-      res.sendFile(path.resolve(normalizedPath));
+      console.log("Serving file:", finalPath);
+      res.sendFile(path.resolve(finalPath));
     } catch (error) {
       console.error("Error viewing document:", error);
       res.status(500).json({ message: "Failed to fetch document" });
@@ -196,23 +223,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No file path provided" });
       }
       
+      console.log("Requested document download path:", filePath);
+      
       // Security check to prevent directory traversal
       const normalizedPath = path.normalize(filePath);
-      if (normalizedPath.includes('..') || !normalizedPath.startsWith('uploads/')) {
-        return res.status(403).json({ message: "Invalid file path" });
+      console.log("Normalized download path:", normalizedPath);
+      
+      if (normalizedPath.includes('..')) {
+        console.error("Security violation attempt - directory traversal detected");
+        return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
       }
       
+      // Make sure the path is within the uploads directory
+      // Handle both cases: 'uploads/file.pdf' and just 'file.pdf' (which we'll prepend with 'uploads/')
+      let finalPath = normalizedPath;
+      if (!finalPath.startsWith('uploads/')) {
+        finalPath = `uploads/${finalPath}`;
+        console.log("Added uploads prefix to download path:", finalPath);
+      }
+      
+      console.log("Final download path to serve:", finalPath);
+      
       // Check if file exists
-      if (!fs.existsSync(normalizedPath)) {
+      if (!fs.existsSync(finalPath)) {
+        console.error("Download file not found on disk:", finalPath);
         return res.status(404).json({ message: "File not found" });
       }
       
+      // Get file stats to verify it's accessible
+      const stats = fs.statSync(finalPath);
+      console.log(`Download file exists: ${stats.isFile()}, size: ${stats.size} bytes`);
+      
+      if (!stats.isFile()) {
+        console.error("Download path exists but is not a file:", finalPath);
+        return res.status(400).json({ message: "Path is not a file" });
+      }
+      
       // Get filename from path
-      const fileName = path.basename(normalizedPath);
+      const fileName = path.basename(finalPath);
       
       // Set headers for download
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-      res.sendFile(path.resolve(normalizedPath));
+      res.sendFile(path.resolve(finalPath));
     } catch (error) {
       console.error("Error downloading document:", error);
       res.status(500).json({ message: "Failed to download document" });
