@@ -49,21 +49,53 @@ export async function analyzeContract(
       throw new Error("Contract file does not exist on disk");
     }
 
-    // For PDF files, we need a different approach since we can't directly read them as text
-    // For now, we'll use a placeholder text to demonstrate the functionality
-    // In a production environment, you would use a PDF parsing library
+    // Read contract file stats to make sure it's accessible
+    const fileStats = fs.statSync(filePath);
+    console.log(`Contract file exists: ${fs.existsSync(filePath)}, Size: ${fileStats.size} bytes`);
+    
+    // For PDF files and other contract documents, we can't directly read the content
+    // This is a simplified approach that uses contract metadata to provide context to the AI
+    // In a real production environment, you'd integrate with a PDF parser
     let contractContent = "";
     
-    if (filePath.toLowerCase().endsWith('.pdf')) {
-      // Placeholder for PDF content
-      contractContent = `This is a contract document for ${contract.name} with ${contract.counterpartyName}. 
-      Contract type: ${contract.type}. 
-      Start date: ${contract.startDate}. 
-      Expiry date: ${contract.expiryDate}.
-      Notes: ${contract.notes || "No additional notes provided."}`;
-    } else {
-      // For text files, read directly
-      contractContent = fs.readFileSync(filePath, 'utf8');
+    // Create rich contract context for analysis using available metadata
+    contractContent = `CONTRACT REVIEW: ${contract.name}
+    
+    CONTRACT METADATA:
+    - Contract Name: ${contract.name}
+    - Contract Type: ${contract.type}
+    - Counterparty: ${contract.counterpartyName}
+    - Start Date: ${contract.startDate ? new Date(contract.startDate).toLocaleDateString() : "Not specified"}
+    - Expiry Date: ${contract.expiryDate ? new Date(contract.expiryDate).toLocaleDateString() : "Not specified"}
+    - Contract Value: ${contract.value ? `${contract.currency || 'GBP'} ${contract.value}` : "Not specified"}
+    
+    NOTES:
+    ${contract.notes || "No additional notes provided."}
+    
+    FILE INFORMATION:
+    - File Path: ${filePath}
+    - File Size: ${fileStats.size} bytes
+    - File Exists: Yes
+    
+    ANALYSIS REQUEST:
+    Please analyze this contract based on the metadata provided, focusing on:
+    1. Standard risks for this type of contract (${contract.type})
+    2. Considerations for agreements with ${contract.counterpartyName}
+    3. Typical clauses to verify in ${contract.type} contracts
+    4. Special risk factors based on contract value and duration
+    5. Renewal recommendations based on expiry date
+    `;
+    
+    // For text files (not PDFs), we could read the actual content, but we'll use the metadata approach for consistency
+    if (!filePath.toLowerCase().endsWith('.pdf') && fileStats.size < 1000000) { // < 1MB
+      try {
+        const fileContent = fs.readFileSync(filePath, 'utf8');
+        if (fileContent && fileContent.trim().length > 0) {
+          contractContent += "\n\nCONTRACT EXTRACT:\n" + fileContent.substring(0, 2000) + "...";
+        }
+      } catch (error) {
+        console.log("Could not read file content directly, using metadata only", error);
+      }
     }
     
     if (!contractContent || contractContent.trim().length === 0) {

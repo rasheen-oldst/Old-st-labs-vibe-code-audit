@@ -613,7 +613,14 @@ export default function Contracts() {
       return;
     }
     
-    window.open(`/api/documents/view?path=${encodeURIComponent(contract.contractFile)}`, '_blank');
+    console.log("Opening contract file at path:", contract.contractFile);
+    
+    // Make sure we're using the correct path - when files are saved, they're saved relative to the project root
+    const relativePath = contract.contractFile.startsWith('/') 
+      ? contract.contractFile.substring(1) 
+      : contract.contractFile;
+      
+    window.open(`/api/documents/view?path=${encodeURIComponent(relativePath)}`, '_blank');
   };
   
   // Format currency
@@ -681,13 +688,13 @@ export default function Contracts() {
 
 ${contractAnalysis.analysis}
 
-${contractAnalysis.keyIssues && contractAnalysis.keyIssues.length > 0 ? 
+${contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 ? 
 `## Key Issues
-${contractAnalysis.keyIssues.map(issue => `- ${issue}`).join('\n')}` : ''}
+${contractAnalysis.keyIssues.map((issue: string) => `- ${issue}`).join('\n')}` : ''}
 
-${contractAnalysis.recommendations && contractAnalysis.recommendations.length > 0 ? 
+${contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 ? 
 `## Recommendations
-${contractAnalysis.recommendations.map(rec => `- ${rec}`).join('\n')}` : ''}
+${contractAnalysis.recommendations.map((rec: string) => `- ${rec}`).join('\n')}` : ''}
 
 ---
 DISCLAIMER: This is a draft review only. No liability is accepted with these results. For a full review consult with a lawyer.
