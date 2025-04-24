@@ -43,44 +43,45 @@ export async function analyzeContract(
       throw new Error("Contract file not found");
     }
 
-    // Try different path variations to find the file
-    let filePath = contract.contractFile;
-    let relPath = contract.contractFile;
+    // Use comprehensive path resolution to find the file
+    console.log(`Checking if contract file exists at: ${contract.contractFile}`);
     
-    // Check if the file exists at the stored path
-    if (!fs.existsSync(filePath)) {
-      console.error(`Contract file not found at ${filePath}, trying alternative paths...`);
-      
-      // Try relative path if it starts with a slash
-      if (filePath.startsWith('/')) {
-        relPath = filePath.substring(1);
-        console.log(`Trying relative path: ${relPath}`);
-        
-        if (fs.existsSync(relPath)) {
-          console.log(`Found file at relative path: ${relPath}`);
-          filePath = relPath;
+    // Try multiple path variations to find the file
+    const possiblePaths = [
+      contract.contractFile,                                          // Original path as stored
+      contract.contractFile.startsWith('/') ? contract.contractFile.substring(1) : contract.contractFile, // Remove leading slash
+      contract.contractFile.startsWith('/') ? contract.contractFile : `/${contract.contractFile}`,        // Add leading slash if missing
+      `uploads/contracts/${path.basename(contract.contractFile)}`,    // Just filename in contracts folder
+      path.join('uploads', 'contracts', path.basename(contract.contractFile))  // Using path.join for better cross-platform
+    ];
+    
+    let filePath = null;
+    
+    for (const testPath of possiblePaths) {
+      try {
+        console.log(`Trying path: ${testPath}`);
+        if (fs.existsSync(testPath)) {
+          const stats = fs.statSync(testPath);
+          console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
+          filePath = testPath;
           
-          // Update the contract in the database with the working path
-          await storage.updateContract(contractId, { contractFile: relPath });
-        } else {
-          // Try checking if file is in uploads/contracts directory with just the filename
-          const filename = path.basename(filePath);
-          const contractsPath = `uploads/contracts/${filename}`;
-          console.log(`Trying contracts directory: ${contractsPath}`);
-          
-          if (fs.existsSync(contractsPath)) {
-            console.log(`Found file in contracts directory: ${contractsPath}`);
-            filePath = contractsPath;
-            
-            // Update the contract in the database with the working path
-            await storage.updateContract(contractId, { contractFile: contractsPath });
-          } else {
-            throw new Error(`Contract file not found. Tried paths: ${filePath}, ${relPath}, ${contractsPath}`);
+          // Update contract record if the path is different from the stored one
+          if (filePath !== contract.contractFile) {
+            console.log(`Updating contract with correct file path: ${filePath}`);
+            await storage.updateContract(contractId, { contractFile: filePath });
           }
+          
+          break;
         }
-      } else {
-        throw new Error("Contract file does not exist on disk");
+      } catch (e) {
+        console.log(`Error checking path ${testPath}:`, e);
       }
+    }
+    
+    // If no file was found at any of the tried paths
+    if (!filePath) {
+      console.error("Contract file not found in any of the following locations:", possiblePaths);
+      throw new Error(`Contract file is missing from disk. It was expected at: ${contract.contractFile}`);
     }
 
     // Read contract file stats to make sure it's accessible

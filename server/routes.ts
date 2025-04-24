@@ -1325,43 +1325,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle file upload - ensure proper path for contract files
       if (req.file) {
-        // Make sure the path starts with uploads/contracts to keep files organized
-        // This is important for consistent file access across the application
-        if (!req.file.path.includes('uploads/contracts')) {
-          // If the file is saved in a different location, move or rename it
-          const oldPath = req.file.path;
-          const filename = req.file.filename || `contract-${Date.now()}-${Math.floor(Math.random() * 1000000)}.pdf`;
-          const newPath = `uploads/contracts/${filename}`;
-          
-          try {
-            // Create uploads/contracts directory if it doesn't exist
-            if (!fs.existsSync('uploads/contracts')) {
-              fs.mkdirSync('uploads/contracts', { recursive: true });
-            }
-            
-            // Copy file to new location
-            fs.copyFileSync(oldPath, newPath);
-            
-            // Attempt to remove the old file
-            try {
-              fs.unlinkSync(oldPath);
-            } catch (e) {
-              console.warn("Could not remove original file:", e);
-            }
-            
-            // Update the path
-            parsedBody.contractFile = newPath;
-          } catch (e) {
-            console.error("Error moving file:", e);
-            // Keep the original path if there's an error
-            parsedBody.contractFile = oldPath;
-          }
-        } else {
-          // Path already contains uploads/contracts
-          parsedBody.contractFile = req.file.path;
+        console.log("File received:", req.file);
+        
+        // Create a standardized path for contract files
+        const uploadsDir = 'uploads';
+        const contractsDir = path.join(uploadsDir, 'contracts');
+        
+        // Create directories if they don't exist
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+          console.log(`Created directory: ${uploadsDir}`);
         }
         
-        console.log("File path set:", parsedBody.contractFile);
+        if (!fs.existsSync(contractsDir)) {
+          fs.mkdirSync(contractsDir, { recursive: true });
+          console.log(`Created directory: ${contractsDir}`);
+        }
+        
+        // Generate consistent filename based on timestamp and keep original extension
+        const originalExt = path.extname(req.file.originalname || '.pdf');
+        const timestamp = Date.now();
+        const randomId = Math.floor(Math.random() * 100000000);
+        const filename = `${timestamp}-${randomId}${originalExt}`;
+        const destPath = path.join(contractsDir, filename);
+        
+        try {
+          // Read the uploaded file
+          const fileData = fs.readFileSync(req.file.path);
+          
+          // Write to destination path
+          fs.writeFileSync(destPath, fileData);
+          console.log(`Contract file saved to: ${destPath}`);
+          
+          // Verify the file was written successfully
+          if (fs.existsSync(destPath)) {
+            const stats = fs.statSync(destPath);
+            console.log(`Verified file written: ${destPath}, size: ${stats.size} bytes`);
+          } else {
+            console.error(`Failed to verify file at: ${destPath}`);
+          }
+          
+          // Delete the original temporary file
+          try {
+            fs.unlinkSync(req.file.path);
+            console.log(`Removed temporary file: ${req.file.path}`);
+          } catch (e) {
+            console.warn(`Could not remove original file: ${req.file.path}`, e);
+          }
+          
+          // Use a path that will work consistently across the application
+          parsedBody.contractFile = destPath;
+          console.log("Contract file path set:", parsedBody.contractFile);
+        } catch (e) {
+          console.error("Error handling contract file:", e);
+          
+          // Fallback to the original path if there's an error
+          parsedBody.contractFile = req.file.path;
+          console.warn("Using original path as fallback:", parsedBody.contractFile);
+        }
+      } else {
+        console.log("No file uploaded with contract");
       }
       
       // Convert date strings to Date objects
@@ -1492,55 +1515,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle file upload - ensure proper path for contract files
       if (req.file) {
-        // Make sure the path starts with uploads/contracts to keep files organized
-        if (!req.file.path.includes('uploads/contracts')) {
-          // If the file is saved in a different location, move or rename it
-          const oldPath = req.file.path;
-          const filename = req.file.filename || `contract-${Date.now()}-${Math.floor(Math.random() * 1000000)}.pdf`;
-          const newPath = `uploads/contracts/${filename}`;
+        console.log("Update with file received:", req.file);
+        
+        // Create a standardized path for contract files
+        const uploadsDir = 'uploads';
+        const contractsDir = path.join(uploadsDir, 'contracts');
+        
+        // Create directories if they don't exist
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+          console.log(`Created directory: ${uploadsDir}`);
+        }
+        
+        if (!fs.existsSync(contractsDir)) {
+          fs.mkdirSync(contractsDir, { recursive: true });
+          console.log(`Created directory: ${contractsDir}`);
+        }
+        
+        // Generate consistent filename based on timestamp and keep original extension
+        const originalExt = path.extname(req.file.originalname || '.pdf');
+        const timestamp = Date.now();
+        const randomId = Math.floor(Math.random() * 100000000);
+        const filename = `${timestamp}-${randomId}${originalExt}`;
+        const destPath = path.join(contractsDir, filename);
+        
+        try {
+          // Read the uploaded file
+          const fileData = fs.readFileSync(req.file.path);
           
+          // Write to destination path
+          fs.writeFileSync(destPath, fileData);
+          console.log(`Contract file saved to: ${destPath}`);
+          
+          // Verify the file was written successfully
+          if (fs.existsSync(destPath)) {
+            const stats = fs.statSync(destPath);
+            console.log(`Verified file written: ${destPath}, size: ${stats.size} bytes`);
+          } else {
+            console.error(`Failed to verify file at: ${destPath}`);
+          }
+          
+          // Delete the original temporary file
           try {
-            // Create uploads/contracts directory if it doesn't exist
-            if (!fs.existsSync('uploads/contracts')) {
-              fs.mkdirSync('uploads/contracts', { recursive: true });
-            }
-            
-            // Copy file to new location
-            fs.copyFileSync(oldPath, newPath);
-            
-            // Attempt to remove the old file
-            try {
-              fs.unlinkSync(oldPath);
-            } catch (e) {
-              console.warn("Could not remove original file:", e);
-            }
-            
-            // Update the path
-            parsedBody.contractFile = newPath;
+            fs.unlinkSync(req.file.path);
+            console.log(`Removed temporary file: ${req.file.path}`);
           } catch (e) {
-            console.error("Error moving file:", e);
-            // Keep the original path if there's an error
-            parsedBody.contractFile = oldPath;
+            console.warn(`Could not remove original file: ${req.file.path}`, e);
           }
-        } else {
-          // Path already contains uploads/contracts
-          parsedBody.contractFile = req.file.path;
-        }
-        
-        // Delete the old file if it exists and is different from the new path
-        if (contract.contractFile && contract.contractFile !== parsedBody.contractFile) {
-          try {
-            // Check if file exists before trying to delete
-            if (fs.existsSync(contract.contractFile)) {
-              fs.unlinkSync(contract.contractFile);
-              console.log(`Deleted old contract file: ${contract.contractFile}`);
+          
+          // Delete the old contract file if it exists and is different
+          if (contract.contractFile && contract.contractFile !== destPath) {
+            try {
+              // Check if file exists before trying to delete
+              if (fs.existsSync(contract.contractFile)) {
+                fs.unlinkSync(contract.contractFile);
+                console.log(`Deleted old contract file: ${contract.contractFile}`);
+              }
+            } catch (err) {
+              console.warn(`Failed to delete old contract file: ${contract.contractFile}`, err);
             }
-          } catch (err) {
-            console.warn(`Failed to delete old contract file: ${contract.contractFile}`, err);
           }
+          
+          // Use a path that will work consistently across the application
+          parsedBody.contractFile = destPath;
+          console.log("Contract file path set:", parsedBody.contractFile);
+        } catch (e) {
+          console.error("Error handling contract file:", e);
+          
+          // Fallback to the original path if there's an error
+          parsedBody.contractFile = req.file.path;
+          console.warn("Using original path as fallback:", parsedBody.contractFile);
         }
-        
-        console.log("File path set:", parsedBody.contractFile);
+      } else {
+        console.log("No new file uploaded with contract update");
       }
       
       // Convert date strings to Date objects
@@ -1699,26 +1746,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Contract file not found. Please upload a contract file first." });
       }
       
-      // Check if file physically exists on disk
-      if (!fs.existsSync(contract.contractFile)) {
-        console.error(`Contract file doesn't exist at path: ${contract.contractFile}`);
-        
-        // Try to find the file with a fixed path
-        const relPath = contract.contractFile.startsWith('/') 
-          ? contract.contractFile.substring(1) 
-          : contract.contractFile;
-          
-        if (fs.existsSync(relPath)) {
-          console.log(`Found contract file at relative path: ${relPath}`);
-          // Update the contract path in the database
-          await storage.updateContract(contractId, { contractFile: relPath });
-          contract.contractFile = relPath;
-        } else {
-          return res.status(400).json({ 
-            message: "Contract file is missing from disk. Please upload the contract file again.",
-            details: `File was expected at: ${contract.contractFile}`
-          });
+      // Check if file physically exists on disk with comprehensive path resolution
+      console.log(`Checking if contract file exists at: ${contract.contractFile}`);
+      
+      // Try multiple path variations to find the file
+      const possiblePaths = [
+        contract.contractFile,                                          // Original path as stored
+        contract.contractFile.startsWith('/') ? contract.contractFile.substring(1) : contract.contractFile, // Remove leading slash
+        contract.contractFile.startsWith('/') ? contract.contractFile : `/${contract.contractFile}`,        // Add leading slash if missing
+        `uploads/contracts/${path.basename(contract.contractFile)}`,    // Just filename in contracts folder
+        path.join('uploads', 'contracts', path.basename(contract.contractFile))  // Using path.join for better cross-platform
+      ];
+      
+      let foundPath = null;
+      let foundStats = null;
+      
+      for (const testPath of possiblePaths) {
+        try {
+          console.log(`Trying path: ${testPath}`);
+          if (fs.existsSync(testPath)) {
+            const stats = fs.statSync(testPath);
+            console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
+            foundPath = testPath;
+            foundStats = stats;
+            break;
+          }
+        } catch (e) {
+          console.log(`Error checking path ${testPath}:`, e);
         }
+      }
+      
+      if (foundPath) {
+        // Update contract record if the path is different from the stored one
+        if (foundPath !== contract.contractFile) {
+          console.log(`Updating contract with correct file path: ${foundPath}`);
+          await storage.updateContract(contractId, { contractFile: foundPath });
+          contract.contractFile = foundPath;
+        }
+      } else {
+        // No file found at any of the tried paths
+        console.error("Contract file not found in any of the following locations:", possiblePaths);
+        return res.status(400).json({ 
+          message: "Contract file is missing from disk. Please upload the contract file again.",
+          details: `File was expected at: ${contract.contractFile}`
+        });
       }
       
       // Log file details
