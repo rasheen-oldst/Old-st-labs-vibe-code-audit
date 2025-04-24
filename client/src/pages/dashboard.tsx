@@ -161,7 +161,7 @@ export default function Dashboard() {
               title="Customers"
               value={approvedCustomers.length}
               icon="building"
-              color="green"
+              color="blue"
             />
             <StatsCard
               title="Expiring Items"
