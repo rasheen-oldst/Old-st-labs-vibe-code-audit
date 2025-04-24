@@ -1,20 +1,33 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import StatsCard from "@/components/dashboard/stats-card";
 import ActionItems from "@/components/dashboard/action-items";
 import RecentActivity from "@/components/dashboard/recent-activity";
-import DocumentStatus from "@/components/dashboard/document-status";
 import VendorRequests from "@/components/dashboard/vendor-requests";
 import { Skeleton } from "@/components/ui/skeleton";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
-import { Document, Vendor, Activity, Insurance } from "@shared/schema";
+import BusinessDocumentModal from "@/components/modals/business-document-modal";
+import AiUsageCard from "@/components/dashboard/ai-usage-card";
+import ComplianceSummaryCard from "@/components/dashboard/compliance-summary-card";
+import RecentDocumentsCard from "@/components/dashboard/recent-documents-card";
+import { 
+  Document, 
+  Vendor, 
+  Activity, 
+  Insurance, 
+  Certification, 
+  Contract,
+  BusinessDocument,
+  CustomerConnection
+} from "@shared/schema";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
   
   // Fetch documents
   const { 
@@ -24,7 +37,7 @@ export default function Dashboard() {
     queryKey: ["/api/documents"],
   });
   
-  // Fetch vendors
+  // Fetch vendors/suppliers
   const { 
     data: vendors, 
     isLoading: vendorsLoading 
@@ -48,8 +61,42 @@ export default function Dashboard() {
     queryKey: ["/api/insurances"],
   });
   
+  // Fetch certifications
+  const { 
+    data: certifications, 
+    isLoading: certificationsLoading 
+  } = useQuery<Certification[]>({
+    queryKey: ["/api/certifications"],
+  });
+  
+  // Fetch contracts
+  const { 
+    data: contracts, 
+    isLoading: contractsLoading 
+  } = useQuery<Contract[]>({
+    queryKey: ["/api/contracts"],
+  });
+  
+  // Fetch business documents
+  const { 
+    data: businessDocuments, 
+    isLoading: businessDocsLoading 
+  } = useQuery<BusinessDocument[]>({
+    queryKey: ["/api/business-documents"],
+  });
+  
+  // Fetch customer connections as supplier
+  const { 
+    data: customerConnections, 
+    isLoading: connectionsLoading 
+  } = useQuery<CustomerConnection[]>({
+    queryKey: ["/api/customer-connections/as-supplier"],
+  });
+  
   // Filter data for dashboard stats
   const pendingVendors = vendors?.filter(vendor => vendor.status === "pending") || [];
+  const approvedVendors = vendors?.filter(vendor => vendor.status === "approved") || [];
+  const approvedCustomers = customerConnections?.filter(conn => conn.status === "approved") || [];
   
   // Find expiring documents
   const expiringDocuments = documents?.filter(doc => {
@@ -80,6 +127,11 @@ export default function Dashboard() {
       insurance
     }))
   ];
+  
+  // Total documents count (all types)
+  const totalDocumentsCount = (documents?.length || 0) + 
+                             (contracts?.length || 0) + 
+                             (businessDocuments?.length || 0);
 
   return (
     <div className="w-full max-w-full">
@@ -90,7 +142,7 @@ export default function Dashboard() {
 
       {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {documentsLoading || vendorsLoading ? (
+        {documentsLoading || vendorsLoading || connectionsLoading ? (
           <>
             <Skeleton className="h-32 w-full" />
             <Skeleton className="h-32 w-full" />
@@ -100,21 +152,19 @@ export default function Dashboard() {
         ) : (
           <>
             <StatsCard
-              title="Active Vendors"
-              value={vendors?.filter(v => v.status === "approved").length || 0}
+              title="Suppliers"
+              value={approvedVendors.length}
               icon="team"
-              change={{ value: 12, label: "from last month" }}
               color="primary"
             />
             <StatsCard
-              title="Pending Approvals"
-              value={pendingVendors.length}
-              icon="time"
-              label="Needs attention"
-              color="yellow"
+              title="Customers"
+              value={approvedCustomers.length}
+              icon="building"
+              color="green"
             />
             <StatsCard
-              title="Expiring Documents"
+              title="Expiring Items"
               value={allExpiringItems.length}
               icon="file-warning"
               label="Within 30 days"
@@ -122,13 +172,22 @@ export default function Dashboard() {
             />
             <StatsCard
               title="Total Documents"
-              value={documents?.length || 0}
+              value={totalDocumentsCount}
               icon="file-list"
-              change={{ value: 5, label: "from last month" }}
               color="blue"
             />
           </>
         )}
+      </div>
+
+      {/* AI Usage and Compliance Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <AiUsageCard />
+        <ComplianceSummaryCard 
+          certifications={certifications}
+          insurances={insurances}
+          isLoading={certificationsLoading || insurancesLoading}
+        />
       </div>
 
       {/* Action Items and Recent Activity */}
@@ -154,14 +213,13 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Document Status */}
-      <div className="mb-8">
-        <DocumentStatus 
-          documents={documents} 
-          insurances={insurances}
-          isLoading={documentsLoading} 
-          insurancesLoading={insurancesLoading}
-          onUploadDocument={() => setIsUploadModalOpen(true)}
+      {/* Recent Documents */}
+      <div className="mb-8 grid grid-cols-1">
+        <RecentDocumentsCard 
+          businessDocuments={businessDocuments}
+          contracts={contracts}
+          isLoading={businessDocsLoading || contractsLoading}
+          onCreateDocument={() => setIsBusinessDocModalOpen(true)}
         />
       </div>
 
@@ -183,6 +241,11 @@ export default function Dashboard() {
       <UploadDocumentModal 
         isOpen={isUploadModalOpen} 
         onClose={() => setIsUploadModalOpen(false)} 
+      />
+      
+      <BusinessDocumentModal
+        isOpen={isBusinessDocModalOpen}
+        onClose={() => setIsBusinessDocModalOpen(false)}
       />
     </div>
   );
