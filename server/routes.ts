@@ -1741,10 +1741,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Forbidden: You don't have access to analyze this contract" });
       }
       
+      console.log(`Analyzing contract ID ${contractId}...`);
+      
       // Check if file exists
       if (!contract.contractFile) {
         console.log(`Contract ID ${contractId} has no file, continuing with metadata-only analysis`);
-        // Skip file checks and continue with analysis using just the metadata
       } else {
         // Check if file physically exists on disk with comprehensive path resolution
         console.log(`Checking if contract file exists at: ${contract.contractFile}`);
@@ -1760,7 +1761,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ];
         
         let foundPath = null;
-        let foundStats = null;
         
         for (const testPath of possiblePaths) {
           try {
@@ -1769,7 +1769,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const stats = fs.statSync(testPath);
               console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
               foundPath = testPath;
-              foundStats = stats;
               break;
             }
           } catch (e) {
@@ -1787,24 +1786,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else {
           // No file found at any of the tried paths
           console.error("Contract file not found in any of the following locations:", possiblePaths);
-          // Update contract record to remove broken file reference
           console.log("Updating contract record to remove broken file reference");
           await storage.updateContract(contractId, { contractFile: null });
-          // Continue with analysis using just the metadata
-        }
-        
-        // Log file details if we still have a file reference
-        if (contract.contractFile) {
-          try {
-            const stats = fs.statSync(contract.contractFile);
-            console.log(`Contract file confirmed at ${contract.contractFile}, size: ${stats.size} bytes`);
-          } catch (e) {
-            console.error("Error getting file stats:", e);
-          }
         }
       }
-      
-      console.log(`Analyzing contract ID ${contractId}...`);
       
       // Check if there's an existing analysis
       const existingAnalysis = await storage.getContractAnalysisByContractId(contractId);
@@ -1816,7 +1801,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Perform AI analysis
+      // Perform AI analysis using analyzeContract service
       try {
         const analysisData = await analyzeContract(contractId, req.user!.id);
         
