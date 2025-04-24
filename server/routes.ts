@@ -173,19 +173,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
       }
       
-      // Make sure the path is within the uploads directory
-      // Handle both cases: 'uploads/file.pdf' and just 'file.pdf' (which we'll prepend with 'uploads/')
-      let finalPath = normalizedPath;
-      if (!finalPath.startsWith('uploads/')) {
-        finalPath = `uploads/${finalPath}`;
-        console.log("Added uploads prefix to path:", finalPath);
+      // Try multiple paths to find the file
+      // Starting with the path as provided
+      const pathsToTry = [];
+      
+      // First path to try - use the normalized path as is
+      pathsToTry.push(normalizedPath);
+      
+      // Second path - if it doesn't start with uploads/, add it
+      if (!normalizedPath.startsWith('uploads/')) {
+        pathsToTry.push(`uploads/${normalizedPath}`);
       }
       
-      console.log("Final path to serve:", finalPath);
+      // Third path - check specific subdirectories for well-known document types
+      const fileName = path.basename(normalizedPath);
       
-      // Check if file exists
-      if (!fs.existsSync(finalPath)) {
-        console.error("File not found on disk:", finalPath);
+      // If it might be a contract
+      if (normalizedPath.includes('contract') || req.query.type === 'contract') {
+        pathsToTry.push(`uploads/contracts/${fileName}`);
+      }
+      
+      // If it might be a certification
+      if (normalizedPath.includes('certification') || normalizedPath.includes('certificate') || req.query.type === 'certification') {
+        pathsToTry.push(`uploads/certifications/${fileName}`);
+      }
+      
+      // If it might be an insurance document
+      if (normalizedPath.includes('insurance') || req.query.type === 'insurance') {
+        pathsToTry.push(`uploads/insurances/${fileName}`);
+      }
+      
+      // Log paths we're going to try
+      console.log("Trying the following paths to find the file:", pathsToTry);
+      
+      // Try each path in order
+      let finalPath = null;
+      for (const tryPath of pathsToTry) {
+        if (fs.existsSync(tryPath)) {
+          finalPath = tryPath;
+          console.log("Found file at path:", finalPath);
+          break;
+        }
+      }
+      
+      // If no valid path was found
+      if (!finalPath) {
+        console.error("File not found on disk. Tried paths:", pathsToTry);
         return res.status(404).json({ message: "File not found" });
       }
       
