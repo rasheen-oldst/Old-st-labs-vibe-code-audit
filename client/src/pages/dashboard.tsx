@@ -85,7 +85,7 @@ export default function Dashboard() {
     queryKey: ["/api/business-documents"],
   });
   
-  // Fetch customer connections as supplier
+  // Fetch customer connections as supplier (we are supplier, they are customers)
   const { 
     data: customerConnections, 
     isLoading: connectionsLoading 
@@ -93,10 +93,21 @@ export default function Dashboard() {
     queryKey: ["/api/customer-connections/as-supplier"],
   });
   
+  // Fetch customer connections as customer (we are customer, they are suppliers)
+  const { 
+    data: supplierConnections, 
+    isLoading: supplierConnectionsLoading 
+  } = useQuery<CustomerConnection[]>({
+    queryKey: ["/api/customer-connections/as-customer"],
+  });
+  
   // Filter data for dashboard stats
   const pendingVendors = vendors?.filter(vendor => vendor.status === "pending") || [];
   const approvedVendors = vendors?.filter(vendor => vendor.status === "approved") || [];
   const approvedCustomers = customerConnections?.filter(conn => conn.status === "approved") || [];
+  
+  // Get approved suppliers (where we are the customer)
+  const approvedSuppliers = supplierConnections?.filter(conn => conn.status === "approved") || [];
   
   // Find expiring documents
   const expiringDocuments = documents?.filter(doc => {
@@ -142,7 +153,7 @@ export default function Dashboard() {
 
       {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {documentsLoading || vendorsLoading || connectionsLoading ? (
+        {documentsLoading || vendorsLoading || connectionsLoading || supplierConnectionsLoading ? (
           <>
             <Skeleton className="h-32 w-full" />
             <Skeleton className="h-32 w-full" />
@@ -153,7 +164,7 @@ export default function Dashboard() {
           <>
             <StatsCard
               title="Suppliers"
-              value={approvedVendors.length}
+              value={approvedSuppliers.length}
               icon="team"
               color="primary"
             />
