@@ -325,11 +325,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Path is not a file" });
       }
       
-      // Get filename from path
-      const fileName = path.basename(finalPath);
+      // Get filename from path (using different variable name to avoid conflict)
+      const downloadFileName = path.basename(finalPath);
       
       // Set headers for download
-      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadFileName}"`);
       res.sendFile(path.resolve(finalPath));
     } catch (error) {
       console.error("Error downloading document:", error);
