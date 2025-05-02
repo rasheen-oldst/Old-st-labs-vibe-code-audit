@@ -596,10 +596,10 @@ export default function CompanyProfile() {
       <div className="w-full space-y-6">
         {/* Main Organization Info Card */}
         <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
+          <CardHeader className="py-3 px-4">
+            <CardTitle className="flex items-center justify-between text-base">
               <div className="flex items-center">
-                <Building2 className="mr-2 h-5 w-5" />
+                <Building2 className="mr-2 h-4 w-4" />
                 <span>Organization Information</span>
               </div>
               {canEdit && (
@@ -608,29 +608,30 @@ export default function CompanyProfile() {
                   size="icon" 
                   onClick={() => setExpandOrgInfo(!expandOrgInfo)}
                   type="button"
+                  className="h-7 w-7"
                 >
                   {expandOrgInfo ? (
-                    <ChevronUp className="h-4 w-4" />
+                    <ChevronUp className="h-3.5 w-3.5" />
                   ) : (
-                    <ChevronDown className="h-4 w-4" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   )}
                 </Button>
               )}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs">
               Basic information about your organization
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
                 {expandOrgInfo && (
                   <>
                     {/* Organization Logo */}
-                    <div className="flex items-center space-x-4 mb-2">
-                      <Avatar className="h-16 w-16 flex-shrink-0">
+                    <div className="flex items-center space-x-3 mb-2">
+                      <Avatar className="h-12 w-12 flex-shrink-0">
                         <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Organisation Logo"} />
-                        <AvatarFallback className="text-lg">
+                        <AvatarFallback className="text-base">
                           {company?.name?.substring(0, 2).toUpperCase() || "ORG"}
                         </AvatarFallback>
                       </Avatar>
@@ -640,10 +641,10 @@ export default function CompanyProfile() {
                           type="button" 
                           variant="outline" 
                           size="sm" 
-                          className="h-10"
+                          className="h-8 text-xs"
                           onClick={() => document.getElementById('logo-upload')?.click()}
                         >
-                          <Upload className="mr-2 h-4 w-4" />
+                          <Upload className="mr-1 h-3 w-3" />
                           {company?.logo ? "Change Logo" : "Upload Logo"}
                           <input
                             id="logo-upload"
