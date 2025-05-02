@@ -2088,11 +2088,87 @@ export class DatabaseStorage implements IStorage {
   // Insurance methods
   async getInsurance(id: number): Promise<Insurance | undefined> {
     const [insurance] = await db.select().from(insurances).where(eq(insurances.id, id));
+    
+    if (insurance && insurance.expiryDate) {
+      // Ensure status is up-to-date with current date
+      const today = new Date();
+      const expiryDate = new Date(insurance.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      let newStatus = insurance.status;
+      
+      // Recalculate status based on current date
+      if (expiryDate < today) {
+        newStatus = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        newStatus = "renewal_due";
+      } else {
+        newStatus = "current";
+      }
+      
+      // If status changed, update in the database
+      if (newStatus !== insurance.status) {
+        console.log(`Updating insurance ${insurance.id} (${insurance.type}) status from ${insurance.status} to ${newStatus}`);
+        
+        // Update the record in the database
+        await db.update(insurances)
+          .set({
+            status: newStatus,
+            updatedAt: new Date()
+          })
+          .where(eq(insurances.id, id));
+        
+        // Update the in-memory object to be returned
+        insurance.status = newStatus;
+      }
+    }
+    
     return insurance || undefined;
   }
   
   async getInsurancesByCompany(companyId: number): Promise<Insurance[]> {
-    return await db.select().from(insurances).where(eq(insurances.companyId, companyId));
+    const results = await db.select().from(insurances).where(eq(insurances.companyId, companyId));
+    
+    // Update status for each insurance based on current date
+    const today = new Date();
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    
+    // Process each insurance record to ensure status reflects current date
+    for (const insurance of results) {
+      if (insurance.expiryDate) {
+        const expiryDate = new Date(insurance.expiryDate);
+        let newStatus = insurance.status;
+        
+        // Recalculate status based on current date
+        if (expiryDate < today) {
+          newStatus = "expired";
+        } else if (expiryDate <= thirtyDaysFromNow) {
+          newStatus = "renewal_due";
+        } else {
+          newStatus = "current";
+        }
+        
+        // If status changed, update in the database
+        if (newStatus !== insurance.status) {
+          console.log(`Updating insurance ${insurance.id} (${insurance.type}) status from ${insurance.status} to ${newStatus}`);
+          
+          // Update the record in the database
+          await db.update(insurances)
+            .set({
+              status: newStatus,
+              updatedAt: new Date()
+            })
+            .where(eq(insurances.id, insurance.id));
+          
+          // Update the in-memory object to be returned
+          insurance.status = newStatus;
+        }
+      }
+    }
+    
+    return results;
   }
   
   async createInsurance(insertInsurance: InsertInsurance): Promise<Insurance> {
@@ -2165,11 +2241,38 @@ export class DatabaseStorage implements IStorage {
   async getCertification(id: number): Promise<Certification | undefined> {
     const [certification] = await db.select().from(certifications).where(eq(certifications.id, id));
     
-    if (certification) {
-      // Extract the expiry date
-      if (certification.expiryDate) {
-        // Return as-is, no transformation needed
-        return certification;
+    if (certification && certification.expiryDate) {
+      // Ensure status is up-to-date with current date
+      const today = new Date();
+      const expiryDate = new Date(certification.expiryDate);
+      const threeMonthsFromNow = new Date();
+      threeMonthsFromNow.setMonth(today.getMonth() + 3);
+      
+      let newStatus = certification.status;
+      
+      // Recalculate status based on current date
+      if (expiryDate < today) {
+        newStatus = "expired";
+      } else if (expiryDate <= threeMonthsFromNow) {
+        newStatus = "renewal_due";
+      } else {
+        newStatus = "current";
+      }
+      
+      // If status changed, update in the database
+      if (newStatus !== certification.status) {
+        console.log(`Updating certification ${certification.id} (${certification.type}) status from ${certification.status} to ${newStatus}`);
+        
+        // Update the record in the database
+        await db.update(certifications)
+          .set({
+            status: newStatus,
+            updatedAt: new Date()
+          })
+          .where(eq(certifications.id, id));
+        
+        // Update the in-memory object to be returned
+        certification.status = newStatus;
       }
     }
     
@@ -2179,10 +2282,47 @@ export class DatabaseStorage implements IStorage {
   async getCertificationsByCompany(companyId: number): Promise<Certification[]> {
     const result = await db.select().from(certifications).where(eq(certifications.companyId, companyId));
     
-    // Log the raw results from the database
+    // Update status for each certification based on current date
+    const today = new Date();
+    const threeMonthsFromNow = new Date();
+    threeMonthsFromNow.setMonth(today.getMonth() + 3);
+    
+    // Process each certification record to ensure status reflects current date
+    for (const certification of result) {
+      if (certification.expiryDate) {
+        const expiryDate = new Date(certification.expiryDate);
+        let newStatus = certification.status;
+        
+        // Recalculate status based on current date
+        if (expiryDate < today) {
+          newStatus = "expired";
+        } else if (expiryDate <= threeMonthsFromNow) {
+          newStatus = "renewal_due";
+        } else {
+          newStatus = "current";
+        }
+        
+        // If status changed, update in the database
+        if (newStatus !== certification.status) {
+          console.log(`Updating certification ${certification.id} (${certification.type}) status from ${certification.status} to ${newStatus}`);
+          
+          // Update the record in the database
+          await db.update(certifications)
+            .set({
+              status: newStatus,
+              updatedAt: new Date()
+            })
+            .where(eq(certifications.id, certification.id));
+          
+          // Update the in-memory object to be returned
+          certification.status = newStatus;
+        }
+      }
+    }
+    
+    // Log the processed results
     console.log("Raw certifications from database:", JSON.stringify(result, null, 2));
     
-    // Return the certifications as-is, without any transformation
     return result;
   }
   
@@ -2255,11 +2395,87 @@ export class DatabaseStorage implements IStorage {
   // Contract methods
   async getContract(id: number): Promise<Contract | undefined> {
     const [contract] = await db.select().from(contracts).where(eq(contracts.id, id));
+    
+    if (contract && contract.expiryDate) {
+      // Ensure status is up-to-date with current date
+      const today = new Date();
+      const expiryDate = new Date(contract.expiryDate);
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+      
+      let newStatus = contract.status;
+      
+      // Recalculate status based on current date
+      if (expiryDate < today) {
+        newStatus = "expired";
+      } else if (expiryDate <= thirtyDaysFromNow) {
+        newStatus = "renewal_due";
+      } else {
+        newStatus = "current";
+      }
+      
+      // If status changed, update in the database
+      if (newStatus !== contract.status) {
+        console.log(`Updating contract ${contract.id} (${contract.name}) status from ${contract.status} to ${newStatus}`);
+        
+        // Update the record in the database
+        await db.update(contracts)
+          .set({
+            status: newStatus,
+            updatedAt: new Date()
+          })
+          .where(eq(contracts.id, id));
+        
+        // Update the in-memory object to be returned
+        contract.status = newStatus;
+      }
+    }
+    
     return contract || undefined;
   }
   
   async getContractsByCompany(companyId: number): Promise<Contract[]> {
-    return await db.select().from(contracts).where(eq(contracts.companyId, companyId));
+    const results = await db.select().from(contracts).where(eq(contracts.companyId, companyId));
+    
+    // Update status for each contract based on current date
+    const today = new Date();
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    
+    // Process each contract record to ensure status reflects current date
+    for (const contract of results) {
+      if (contract.expiryDate) {
+        const expiryDate = new Date(contract.expiryDate);
+        let newStatus = contract.status;
+        
+        // Recalculate status based on current date
+        if (expiryDate < today) {
+          newStatus = "expired";
+        } else if (expiryDate <= thirtyDaysFromNow) {
+          newStatus = "renewal_due";
+        } else {
+          newStatus = "current";
+        }
+        
+        // If status changed, update in the database
+        if (newStatus !== contract.status) {
+          console.log(`Updating contract ${contract.id} (${contract.name}) status from ${contract.status} to ${newStatus}`);
+          
+          // Update the record in the database
+          await db.update(contracts)
+            .set({
+              status: newStatus,
+              updatedAt: new Date()
+            })
+            .where(eq(contracts.id, contract.id));
+          
+          // Update the in-memory object to be returned
+          contract.status = newStatus;
+        }
+      }
+    }
+    
+    return results;
   }
   
   async createContract(insertContract: InsertContract): Promise<Contract> {
