@@ -1790,6 +1790,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Contract Analysis routes
   
+  // Get all contract analyses for the current company
+  app.get("/api/contract-analyses", isUser, async (req, res) => {
+    try {
+      const companyId = req.user!.companyId;
+      const analyses = await storage.getContractAnalysesByCompany(companyId);
+      res.json(analyses);
+    } catch (error) {
+      console.error("Error fetching contract analyses:", error);
+      res.status(500).json({ message: "Failed to fetch contract analyses" });
+    }
+  });
+  
   // Get analysis for a specific contract
   app.get("/api/contracts/:id/analysis", isAuthenticated, async (req, res) => {
     try {
