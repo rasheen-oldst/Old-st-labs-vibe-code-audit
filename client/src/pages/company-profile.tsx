@@ -278,7 +278,6 @@ export default function CompanyProfile() {
       
       // Collapse the form sections after successful update
       setExpandOrgInfo(false);
-      setExpandAddress(false);
       setExpandSocialMedia(false);
       setExpandSicCodes(false);
       setExpandDirectors(false);
