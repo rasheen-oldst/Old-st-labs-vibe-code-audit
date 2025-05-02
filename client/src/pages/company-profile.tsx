@@ -1245,15 +1245,17 @@ export default function CompanyProfile() {
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between pr-6">
+            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
               <div>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-base">
                   <Users className="mr-2 h-5 w-5" />
-                  <span>Company Directors</span>
+                  <span>Organisation Directors</span>
                 </CardTitle>
-                <CardDescription>
-                  Directors of your limited company
-                </CardDescription>
+                {expandDirectors && (
+                  <CardDescription>
+                    Directors of your limited company
+                  </CardDescription>
+                )}
               </div>
               <Button 
                 variant="ghost" 
@@ -1407,35 +1409,35 @@ export default function CompanyProfile() {
 
           {/* ESG Criteria Card */}
           <Card className="w-full mb-6">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center">
+            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
+              <div>
+                <CardTitle className="flex items-center text-base">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Environmental, Social and Governance</span>
-                </div>
-                {canEdit && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setExpandESG(!expandESG)}
-                    type="button"
-                  >
-                    {expandESG ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
+                </CardTitle>
+                {expandESG && (
+                  <CardDescription>
+                    Sustainability and social responsibility criteria
+                  </CardDescription>
                 )}
-              </CardTitle>
-              <CardDescription>
-                Sustainability and social responsibility criteria
-              </CardDescription>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setExpandESG(!expandESG)}
+                type="button"
+              >
+                {expandESG ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </Button>
             </CardHeader>
-            <CardContent>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  {expandESG ? (
+            {expandESG && (
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
@@ -1444,7 +1446,7 @@ export default function CompanyProfile() {
                           <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
                             <FormControl>
                               <Checkbox
-                                checked={field.value}
+                                checked={!!field.value}
                                 onCheckedChange={field.onChange}
                                 disabled={!canEdit}
                               />
@@ -1458,6 +1460,7 @@ export default function CompanyProfile() {
                           </FormItem>
                         )}
                       />
+                      
                       <FormField
                         control={form.control}
                         name="isFemaleOwned"
@@ -1465,7 +1468,7 @@ export default function CompanyProfile() {
                           <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
                             <FormControl>
                               <Checkbox
-                                checked={field.value}
+                                checked={!!field.value}
                                 onCheckedChange={field.onChange}
                                 disabled={!canEdit}
                               />
@@ -1479,235 +1482,79 @@ export default function CompanyProfile() {
                           </FormItem>
                         )}
                       />
-                      <FormField
-                        control={form.control}
-                        name="isLGBTOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>LGBT Owned</FormLabel>
-                              <FormDescription>
-                                LGBT+ owned and operated business
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isVeteranBusiness"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Veteran Business</FormLabel>
-                              <FormDescription>
-                                Owned by military veterans
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isSmallBusiness"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Small Business</FormLabel>
-                              <FormDescription>
-                                Qualifies as a small/medium enterprise
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isMinorityOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Minority Owned Business</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by ethnic minorities
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isDbsChecked"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>DBS Checked</FormLabel>
-                              <FormDescription>
-                                Key staff have current DBS checks
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isIso14001"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>ISO 14001 Certified</FormLabel>
-                              <FormDescription>
-                                Has ISO 14001 environmental certification
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="isSocialValueBusiness"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Social Value Business</FormLabel>
-                              <FormDescription>
-                                Provides measurable social impact
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
                     </div>
-                  ) : (
-                    /* Display summary of selected ESG criteria when collapsed */
-                    <div className="text-sm text-muted-foreground">
-                      {company && (
-                        <div className="flex flex-wrap gap-2">
-                          {(company as any).isCarbonNeutral && <Badge variant="outline">Carbon Neutral</Badge>}
-                          {(company as any).isFemaleOwned && <Badge variant="outline">Female Owned</Badge>}
-                          {(company as any).isLGBTOwned && <Badge variant="outline">LGBT Owned</Badge>}
-                          {(company as any).isVeteranBusiness && <Badge variant="outline">Veteran Business</Badge>}
-                          {(company as any).isSmallBusiness && <Badge variant="outline">Small Business</Badge>}
-                          {(company as any).isMinorityOwned && <Badge variant="outline">Minority Owned</Badge>}
-                          {(company as any).isDbsChecked && <Badge variant="outline">DBS Checked</Badge>}
-                          {(company as any).isIso14001 && <Badge variant="outline">ISO 14001</Badge>}
-                          {(company as any).isSocialValueBusiness && <Badge variant="outline">Social Value</Badge>}
-                          {!((company as any).isCarbonNeutral || 
-                            (company as any).isFemaleOwned || 
-                            (company as any).isLGBTOwned || 
-                            (company as any).isVeteranBusiness || 
-                            (company as any).isSmallBusiness || 
-                            (company as any).isMinorityOwned || 
-                            (company as any).isDbsChecked || 
-                            (company as any).isIso14001 || 
-                            (company as any).isSocialValueBusiness) && 
-                            "No ESG criteria selected"}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  {/* Save Button */}
-                  {expandESG && canEdit && (
-                    <Button 
-                      type="submit" 
-                      className="w-full mt-6"
-                      disabled={updateCompany.isPending}
-                    >
-                      {updateCompany.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
-                  )}
-                </form>
-              </Form>
-            </CardContent>
+                    
+                    {canEdit && (
+                      <Button 
+                        type="submit" 
+                        className="w-full mt-6"
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          "Save Changes"
+                        )}
+                      </Button>
+                    )}
+                  </form>
+                </Form>
+              </CardContent>
+            )}
           </Card>
           
-          {/* Company Image Gallery */}
+          {/* Organisation Image Gallery */}
           <Card className="w-full mt-6">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>Company Image Gallery</span>
-              </CardTitle>
-              <CardDescription>
-                Upload and manage images of your business to showcase on your company profile
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="gallery" className="w-full">
-                <TabsList className="mb-4">
-                  <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
-                  {canEdit && <TabsTrigger value="upload">Upload Images</TabsTrigger>}
-                </TabsList>
-                <TabsContent value="gallery">
-                  <ImageGallery companyId={user?.companyId} />
-                </TabsContent>
-                {canEdit && (
-                  <TabsContent value="upload">
-                    <CompanyImageForm 
-                      onSuccess={() => {}} 
-                      maxImages={10}
-                      currentCount={0}
-                    />
-                  </TabsContent>
+            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
+              <div>
+                <CardTitle className="flex items-center text-base">
+                  <Image className="mr-2 h-5 w-5" />
+                  <span>Organisation Image Gallery</span>
+                </CardTitle>
+                {expandImageGallery && (
+                  <CardDescription>
+                    Upload and manage images of your business to showcase on your company profile
+                  </CardDescription>
                 )}
-              </Tabs>
-            </CardContent>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setExpandImageGallery(!expandImageGallery)}
+                type="button"
+              >
+                {expandImageGallery ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </Button>
+            </CardHeader>
+            {expandImageGallery && (
+              <CardContent>
+                <Tabs defaultValue="gallery" className="w-full">
+                  <TabsList className="mb-4">
+                    <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
+                    {canEdit && <TabsTrigger value="upload">Upload Images</TabsTrigger>}
+                  </TabsList>
+                  <TabsContent value="gallery">
+                    <ImageGallery companyId={user?.companyId} />
+                  </TabsContent>
+                  {canEdit && (
+                    <TabsContent value="upload">
+                      <CompanyImageForm 
+                        onSuccess={() => {}} 
+                        maxImages={10}
+                        currentCount={0}
+                      />
+                    </TabsContent>
+                  )}
+                </Tabs>
+              </CardContent>
+            )}
           </Card>
         </div>
       )}
