@@ -626,7 +626,7 @@ export default function CompanyProfile() {
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
                 {expandOrgInfo && (
-                  <>
+                  <div className="space-y-4">
                     {/* Organization Logo */}
                     <div className="flex items-center space-x-3 mb-2">
                       <Avatar className="h-12 w-12 flex-shrink-0">
@@ -658,121 +658,145 @@ export default function CompanyProfile() {
                       )}
                     </div>
                     
-                    {/* Organization Name */}
-                    <FormField
-                      control={form.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Organization Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Your organization name" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Organization Type */}
-                    <FormField
-                      control={form.control}
-                      name="organizationType"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Organization Type</FormLabel>
-                          <Select
-                            disabled={!canEdit}
-                            onValueChange={field.onChange}
-                            value={field.value}
-                            defaultValue={field.value}
-                          >
+                    {/* Two-column grid layout for form fields */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
+                      {/* Organization Name */}
+                      <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Organization Name</FormLabel>
                             <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select organization type" />
-                              </SelectTrigger>
+                              <Input 
+                                className="h-8 text-sm" 
+                                placeholder="Your organization name" 
+                                {...field} 
+                                disabled={!canEdit} 
+                              />
                             </FormControl>
-                            <SelectContent>
-                              <SelectItem value="Sole trader">Sole trader</SelectItem>
-                              <SelectItem value="Limited Company">Limited Company</SelectItem>
-                              <SelectItem value="Charity">Charity</SelectItem>
-                              <SelectItem value="Community Interest Company">Community Interest Company</SelectItem>
-                              <SelectItem value="Housing Association">Housing Association</SelectItem>
-                              <SelectItem value="NHS Trust">NHS Trust</SelectItem>
-                              <SelectItem value="Local Authority">Local Authority</SelectItem>
-                              <SelectItem value="School">School</SelectItem>
-                              <SelectItem value="Academy">Academy</SelectItem>
-                              <SelectItem value="University">University</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      {/* Organization Type */}
+                      <FormField
+                        control={form.control}
+                        name="organizationType"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Organization Type</FormLabel>
+                            <Select
+                              disabled={!canEdit}
+                              onValueChange={field.onChange}
+                              value={field.value}
+                              defaultValue={field.value}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-8 text-sm">
+                                  <SelectValue placeholder="Select organization type" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="Sole trader">Sole trader</SelectItem>
+                                <SelectItem value="Limited Company">Limited Company</SelectItem>
+                                <SelectItem value="Charity">Charity</SelectItem>
+                                <SelectItem value="Community Interest Company">Community Interest Company</SelectItem>
+                                <SelectItem value="Housing Association">Housing Association</SelectItem>
+                                <SelectItem value="NHS Trust">NHS Trust</SelectItem>
+                                <SelectItem value="Local Authority">Local Authority</SelectItem>
+                                <SelectItem value="School">School</SelectItem>
+                                <SelectItem value="Academy">Academy</SelectItem>
+                                <SelectItem value="University">University</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      {/* Industry */}
+                      <FormField
+                        control={form.control}
+                        name="industry"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Industry</FormLabel>
+                            <FormControl>
+                              <Input 
+                                className="h-8 text-sm" 
+                                placeholder="e.g. Construction, Technology" 
+                                {...field} 
+                                disabled={!canEdit} 
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      {/* Website */}
+                      <FormField
+                        control={form.control}
+                        name="website"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Website</FormLabel>
+                            <FormControl>
+                              <Input 
+                                className="h-8 text-sm" 
+                                placeholder="https://yourcompany.com" 
+                                {...field} 
+                                disabled={!canEdit} 
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      {/* Phone Number */}
+                      <FormField
+                        control={form.control}
+                        name="phone"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Phone Number</FormLabel>
+                            <FormControl>
+                              <Input 
+                                className="h-8 text-sm" 
+                                placeholder="+1 (555) 123-4567" 
+                                {...field} 
+                                disabled={!canEdit} 
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
                     
-                    {/* Organization Description */}
+                    {/* Organization Description - Full width */}
                     <FormField
                       control={form.control}
                       name="description"
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Description</FormLabel>
+                        <FormItem className="space-y-1">
+                          <FormLabel className="text-xs">Description</FormLabel>
                           <FormControl>
                             <Textarea 
+                              className="text-sm min-h-[80px]"
                               placeholder="Brief description of your organization" 
                               {...field} 
                               disabled={!canEdit} 
                             />
                           </FormControl>
-                          <FormMessage />
+                          <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
-                    
-                    {/* Industry */}
-                    <FormField
-                      control={form.control}
-                      name="industry"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Industry</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. Construction, Technology" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Website */}
-                    <FormField
-                      control={form.control}
-                      name="website"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Website</FormLabel>
-                          <FormControl>
-                            <Input placeholder="https://yourcompany.com" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Phone Number */}
-                    <FormField
-                      control={form.control}
-                      name="phone"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Phone Number</FormLabel>
-                          <FormControl>
-                            <Input placeholder="+1 (555) 123-4567" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
+                  </div>
                 )}
                 
                 {/* Save Button */}
@@ -799,10 +823,10 @@ export default function CompanyProfile() {
         
         {/* Social Media Card */}
         <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
+          <CardHeader className="py-3 px-4">
+            <CardTitle className="flex items-center justify-between text-base">
               <div className="flex items-center">
-                <Globe className="mr-2 h-5 w-5" />
+                <Globe className="mr-2 h-4 w-4" />
                 <span>Social Media Profiles</span>
               </div>
               {canEdit && (
@@ -811,24 +835,25 @@ export default function CompanyProfile() {
                   size="icon" 
                   onClick={() => setExpandSocialMedia(!expandSocialMedia)}
                   type="button"
+                  className="h-7 w-7"
                 >
                   {expandSocialMedia ? (
-                    <ChevronUp className="h-4 w-4" />
+                    <ChevronUp className="h-3.5 w-3.5" />
                   ) : (
-                    <ChevronDown className="h-4 w-4" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   )}
                 </Button>
               )}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs">
               Connect your organization's social media accounts
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
                 {expandSocialMedia && (
-                  <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
                     {/* LinkedIn */}
                     <FormField
                       control={form.control}
@@ -918,7 +943,7 @@ export default function CompanyProfile() {
                         </FormItem>
                       )}
                     />
-                  </>
+                  </div>
                 )}
                 
                 {/* Save Button */}
