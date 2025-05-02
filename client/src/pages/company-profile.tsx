@@ -250,7 +250,8 @@ export default function CompanyProfile() {
         !company.facebook && 
         !company.instagram && 
         !company.tiktok && 
-        !(company as any).twitter
+        !(company as any).twitter &&
+        !company.youtube
       );
       setExpandSicCodes(sicCodes.length === 0);
       setExpandDirectors(directors.length === 0);
@@ -562,6 +563,14 @@ export default function CompanyProfile() {
                     <a href={company.tiktok} target="_blank" rel="noopener noreferrer">
                       <Badge variant="secondary" className="flex items-center gap-1">
                         <SiTiktok className="h-3 w-3" /> TikTok
+                      </Badge>
+                    </a>
+                  )}
+                  
+                  {company.youtube && (
+                    <a href={company.youtube} target="_blank" rel="noopener noreferrer">
+                      <Badge variant="secondary" className="flex items-center gap-1">
+                        <YoutubeIcon className="h-4 w-4" /> YouTube
                       </Badge>
                     </a>
                   )}
