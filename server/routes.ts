@@ -1614,12 +1614,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
-      // Handle numeric values - keep value as string for Zod validation
+      // Handle numeric values - convert to number for Zod validation
       if (parsedBody.value !== undefined && parsedBody.value !== '') {
         try {
-          // Convert to string to avoid type mismatch with schema
-          parsedBody.value = parsedBody.value.toString();
-          console.log("Contract value parsed as string:", parsedBody.value);
+          // Convert to numeric value for schema validation
+          parsedBody.value = Number(parsedBody.value);
+          console.log("Contract value parsed as number:", parsedBody.value);
         } catch (e) {
           console.warn("Failed to parse contract value:", e);
           parsedBody.value = null;
@@ -1629,8 +1629,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.value = null;
       }
       
-      // Update updatedBy field with current user's ID
-      parsedBody.updatedBy = req.user!.id;
+      // Handle ID fields - make sure they're converted to numbers
+      if (parsedBody.companyId !== undefined && typeof parsedBody.companyId === 'string') {
+        parsedBody.companyId = parseInt(parsedBody.companyId);
+        console.log("companyId converted to number:", parsedBody.companyId);
+      }
+      
+      if (parsedBody.createdBy !== undefined && typeof parsedBody.createdBy === 'string') {
+        parsedBody.createdBy = parseInt(parsedBody.createdBy);
+      }
+      
+      if (parsedBody.updatedBy !== undefined && typeof parsedBody.updatedBy === 'string') {
+        parsedBody.updatedBy = parseInt(parsedBody.updatedBy);
+      } else {
+        // Update updatedBy field with current user's ID
+        parsedBody.updatedBy = req.user!.id;
+      }
       
       const contractData = insertContractSchema.partial().parse(parsedBody);
       const updatedContract = await storage.updateContract(contractId, contractData);
