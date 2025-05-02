@@ -171,8 +171,8 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
                 <Link 
                   href={item.path}
                   className={cn(
-                    "flex items-center px-3 py-2 rounded-md text-neutral-700 hover:bg-neutral-100 transition-colors duration-150",
-                    location === item.path && "bg-neutral-100 text-primary"
+                    "flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150",
+                    location === item.path && "bg-[#A0F9BE] text-[#1E1E28]"
                   )}
                   onClick={handleNavigation}
                 >
@@ -188,16 +188,16 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
         <div className="p-4 border-t border-neutral-200">
           <div className="flex items-center mb-4">
             <div className="w-8 h-8 bg-neutral-200 rounded-full flex items-center justify-center mr-3">
-              <span className="text-neutral-700 font-semibold">{user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}</span>
+              <span className="text-[#1E1E28] font-semibold">{user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}</span>
             </div>
             <div className="flex-1">
-              <div className="font-medium text-neutral-900">{user?.firstName} {user?.lastName}</div>
-              <div className="text-xs text-neutral-500 capitalize">{user?.role}</div>
+              <div className="font-medium text-[#1E1E28]">{user?.firstName} {user?.lastName}</div>
+              <div className="text-xs text-[#1E1E28]/70 capitalize">{user?.role}</div>
             </div>
           </div>
 
           <button
-            className="w-full flex items-center px-3 py-2 rounded-md text-neutral-700 hover:bg-neutral-100 transition-colors duration-150"
+            className="w-full flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150"
             onClick={async () => {
               await logoutMutation.mutateAsync();
               if (isMobile) onMobileClose();
