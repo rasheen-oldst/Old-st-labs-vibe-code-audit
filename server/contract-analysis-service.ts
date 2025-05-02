@@ -3,6 +3,9 @@ import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
 import { InsertContractAnalysis, Contract } from "@shared/schema";
+import { db } from "./db";
+import { aiChatUsage } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 
 // Check if the API key is available
 if (!process.env.XAI_API_KEY) {
