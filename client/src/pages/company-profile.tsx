@@ -1245,168 +1245,165 @@ export default function CompanyProfile() {
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center">
+            <CardHeader className="flex flex-row items-center justify-between pr-6">
+              <div>
+                <CardTitle className="flex items-center">
                   <Users className="mr-2 h-5 w-5" />
                   <span>Company Directors</span>
-                </div>
-                {canEdit && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setExpandDirectors(!expandDirectors)}
-                    type="button"
-                  >
-                    {expandDirectors ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
+                </CardTitle>
+                <CardDescription>
+                  Directors of your limited company
+                </CardDescription>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setExpandDirectors(!expandDirectors)}
+                type="button"
+              >
+                {expandDirectors ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
                 )}
-              </CardTitle>
-              <CardDescription>
-                Directors of your limited company
-              </CardDescription>
+              </Button>
             </CardHeader>
-            <CardContent>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  {expandDirectors && (
-                    <>
-                      {(form.getValues("directors") || []).map((director, index) => (
-                        <div key={index} className="space-y-4 p-4 border rounded-lg">
-                          <div className="flex justify-between items-center">
-                            <h4 className="text-sm font-medium">Director {index + 1}</h4>
-                            {canEdit && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => removeDirector(index)}
-                                className="h-8 w-8"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
-                          
-                          <FormField
-                            control={form.control}
-                            name={`directors.${index}.name`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Full Name</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="John Smith" {...field} disabled={!canEdit} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          
-                          <FormField
-                            control={form.control}
-                            name={`directors.${index}.email`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Email Address</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="john.smith@example.com" {...field} disabled={!canEdit} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          
-                          <FormField
-                            control={form.control}
-                            name={`directors.${index}.position`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Position</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="CEO, CFO, Director, etc." {...field} disabled={!canEdit} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
+            
+            {expandDirectors && (
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    {/* Edit view */}
+                    {form.getValues("directors")?.map((director, index) => (
+                      <div key={index} className="space-y-4 p-4 border rounded-lg">
+                        <div className="flex justify-between items-center">
+                          <h4 className="text-sm font-medium">Director {index + 1}</h4>
+                          {canEdit && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeDirector(index)}
+                              className="h-8 w-8"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
-                      ))}
-                      
-                      {canEdit && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="mt-2"
-                          onClick={() => addDirector()}
-                        >
-                          <Plus className="mr-2 h-4 w-4" />
-                          Add Director
-                        </Button>
+                        
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.name`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Full Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="John Smith" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.email`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Email Address</FormLabel>
+                              <FormControl>
+                                <Input placeholder="john.smith@example.com" {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.position`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Position</FormLabel>
+                              <FormControl>
+                                <Input placeholder="CEO, CFO, Director, etc." {...field} disabled={!canEdit} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    ))}
+                    
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => addDirector()}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Director
+                      </Button>
+                    )}
+                    
+                    {canEdit && (
+                      <Button 
+                        type="submit" 
+                        className="w-full mt-6"
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          "Save Changes"
+                        )}
+                      </Button>
+                    )}
+                  </form>
+                </Form>
+              </CardContent>
+            )}
+            
+            {!expandDirectors && form.getValues("directors")?.length > 0 && (
+              <CardContent>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {form.getValues("directors")?.map((director, index) => (
+                    <div key={index} className="flex flex-col p-3 border rounded-md relative">
+                      <div className="flex items-center mb-1">
+                        <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
+                        <span className="font-medium">{director?.name || "Unnamed Director"}</span>
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 absolute top-2 right-2"
+                            onClick={() => {
+                              removeDirector(index);
+                              // Submit the form automatically to save the change
+                              form.handleSubmit(onSubmit)();
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
+                          </Button>
+                        )}
+                      </div>
+                      {director?.position && (
+                        <span className="text-sm text-muted-foreground ml-6">{director.position}</span>
                       )}
-                    </>
-                  )}
-                  
-                  {!expandDirectors && (
-                    <div className="space-y-2">
-                      {form.getValues("directors")?.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {form.getValues("directors")?.map((director, index) => (
-                            <div key={index} className="flex flex-col p-3 border rounded-md relative">
-                              <div className="flex items-center mb-1">
-                                <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
-                                <span className="font-medium">{director?.name || "Unnamed Director"}</span>
-                                {canEdit && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0 absolute top-2 right-2"
-                                    onClick={() => removeDirector(index)}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
-                                  </Button>
-                                )}
-                              </div>
-                              {director?.position && (
-                                <span className="text-sm text-muted-foreground ml-6">{director.position}</span>
-                              )}
-                              {director?.email && (
-                                <span className="text-sm text-muted-foreground mt-1 ml-6">{director.email}</span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">No directors added yet.</p>
+                      {director?.email && (
+                        <span className="text-sm text-muted-foreground mt-1 ml-6">{director.email}</span>
                       )}
                     </div>
-                  )}
-                  
-                  {/* Save Button */}
-                  {expandDirectors && canEdit && (
-                    <Button 
-                      type="submit" 
-                      className="w-full mt-6"
-                      disabled={updateCompany.isPending}
-                    >
-                      {updateCompany.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
-                  )}
-                </form>
-              </Form>
-            </CardContent>
+                  ))}
+                </div>
+              </CardContent>
+            )}
           </Card>
 
           {/* ESG Criteria Card */}
