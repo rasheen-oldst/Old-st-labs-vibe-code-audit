@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -250,13 +250,14 @@ export default function Contracts() {
   });
 
   // Create a map of contract IDs to their analyses for quick lookup
-  const contractAnalysisMap = new Map();
-  useEffect(() => {
+  const contractAnalysisMap = useMemo(() => {
+    const map = new Map();
     if (contractAnalyses.length > 0) {
       contractAnalyses.forEach(analysis => {
-        contractAnalysisMap.set(analysis.contractId, analysis);
+        map.set(analysis.contractId, analysis);
       });
     }
+    return map;
   }, [contractAnalyses]);
   
   // Filter contracts based on active tab
