@@ -1887,11 +1887,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if there's an existing analysis
       const existingAnalysis = await storage.getContractAnalysisByContractId(contractId);
       
+      // If analysis exists, delete it to allow re-analysis
       if (existingAnalysis) {
-        return res.status(409).json({ 
-          message: "Analysis already exists for this contract", 
-          analysis: existingAnalysis 
-        });
+        console.log(`Deleting existing analysis ID ${existingAnalysis.id} for contract ID ${contractId}`);
+        await storage.deleteContractAnalysis(existingAnalysis.id);
       }
       
       // Perform AI analysis using analyzeContract service
