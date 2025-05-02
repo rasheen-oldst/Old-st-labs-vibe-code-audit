@@ -508,6 +508,24 @@ export default function CompanyProfile() {
               </div>
             </div>
             
+            {/* Directors Section */}
+            {Array.isArray(company.directors) && company.directors.length > 0 && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium text-neutral-500">Company Directors</h4>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {company.directors.map((director, idx) => (
+                    director.name && (
+                      <Badge key={idx} variant="outline" className="flex items-center gap-1 py-1">
+                        <UserRound className="h-3 w-3 text-muted-foreground" />
+                        <span>{director.name}</span>
+                        {director.position && <span className="text-muted-foreground text-xs">({director.position})</span>}
+                      </Badge>
+                    )
+                  ))}
+                </div>
+              </div>
+            )}
+              
             {/* Description (full width) */}
             {company.description && (
               <div className="mt-6">
@@ -1335,18 +1353,29 @@ export default function CompanyProfile() {
                   
                   {!expandDirectors && (
                     <div className="space-y-2">
-                      {form.getValues("directors")?.length ? (
+                      {form.getValues("directors")?.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {form.getValues("directors").map((director, index) => (
-                            <div key={index} className="flex flex-col p-3 border rounded-md">
+                          {form.getValues("directors")?.map((director, index) => (
+                            <div key={index} className="flex flex-col p-3 border rounded-md relative">
                               <div className="flex items-center mb-1">
                                 <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
-                                <span className="font-medium">{director.name || "Unnamed Director"}</span>
+                                <span className="font-medium">{director?.name || "Unnamed Director"}</span>
+                                {canEdit && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0 absolute top-2 right-2"
+                                    onClick={() => removeDirector(index)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
+                                  </Button>
+                                )}
                               </div>
-                              {director.position && (
+                              {director?.position && (
                                 <span className="text-sm text-muted-foreground ml-6">{director.position}</span>
                               )}
-                              {director.email && (
+                              {director?.email && (
                                 <span className="text-sm text-muted-foreground mt-1 ml-6">{director.email}</span>
                               )}
                             </div>
