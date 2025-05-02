@@ -107,20 +107,22 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
         </button>
         
         <div className="flex items-center space-x-3">
-          <Avatar className="h-10 w-10 border border-neutral-200">
-            {user?.companyId && companyData?.logo && (
-              <AvatarImage 
+          <div className="h-12 w-12 flex items-center justify-center">
+            {user?.companyId && companyData?.logo ? (
+              <img 
                 src={companyData.logo} 
-                alt={companyData.name || "Organisation logo"} 
-                className="object-contain p-0.5"
+                alt={companyData?.name || "Organisation logo"} 
+                className="object-contain max-h-full max-w-full"
               />
+            ) : (
+              <div className="flex items-center justify-center h-full w-full bg-primary/10 text-primary font-medium">
+                {companyData?.name?.substring(0, 2).toUpperCase() || "OP"}
+              </div>
             )}
-            <AvatarFallback className="text-sm font-medium bg-primary/10 text-primary">
-              {companyData?.name?.substring(0, 2).toUpperCase() || "OP"}
-            </AvatarFallback>
-          </Avatar>
-          <h1 className="text-lg font-semibold text-neutral-800 hidden sm:block">
-            {companyData?.name || "Organisation"} <span className="font-normal">Operations Hub</span>
+          </div>
+          <h1 className="text-xl font-semibold text-[#1E1E28] hidden sm:flex items-center">
+            <span>{companyData?.name || "Organisation"}</span>
+            <span className="font-semibold ml-2">Operations Hub</span>
           </h1>
         </div>
       </div>
