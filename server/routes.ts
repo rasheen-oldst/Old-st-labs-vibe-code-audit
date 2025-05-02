@@ -1411,14 +1411,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
-      // Handle numeric values - convert to number for Zod validation
+      // Handle value field - ensure it's a string for Zod validation
       if (parsedBody.value !== undefined && parsedBody.value !== '') {
         try {
-          // Convert to numeric value for schema validation
-          parsedBody.value = Number(parsedBody.value);
-          console.log("Contract value parsed as number:", parsedBody.value);
+          // Keep value as string for schema validation since that's what the schema expects
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value kept as string:", parsedBody.value);
         } catch (e) {
-          console.warn("Failed to parse contract value:", e);
+          console.warn("Failed to handle contract value:", e);
           parsedBody.value = null;
         }
       } else {
@@ -1627,14 +1627,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
       }
       
-      // Handle numeric values - convert to number for Zod validation
+      // Handle value field - ensure it's a string for Zod validation
       if (parsedBody.value !== undefined && parsedBody.value !== '') {
         try {
-          // Convert to numeric value for schema validation
-          parsedBody.value = Number(parsedBody.value);
-          console.log("Contract value parsed as number:", parsedBody.value);
+          // Keep value as string for schema validation since that's what the schema expects
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value kept as string:", parsedBody.value);
         } catch (e) {
-          console.warn("Failed to parse contract value:", e);
+          console.warn("Failed to handle contract value:", e);
           parsedBody.value = null;
         }
       } else {
