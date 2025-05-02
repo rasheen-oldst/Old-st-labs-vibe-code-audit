@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -6,7 +6,8 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Loader2, Plus, FileText, AlertTriangle, Download, Archive, 
-  Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan 
+  Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan, 
+  FileSearch 
 } from "lucide-react";
 import { Contract, insertContractSchema, PaymentMilestone, ContractAnalysis } from "@shared/schema";
 import { z } from "zod";
@@ -241,6 +242,22 @@ export default function Contracts() {
     queryKey: ["/api/contracts"],
     enabled: !!user,
   });
+  
+  // Fetch contract analyses
+  const { data: contractAnalyses = [] } = useQuery<ContractAnalysis[]>({
+    queryKey: ["/api/contract-analyses"],
+    enabled: !!user,
+  });
+
+  // Create a map of contract IDs to their analyses for quick lookup
+  const contractAnalysisMap = new Map();
+  useEffect(() => {
+    if (contractAnalyses.length > 0) {
+      contractAnalyses.forEach(analysis => {
+        contractAnalysisMap.set(analysis.contractId, analysis);
+      });
+    }
+  }, [contractAnalyses]);
   
   // Filter contracts based on active tab
   const filteredContracts = contracts.filter(contract => {
@@ -726,6 +743,47 @@ export default function Contracts() {
     },
   });
   
+  // Check if a contract has an existing analysis
+  const hasExistingAnalysis = (contractId: number): boolean => {
+    return contractAnalysisMap.has(contractId);
+  };
+  
+  // Handle viewing existing analysis
+  const handleViewAnalysis = (contract: Contract) => {
+    // Set the contract for viewing
+    setReviewingContract(contract);
+    setIsReviewDialogOpen(true);
+    
+    // Get the analysis from our map or fetch it
+    const existingAnalysis = contractAnalysisMap.get(contract.id);
+    if (existingAnalysis) {
+      setContractAnalysis(existingAnalysis);
+      setIsAnalyzing(false);
+    } else {
+      // Try fetching it from the server
+      setIsAnalyzing(true);
+      fetch(`/api/contracts/${contract.id}/analysis`)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error("Analysis not found");
+          }
+          return response.json();
+        })
+        .then(data => {
+          setContractAnalysis(data);
+          setIsAnalyzing(false);
+        })
+        .catch(error => {
+          setIsAnalyzing(false);
+          toast({
+            title: "No analysis found",
+            description: "This contract hasn't been analyzed yet. Try using the Review button.",
+            variant: "destructive",
+          });
+        });
+    }
+  };
+
   // Handle contract review request
   const handleReviewContract = (contract: Contract) => {
     // Check if contract has a file
@@ -905,6 +963,18 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                                 title="Review"
                               >
                                 <FileScan className="h-4 w-4" />
+                              </Button>
+                            )}
+                            
+                            {/* View existing analysis (if any) */}
+                            {hasExistingAnalysis(contract.id) && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleViewAnalysis(contract)}
+                                title="View Analysis"
+                              >
+                                <FileSearch className="h-4 w-4" />
                               </Button>
                             )}
                             
