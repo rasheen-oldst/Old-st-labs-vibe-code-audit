@@ -1373,41 +1373,7 @@ export default function CompanyProfile() {
               </CardContent>
             )}
             
-            {!expandDirectors && (form.getValues("directors") || []).length > 0 && (
-              <CardContent>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {(form.getValues("directors") || []).map((director, index) => (
-                    <div key={index} className="flex flex-col p-3 border rounded-md relative">
-                      <div className="flex items-center mb-1">
-                        <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
-                        <span className="font-medium">{director?.name || "Unnamed Director"}</span>
-                        {canEdit && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 absolute top-2 right-2"
-                            onClick={() => {
-                              removeDirector(index);
-                              // Submit the form automatically to save the change
-                              form.handleSubmit(onSubmit)();
-                            }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
-                          </Button>
-                        )}
-                      </div>
-                      {director?.position && (
-                        <span className="text-sm text-muted-foreground ml-6">{director.position}</span>
-                      )}
-                      {director?.email && (
-                        <span className="text-sm text-muted-foreground mt-1 ml-6">{director.email}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            )}
+            {/* No content shown when directors section is collapsed */}
           </Card>
 
           {/* ESG Criteria Card */}
