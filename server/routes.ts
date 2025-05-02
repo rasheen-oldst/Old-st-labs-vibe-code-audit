@@ -12,6 +12,9 @@ import fs from "fs";
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { analyzeContract } from './contract-analysis-service';
+import { db } from "./db";
+import { aiChatUsage } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
@@ -144,6 +147,69 @@ function isUser(req: Request, res: Response, next: Function) {
     return next();
   }
   res.status(403).json({ message: "Forbidden: User access required" });
+}
+
+/**
+ * Increment the monthly AI usage counter for a company
+ * This is used for billing purposes to track usage of document generation API
+ */
+async function incrementAiUsageCounter(companyId: number) {
+  try {
+    console.log("=== INCREMENTING AI USAGE COUNTER FOR DOCUMENT GENERATION ===");
+    console.log("Company ID:", companyId);
+    
+    // Get the current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    console.log(`Current period: ${currentYear}-${currentMonth}`);
+    
+    // Check if there's an existing record for this company/month/year
+    const [existingRecord] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    if (existingRecord) {
+      // Update the existing record
+      console.log(`Found existing record with ID ${existingRecord.id}, count: ${existingRecord.requestCount}`);
+      
+      await db
+        .update(aiChatUsage)
+        .set({ 
+          requestCount: existingRecord.requestCount + 1,
+          lastUpdated: now
+        })
+        .where(eq(aiChatUsage.id, existingRecord.id));
+      
+      console.log(`Updated usage counter to ${existingRecord.requestCount + 1}`);
+    } else {
+      // Create a new record
+      console.log("No existing record found, creating new one");
+      
+      await db
+        .insert(aiChatUsage)
+        .values({
+          companyId,
+          year: currentYear,
+          month: currentMonth,
+          requestCount: 1,
+          lastUpdated: now
+        });
+      
+      console.log("Created new usage record with count 1");
+    }
+  } catch (error) {
+    console.error("Error incrementing AI usage counter:", error);
+    // Don't throw the error - we don't want to fail the whole operation if tracking fails
+  }
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -2727,6 +2793,9 @@ Do not include version numbers, dates, or author information as I will handle th
       });
       
       const generatedContent = response.choices[0].message.content;
+      
+      // Increment the AI usage counter for document generation
+      await incrementAiUsageCounter(req.user.companyId);
       
       res.json({ content: generatedContent });
     } catch (error) {

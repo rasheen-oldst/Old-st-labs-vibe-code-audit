@@ -220,6 +220,9 @@ async function performContractAnalysis(
     const riskScore = extractRiskScore(response);
     const keyIssues = extractKeyIssues(response);
     const recommendations = extractRecommendations(response);
+    
+    // Increment the AI usage counter for contract analysis
+    await incrementRequestCounter(contract.companyId);
 
     // Prepare the analysis object
     const analysisData: InsertContractAnalysis = {
@@ -323,5 +326,68 @@ function extractRecommendations(analysisText: string): string[] {
   } catch (error) {
     console.error("Error extracting recommendations:", error);
     return [];
+  }
+}
+
+/**
+ * Increment the monthly AI chat usage counter for a company
+ * This is used for billing purposes to track usage
+ */
+async function incrementRequestCounter(companyId: number) {
+  try {
+    console.log("=== INCREMENTING AI USAGE COUNTER FOR CONTRACT ANALYSIS ===");
+    console.log("Company ID:", companyId);
+    
+    // Get the current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    console.log(`Current period: ${currentYear}-${currentMonth}`);
+    
+    // Check if there's an existing record for this company/month/year
+    const [existingRecord] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    if (existingRecord) {
+      // Update the existing record
+      console.log(`Found existing record with ID ${existingRecord.id}, count: ${existingRecord.requestCount}`);
+      
+      await db
+        .update(aiChatUsage)
+        .set({ 
+          requestCount: existingRecord.requestCount + 1,
+          lastUpdated: now
+        })
+        .where(eq(aiChatUsage.id, existingRecord.id));
+      
+      console.log(`Updated usage counter to ${existingRecord.requestCount + 1}`);
+    } else {
+      // Create a new record
+      console.log("No existing record found, creating new one");
+      
+      await db
+        .insert(aiChatUsage)
+        .values({
+          companyId,
+          year: currentYear,
+          month: currentMonth,
+          requestCount: 1,
+          lastUpdated: now
+        });
+      
+      console.log("Created new usage record with count 1");
+    }
+  } catch (error) {
+    console.error("Error incrementing AI usage counter:", error);
+    // Don't throw the error - we don't want to fail the whole operation if tracking fails
   }
 }
