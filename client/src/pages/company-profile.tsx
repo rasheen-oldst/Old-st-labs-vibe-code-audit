@@ -1273,8 +1273,7 @@ export default function CompanyProfile() {
               <CardContent>
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    {/* Edit view */}
-                    {form.getValues("directors")?.map((director, index) => (
+                    {(form.getValues("directors") || []).map((director, index) => (
                       <div key={index} className="space-y-4 p-4 border rounded-lg">
                         <div className="flex justify-between items-center">
                           <h4 className="text-sm font-medium">Director {index + 1}</h4>
@@ -1369,10 +1368,10 @@ export default function CompanyProfile() {
               </CardContent>
             )}
             
-            {!expandDirectors && form.getValues("directors")?.length > 0 && (
+            {!expandDirectors && (form.getValues("directors") || []).length > 0 && (
               <CardContent>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {form.getValues("directors")?.map((director, index) => (
+                  {(form.getValues("directors") || []).map((director, index) => (
                     <div key={index} className="flex flex-col p-3 border rounded-md relative">
                       <div className="flex items-center mb-1">
                         <UserRound className="h-4 w-4 mr-2 text-muted-foreground" />
