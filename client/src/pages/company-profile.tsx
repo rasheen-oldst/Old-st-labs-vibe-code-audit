@@ -112,7 +112,6 @@ export default function CompanyProfile() {
   
   // Section expansion states
   const [expandOrgInfo, setExpandOrgInfo] = useState<boolean>(false);
-  const [expandAddress, setExpandAddress] = useState<boolean>(false);
   const [expandSocialMedia, setExpandSocialMedia] = useState<boolean>(false);
   const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
   const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
@@ -238,13 +237,6 @@ export default function CompanyProfile() {
       
       // Auto-collapse sections if they contain data
       setExpandOrgInfo(false);
-      setExpandAddress(
-        !company.address && 
-        !company.city && 
-        !company.state && 
-        !company.zipCode && 
-        !company.country
-      );
       setExpandSocialMedia(
         !company.linkedin && 
         !company.facebook && 
@@ -831,6 +823,112 @@ export default function CompanyProfile() {
                         </FormItem>
                       )}
                     />
+                    
+                    {/* Address Fields Section */}
+                    <div className="mt-6 pt-4 border-t border-gray-100">
+                      <h3 className="font-medium text-sm mb-3">Address Information</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
+                        {/* Street Address */}
+                        <FormField
+                          control={form.control}
+                          name="address"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1">
+                              <FormLabel className="text-xs">Street Address</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  className="h-8 text-sm"
+                                  placeholder="123 Business St." 
+                                  {...field} 
+                                  disabled={!canEdit} 
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* City */}
+                        <FormField
+                          control={form.control}
+                          name="city"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1">
+                              <FormLabel className="text-xs">City</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  className="h-8 text-sm"
+                                  placeholder="City" 
+                                  {...field} 
+                                  disabled={!canEdit} 
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* State/Province */}
+                        <FormField
+                          control={form.control}
+                          name="state"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1">
+                              <FormLabel className="text-xs">State/Province</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  className="h-8 text-sm"
+                                  placeholder="State or Province" 
+                                  {...field} 
+                                  disabled={!canEdit} 
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* Postal Code */}
+                        <FormField
+                          control={form.control}
+                          name="zipCode"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1">
+                              <FormLabel className="text-xs">Postal/ZIP Code</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  className="h-8 text-sm"
+                                  placeholder="Postal Code" 
+                                  {...field} 
+                                  disabled={!canEdit} 
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* Country */}
+                        <FormField
+                          control={form.control}
+                          name="country"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1">
+                              <FormLabel className="text-xs">Country</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  className="h-8 text-sm"
+                                  placeholder="Country" 
+                                  {...field} 
+                                  disabled={!canEdit} 
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
                 
@@ -1001,137 +1099,6 @@ export default function CompanyProfile() {
                 
                 {/* Save Button */}
                 {expandSocialMedia && canEdit && (
-                  <Button 
-                    type="submit" 
-                    className="w-full mt-6"
-                    disabled={updateCompany.isPending}
-                  >
-                    {updateCompany.isPending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      "Save Changes"
-                    )}
-                  </Button>
-                )}
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-        
-        {/* Address Card */}
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <div className="flex items-center">
-                <MapPin className="mr-2 h-5 w-5" />
-                <span>Company Address</span>
-              </div>
-              {canEdit && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={() => setExpandAddress(!expandAddress)}
-                  type="button"
-                >
-                  {expandAddress ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                </Button>
-              )}
-            </CardTitle>
-            <CardDescription>
-              Contact information and address details
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                {expandAddress && (
-                  <>
-                    {/* Street Address */}
-                    <FormField
-                      control={form.control}
-                      name="address"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Street Address</FormLabel>
-                          <FormControl>
-                            <Input placeholder="123 Business St." {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* City */}
-                    <FormField
-                      control={form.control}
-                      name="city"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>City</FormLabel>
-                          <FormControl>
-                            <Input placeholder="City" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* State/Province */}
-                    <FormField
-                      control={form.control}
-                      name="state"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>State/Province</FormLabel>
-                          <FormControl>
-                            <Input placeholder="State or Province" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Postal Code */}
-                    <FormField
-                      control={form.control}
-                      name="zipCode"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Postal/ZIP Code</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Postal Code" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Country */}
-                    <FormField
-                      control={form.control}
-                      name="country"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Country</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Country" {...field} disabled={!canEdit} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
-                )}
-                
-                {/* Save Button */}
-                {expandAddress && canEdit && (
                   <Button 
                     type="submit" 
                     className="w-full mt-6"
