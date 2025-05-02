@@ -54,6 +54,7 @@ export const companies = pgTable("companies", {
     enum: ["Sole trader", "Limited Company", "Charity", "Community Interest Company", 
            "Housing Association", "NHS Trust", "Local Authority", "School", "Academy", "University"] 
   }),
+  companyNumber: text("company_number"), // Company registration number
   description: text("description"),
   industry: text("industry"),
   website: text("website"),
@@ -92,6 +93,7 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   uniqueId: true,
   name: true,
   organizationType: true,
+  companyNumber: true,
   description: true,
   industry: true,
   website: true,

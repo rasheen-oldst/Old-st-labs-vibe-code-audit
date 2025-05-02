@@ -396,6 +396,9 @@ export default function CompanyProfile() {
                 <div>
                   <h3 className="text-lg font-semibold">{company.name || "Your Organisation"}</h3>
                   <p className="text-sm text-muted-foreground">ID: {company.uniqueId || 'Loading...'}</p>
+                  {company.companyNumber && (
+                    <p className="text-sm text-muted-foreground">Company Number: {company.companyNumber}</p>
+                  )}
                 </div>
               </div>
               
@@ -768,6 +771,27 @@ export default function CompanyProfile() {
                                 className="h-8 text-sm" 
                                 placeholder="+1 (555) 123-4567" 
                                 {...field} 
+                                disabled={!canEdit} 
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      {/* Company Number */}
+                      <FormField
+                        control={form.control}
+                        name="companyNumber"
+                        render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel className="text-xs">Company Number</FormLabel>
+                            <FormControl>
+                              <Input 
+                                className="h-8 text-sm" 
+                                placeholder="e.g. 12345678" 
+                                {...field} 
+                                value={field.value || ""}
                                 disabled={!canEdit} 
                               />
                             </FormControl>
