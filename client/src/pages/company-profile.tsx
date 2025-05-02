@@ -16,7 +16,7 @@ import {
   Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, 
   Facebook, Instagram, ChevronDown, ChevronUp, Plus, Trash2, Edit, Save, X, UserRound,
   AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle, Leaf, Share2, Link as LinkIcon, 
-  Copy, CheckCircle
+  Copy, CheckCircle, Youtube as YoutubeIcon
 } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -166,6 +166,7 @@ export default function CompanyProfile() {
       instagram: "",
       tiktok: "",
       twitter: "",
+      youtube: "",
       directors: [],
       logo: "",
       logoFile: undefined,
@@ -214,8 +215,9 @@ export default function CompanyProfile() {
         facebook: company.facebook || "",
         instagram: company.instagram || "",
         tiktok: company.tiktok || "",
-        // Add Twitter even if it doesn't exist in the current company object
+        // Add Twitter and YouTube
         twitter: (company as any).twitter || "",
+        youtube: company.youtube || "",
         // Directors information
         directors: directors,
         sicCodes: sicCodes,
@@ -520,7 +522,7 @@ export default function CompanyProfile() {
             )}
             
             {/* Social Media Profiles (show only if at least one is available) */}
-            {(company.linkedin || company.facebook || company.instagram || company.twitter || company.tiktok) && (
+            {(company.linkedin || company.facebook || company.instagram || company.twitter || company.tiktok || company.youtube) && (
               <div className="mt-6">
                 <h4 className="text-sm font-medium text-neutral-500">Social Media</h4>
                 <div className="flex flex-wrap gap-2 mt-2">
@@ -962,6 +964,24 @@ export default function CompanyProfile() {
                           </FormLabel>
                           <FormControl>
                             <Input placeholder="https://tiktok.com/@yourcompany" {...field} disabled={!canEdit} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* YouTube */}
+                    <FormField
+                      control={form.control}
+                      name="youtube"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center">
+                            <YoutubeIcon className="mr-2 h-4 w-4" />
+                            YouTube
+                          </FormLabel>
+                          <FormControl>
+                            <Input placeholder="https://youtube.com/@yourcompany" {...field} value={field.value || ""} disabled={!canEdit} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
