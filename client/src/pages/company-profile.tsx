@@ -16,7 +16,7 @@ import {
   Loader2, Building2, Globe, Phone, MapPin, Upload, Linkedin, 
   Facebook, Instagram, ChevronDown, ChevronUp, Plus, Trash2, Edit, Save, X, UserRound,
   AlertCircle, Twitter, FileText as FileCode, Users, HelpCircle, Leaf, Share2, Link as LinkIcon, 
-  Copy, CheckCircle, Youtube as YoutubeIcon
+  Copy, CheckCircle, Youtube as YoutubeIcon, ImageIcon
 } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -117,6 +117,7 @@ export default function CompanyProfile() {
   const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
   const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
   const [expandESG, setExpandESG] = useState<boolean>(false);
+  const [expandImageGallery, setExpandImageGallery] = useState<boolean>(false);
   
   // Share link state and handlers
   const [showShareLink, setShowShareLink] = useState<boolean>(false);
@@ -250,6 +251,7 @@ export default function CompanyProfile() {
       );
       setExpandSicCodes(sicCodes.length === 0);
       setExpandDirectors(directors.length === 0);
+      setExpandImageGallery(false);
     }
   }, [company, form]);
   
@@ -285,6 +287,7 @@ export default function CompanyProfile() {
       setExpandSicCodes(false);
       setExpandDirectors(false);
       setExpandESG(false);
+      setExpandImageGallery(false);
       
       toast({
         title: "Organisation profile updated",
@@ -1511,7 +1514,7 @@ export default function CompanyProfile() {
             <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
               <div>
                 <CardTitle className="flex items-center text-base">
-                  <Image className="mr-2 h-5 w-5" />
+                  <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Organisation Image Gallery</span>
                 </CardTitle>
                 {expandImageGallery && (
@@ -1541,7 +1544,7 @@ export default function CompanyProfile() {
                     {canEdit && <TabsTrigger value="upload">Upload Images</TabsTrigger>}
                   </TabsList>
                   <TabsContent value="gallery">
-                    <ImageGallery companyId={user?.companyId} />
+                    <ImageGallery companyId={user?.companyId || 0} />
                   </TabsContent>
                   {canEdit && (
                     <TabsContent value="upload">
