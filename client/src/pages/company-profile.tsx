@@ -628,7 +628,7 @@ export default function CompanyProfile() {
           <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
             <div>
               <CardTitle className="flex items-center text-base">
-                <Building2 className="mr-2 h-4 w-4" />
+                <Building2 className="mr-2 h-5 w-5" />
                 <span>Add your Organisation Information</span>
               </CardTitle>
               <CardDescription className="text-xs mt-1">
@@ -980,7 +980,7 @@ export default function CompanyProfile() {
           <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
             <div>
               <CardTitle className="flex items-center text-base">
-                <Globe className="mr-2 h-4 w-4" />
+                <Globe className="mr-2 h-5 w-5" />
                 <span>Add your Social Media Profiles</span>
               </CardTitle>
               <CardDescription className="text-xs mt-1">
