@@ -12,6 +12,7 @@ import fs from "fs";
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { analyzeContract } from './contract-analysis-service';
+import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
 import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
