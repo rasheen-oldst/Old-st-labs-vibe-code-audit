@@ -758,8 +758,14 @@ export async function fetchCompanyDetails(companyNumber: string): Promise<Compan
   }
 
   try {
+    // Clean the company number (remove any spaces or special characters)
+    const cleanCompanyNumber = companyNumber.replace(/[^0-9a-zA-Z]/g, "");
+    
+    console.log(`Using Companies House API with key starting with: ${COMPANIES_HOUSE_API_KEY?.substring(0, 3)}...`);
+    console.log(`Making request to: ${COMPANIES_HOUSE_API_URL}/company/${cleanCompanyNumber}`);
+    
     const auth = Buffer.from(`${COMPANIES_HOUSE_API_KEY}:`).toString('base64');
-    const response = await fetch(`${COMPANIES_HOUSE_API_URL}/company/${companyNumber}`, {
+    const response = await fetch(`${COMPANIES_HOUSE_API_URL}/company/${cleanCompanyNumber}`, {
       headers: {
         Authorization: `Basic ${auth}`,
         Accept: 'application/json'
@@ -768,6 +774,13 @@ export async function fetchCompanyDetails(companyNumber: string): Promise<Compan
 
     if (!response.ok) {
       console.error(`Companies House API error: ${response.status} ${response.statusText}`);
+      // Log response body for debugging
+      try {
+        const errorBody = await response.text();
+        console.error(`Error response body: ${errorBody}`);
+      } catch (e) {
+        console.error('Could not read error response body');
+      }
       return null;
     }
 
