@@ -1168,7 +1168,7 @@ export default function CompanyProfile() {
                 )}
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4">
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   {expandSicCodes && (
