@@ -649,7 +649,7 @@ export default function CompanyProfile() {
               )}
             </Button>
           </CardHeader>
-          <CardContent className="p-3 sm:p-4">
+          <CardContent className="p-4">
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
                 {expandOrgInfo && (
@@ -1001,7 +1001,7 @@ export default function CompanyProfile() {
               )}
             </Button>
           </CardHeader>
-          <CardContent className="p-3 sm:p-4">
+          <CardContent className="p-4">
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
                 {expandSocialMedia && (
