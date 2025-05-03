@@ -3,7 +3,31 @@ import { db } from './db';
 import { companies } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
-const COMPANIES_HOUSE_API_KEY = process.env.COMPANIES_HOUSE_API_KEY;
+// Get API key from environment, ensuring it's not a URL or contains extra characters
+function getCleanedApiKey(): string | null {
+  const apiKey = process.env.COMPANIES_HOUSE_API_KEY;
+  
+  if (!apiKey) {
+    return null;
+  }
+  
+  // If it starts with http or contains slashes, it's likely a URL
+  if (apiKey.startsWith('http') || apiKey.includes('/')) {
+    console.error('Companies House API key appears to be a URL. Please provide just the API key.');
+    // Try to extract just the key if it's a URL format like https://api.example.com/key
+    const matches = apiKey.match(/([a-zA-Z0-9_-]{20,})/);
+    if (matches && matches[1]) {
+      console.log('Extracted what appears to be the API key from the URL');
+      return matches[1];
+    }
+    return null;
+  }
+  
+  // Return the key cleaned of any whitespace
+  return apiKey.trim();
+}
+
+const COMPANIES_HOUSE_API_KEY = getCleanedApiKey();
 const COMPANIES_HOUSE_API_URL = 'https://api.company-information.service.gov.uk';
 
 // SIC code description mapping
