@@ -631,11 +631,9 @@ export default function CompanyProfile() {
                 <Building2 className="mr-2 h-4 w-4" />
                 <span>Add your Organisation Information</span>
               </CardTitle>
-              {expandOrgInfo && (
-                <CardDescription className="text-xs">
-                  Enter the key information about your organisation here. This helps our AI tools give you the best results.
-                </CardDescription>
-              )}
+              <CardDescription className="text-xs mt-1">
+                Enter the key information about your organisation here. This helps our AI tools give you the best results.
+              </CardDescription>
             </div>
             <Button 
               variant="ghost" 
@@ -985,11 +983,9 @@ export default function CompanyProfile() {
                 <Globe className="mr-2 h-4 w-4" />
                 <span>Add your Social Media Profiles</span>
               </CardTitle>
-              {expandSocialMedia && (
-                <CardDescription className="text-xs">
-                  Your social media profiles help your business be discoverable, and help your Buybill AI agents with contextual information for your organisation
-                </CardDescription>
-              )}
+              <CardDescription className="text-xs mt-1">
+                Your social media profiles help your business be discoverable, and help your Buybill AI agents with contextual information for your organisation
+              </CardDescription>
             </div>
             <Button 
               variant="ghost" 
@@ -1154,11 +1150,9 @@ export default function CompanyProfile() {
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>Add your SIC Codes</span>
                 </CardTitle>
-                {expandSicCodes && (
-                  <CardDescription className="text-xs">
-                    Standard Industrial Classification codes help define your business activities
-                  </CardDescription>
-                )}
+                <CardDescription className="text-xs mt-1">
+                  Standard Industrial Classification codes help define your business activities
+                </CardDescription>
               </div>
               <Button 
                 variant="ghost" 
@@ -1255,11 +1249,9 @@ export default function CompanyProfile() {
                   <Users className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Directors</span>
                 </CardTitle>
-                {expandDirectors && (
-                  <CardDescription className="text-xs">
-                    Your Organisation Director details are important for your business credibility
-                  </CardDescription>
-                )}
+                <CardDescription className="text-xs mt-1">
+                  Your Organisation Director details are important for your business credibility
+                </CardDescription>
               </div>
               <Button 
                 variant="ghost" 
@@ -1386,11 +1378,9 @@ export default function CompanyProfile() {
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Add your Environmental, Social and Governance details</span>
                 </CardTitle>
-                {expandESG && (
-                  <CardDescription className="text-xs">
-                    Select your key ESG information to help your organisation stand out
-                  </CardDescription>
-                )}
+                <CardDescription className="text-xs mt-1">
+                  Select your key ESG information to help your organisation stand out
+                </CardDescription>
               </div>
               <Button 
                 variant="ghost" 
@@ -1486,11 +1476,9 @@ export default function CompanyProfile() {
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Images to your Gallery</span>
                 </CardTitle>
-                {expandImageGallery && (
-                  <CardDescription className="text-xs">
-                    Add key images to help customers understand what your organisation is about. These images will be visible in your Buybill public profile
-                  </CardDescription>
-                )}
+                <CardDescription className="text-xs mt-1">
+                  Add key images to help customers understand what your organisation is about. These images will be visible in your Buybill public profile
+                </CardDescription>
               </div>
               <Button 
                 variant="ghost" 
