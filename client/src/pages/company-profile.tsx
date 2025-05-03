@@ -979,31 +979,31 @@ export default function CompanyProfile() {
         
         {/* Social Media Card */}
         <Card className="w-full">
-          <CardHeader className="py-3 px-4">
-            <CardTitle className="flex items-center justify-between text-base">
-              <div className="flex items-center">
+          <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
+            <div>
+              <CardTitle className="flex items-center text-base">
                 <Globe className="mr-2 h-4 w-4" />
                 <span>Social Media Profiles</span>
-              </div>
-              {canEdit && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={() => setExpandSocialMedia(!expandSocialMedia)}
-                  type="button"
-                  className="h-7 w-7"
-                >
-                  {expandSocialMedia ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  )}
-                </Button>
+              </CardTitle>
+              {expandSocialMedia && (
+                <CardDescription className="text-xs">
+                  Connect your organization's social media accounts
+                </CardDescription>
               )}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Connect your organization's social media accounts
-            </CardDescription>
+            </div>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={() => setExpandSocialMedia(!expandSocialMedia)}
+              type="button"
+              className="h-7 w-7"
+            >
+              {expandSocialMedia ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </Button>
           </CardHeader>
           <CardContent className="p-3 sm:p-4">
             <Form {...form}>
