@@ -1269,7 +1269,7 @@ export default function CompanyProfile() {
             </CardHeader>
             
             {expandDirectors && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     {(form.getValues("directors") || []).map((director, index) => (
@@ -1397,7 +1397,7 @@ export default function CompanyProfile() {
               </Button>
             </CardHeader>
             {expandESG && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1495,7 +1495,7 @@ export default function CompanyProfile() {
               </Button>
             </CardHeader>
             {expandImageGallery && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Tabs defaultValue="gallery" className="w-full">
                   <TabsList className="mb-4">
                     <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
