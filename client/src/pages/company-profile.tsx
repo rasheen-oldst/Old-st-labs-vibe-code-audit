@@ -625,31 +625,31 @@ export default function CompanyProfile() {
       <div className="w-full space-y-6">
         {/* Main Organization Info Card */}
         <Card className="w-full">
-          <CardHeader className="py-3 px-4">
-            <CardTitle className="flex items-center justify-between text-base">
-              <div className="flex items-center">
+          <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
+            <div>
+              <CardTitle className="flex items-center text-base">
                 <Building2 className="mr-2 h-4 w-4" />
                 <span>Add your Organisation Information</span>
-              </div>
-              {canEdit && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={() => setExpandOrgInfo(!expandOrgInfo)}
-                  type="button"
-                  className="h-7 w-7"
-                >
-                  {expandOrgInfo ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  )}
-                </Button>
+              </CardTitle>
+              {expandOrgInfo && (
+                <CardDescription className="text-xs">
+                  Enter the key information about your organisation here. This helps our AI tools give you the best results.
+                </CardDescription>
               )}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Enter the key information about your organisation here. This helps our AI tools give you the best results.
-            </CardDescription>
+            </div>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={() => setExpandOrgInfo(!expandOrgInfo)}
+              type="button"
+              className="h-7 w-7"
+            >
+              {expandOrgInfo ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </Button>
           </CardHeader>
           <CardContent className="p-3 sm:p-4">
             <Form {...form}>
