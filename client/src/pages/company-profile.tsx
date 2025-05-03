@@ -696,7 +696,7 @@ export default function CompanyProfile() {
         </Card>
       )}
       
-      <div className="w-full space-y-6">
+      <div className="w-full space-y-3">
         {/* Main Organization Info Card */}
         <Card className="w-full">
           <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
@@ -1215,7 +1215,7 @@ export default function CompanyProfile() {
       
       {/* Limited Company Specific Fields */}
       {organizationType === "Limited Company" && (
-        <div className="w-full space-y-6">
+        <div className="w-full space-y-3">
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
@@ -1415,6 +1415,94 @@ export default function CompanyProfile() {
                               <FormLabel>Female Owned Enterprise</FormLabel>
                               <FormDescription>
                                 At least 51% owned by women
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={form.control}
+                        name="isMinorityOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={!!field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Minority Owned Enterprise</FormLabel>
+                              <FormDescription>
+                                At least 51% owned by ethnic minorities
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={form.control}
+                        name="isVeteranOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={!!field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Veteran Owned Enterprise</FormLabel>
+                              <FormDescription>
+                                At least 51% owned by veterans
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={form.control}
+                        name="isDisabilityOwned"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={!!field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Disability Owned Enterprise</FormLabel>
+                              <FormDescription>
+                                At least 51% owned by people with disabilities
+                              </FormDescription>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={form.control}
+                        name="isSocialValueBusiness"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
+                            <FormControl>
+                              <Checkbox
+                                checked={!!field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={!canEdit}
+                              />
+                            </FormControl>
+                            <div className="space-y-1 leading-none">
+                              <FormLabel>Social Value Business</FormLabel>
+                              <FormDescription>
+                                Business directly contributes to social value initiatives
                               </FormDescription>
                             </div>
                           </FormItem>
