@@ -700,12 +700,12 @@ export default function CompanyProfile() {
         {/* Main Organization Info Card */}
         <Card className="w-full">
           <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-            <div>
-              <CardTitle className="flex items-center text-base">
+            <div className="min-h-[60px]">
+              <CardTitle className="flex items-center text-base mb-1">
                 <Building2 className="mr-2 h-5 w-5" />
                 <span>Add your Organisation Information</span>
               </CardTitle>
-              <CardDescription className="text-xs mt-1">
+              <CardDescription className="text-xs">
                 Enter the key information about your organisation here. This helps our AI tools give you the best results.
               </CardDescription>
             </div>
@@ -1052,12 +1052,12 @@ export default function CompanyProfile() {
         {/* Social Media Card */}
         <Card className="w-full">
           <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-            <div>
-              <CardTitle className="flex items-center text-base">
+            <div className="min-h-[60px]">
+              <CardTitle className="flex items-center text-base mb-1">
                 <Globe className="mr-2 h-5 w-5" />
                 <span>Add your Social Media Profiles</span>
               </CardTitle>
-              <CardDescription className="text-xs mt-1">
+              <CardDescription className="text-xs">
                 Your social media profiles help your business be discoverable, and help your Buybill AI agents with contextual information for your organisation
               </CardDescription>
             </div>
@@ -1220,12 +1220,12 @@ export default function CompanyProfile() {
           {/* Directors Card */}
           <Card className="w-full mb-6">
             <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base">
+              <div className="min-h-[60px]">
+                <CardTitle className="flex items-center text-base mb-1">
                   <Users className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Directors</span>
                 </CardTitle>
-                <CardDescription className="text-xs mt-1">
+                <CardDescription className="text-xs">
                   Your Organisation Director details are important for your business credibility
                 </CardDescription>
               </div>
@@ -1349,12 +1349,12 @@ export default function CompanyProfile() {
           {/* ESG Criteria Card */}
           <Card className="w-full mb-6">
             <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base">
+              <div className="min-h-[60px]">
+                <CardTitle className="flex items-center text-base mb-1">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Add your Environmental, Social and Governance details</span>
                 </CardTitle>
-                <CardDescription className="text-xs mt-1">
+                <CardDescription className="text-xs">
                   Select your key ESG information to help your organisation stand out
                 </CardDescription>
               </div>
@@ -1447,12 +1447,12 @@ export default function CompanyProfile() {
           {/* Organisation Image Gallery */}
           <Card className="w-full mt-6">
             <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base">
+              <div className="min-h-[60px]">
+                <CardTitle className="flex items-center text-base mb-1">
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Images to your Gallery</span>
                 </CardTitle>
-                <CardDescription className="text-xs mt-1">
+                <CardDescription className="text-xs">
                   Add key images to help customers understand what your organisation is about. These images will be visible in your Buybill public profile
                 </CardDescription>
               </div>
@@ -1497,12 +1497,12 @@ export default function CompanyProfile() {
           {/* SIC Codes Card - Moved to bottom */}
           <Card className="w-full">
             <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base">
+              <div className="min-h-[60px]">
+                <CardTitle className="flex items-center text-base mb-1">
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>Add your SIC Codes</span>
                 </CardTitle>
-                <CardDescription className="text-xs mt-1">
+                <CardDescription className="text-xs">
                   Standard Industrial Classification codes help define your business activities
                 </CardDescription>
               </div>
