@@ -3,7 +3,7 @@ import { db } from './db';
 import { companies } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
-// Get API key from environment, ensuring it's not a URL or contains extra characters
+// Get API key from environment and ensure it's properly formatted
 function getCleanedApiKey(): string | null {
   const apiKey = process.env.COMPANIES_HOUSE_API_KEY;
   
@@ -11,20 +11,13 @@ function getCleanedApiKey(): string | null {
     return null;
   }
   
-  // If it starts with http or contains slashes, it's likely a URL
-  if (apiKey.startsWith('http') || apiKey.includes('/')) {
-    console.error('Companies House API key appears to be a URL. Please provide just the API key.');
-    // Try to extract just the key if it's a URL format like https://api.example.com/key
-    const matches = apiKey.match(/([a-zA-Z0-9_-]{20,})/);
-    if (matches && matches[1]) {
-      console.log('Extracted what appears to be the API key from the URL');
-      return matches[1];
-    }
-    return null;
-  }
+  // Clean the key of any whitespace
+  const cleanedKey = apiKey.trim();
   
-  // Return the key cleaned of any whitespace
-  return apiKey.trim();
+  // Log the key being used (first few characters only for security)
+  console.log(`Companies House API key format: ${cleanedKey.substring(0, 8)}...`);
+  
+  return cleanedKey;
 }
 
 const COMPANIES_HOUSE_API_KEY = getCleanedApiKey();
@@ -785,10 +778,13 @@ export async function fetchCompanyDetails(companyNumber: string): Promise<Compan
     // Clean the company number (remove any spaces or special characters)
     const cleanCompanyNumber = companyNumber.replace(/[^0-9a-zA-Z]/g, "");
     
-    console.log(`Using Companies House API with key starting with: ${COMPANIES_HOUSE_API_KEY?.substring(0, 3)}...`);
+    // Log request details (limited information for security)
     console.log(`Making request to: ${COMPANIES_HOUSE_API_URL}/company/${cleanCompanyNumber}`);
     
+    // Companies House uses Basic Auth with the API key as the username and an empty password
     const auth = Buffer.from(`${COMPANIES_HOUSE_API_KEY}:`).toString('base64');
+    console.log(`Authorization header format: Basic ${auth.substring(0, 10)}...`);
+    
     const response = await fetch(`${COMPANIES_HOUSE_API_URL}/company/${cleanCompanyNumber}`, {
       headers: {
         Authorization: `Basic ${auth}`,
