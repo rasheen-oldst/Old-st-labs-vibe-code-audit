@@ -467,7 +467,7 @@ export default function CompanyProfile() {
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* First column */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <h4 className="text-sm font-medium text-neutral-500">Organisation Type</h4>
                   <p>{company.organizationType || "—"}</p>
@@ -479,7 +479,7 @@ export default function CompanyProfile() {
               </div>
               
               {/* Second column */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <h4 className="text-sm font-medium text-neutral-500">Website</h4>
                   <p>{company.website || "—"}</p>
@@ -491,7 +491,7 @@ export default function CompanyProfile() {
               </div>
               
               {/* Third column */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <h4 className="text-sm font-medium text-neutral-500">Address</h4>
                   <p>
@@ -649,9 +649,9 @@ export default function CompanyProfile() {
               )}
             </Button>
           </CardHeader>
-          <CardContent className="p-3 sm:p-4">
+          <CardContent className="p-4">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 {expandOrgInfo && (
                   <div className="space-y-4">
                     {/* Organization Logo */}
@@ -1001,9 +1001,9 @@ export default function CompanyProfile() {
               )}
             </Button>
           </CardHeader>
-          <CardContent className="p-3 sm:p-4">
+          <CardContent className="p-4">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 {expandSocialMedia && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
                     {/* LinkedIn */}
@@ -1168,7 +1168,7 @@ export default function CompanyProfile() {
                 )}
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4">
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   {expandSicCodes && (
@@ -1269,7 +1269,7 @@ export default function CompanyProfile() {
             </CardHeader>
             
             {expandDirectors && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     {(form.getValues("directors") || []).map((director, index) => (
@@ -1397,7 +1397,7 @@ export default function CompanyProfile() {
               </Button>
             </CardHeader>
             {expandESG && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1495,7 +1495,7 @@ export default function CompanyProfile() {
               </Button>
             </CardHeader>
             {expandImageGallery && (
-              <CardContent>
+              <CardContent className="p-4">
                 <Tabs defaultValue="gallery" className="w-full">
                   <TabsList className="mb-4">
                     <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
