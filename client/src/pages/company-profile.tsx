@@ -699,8 +699,8 @@ export default function CompanyProfile() {
       <div className="w-full space-y-6">
         {/* Main Organization Info Card */}
         <Card className="w-full">
-          <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-            <div className="min-h-[60px]">
+          <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+            <div>
               <CardTitle className="flex items-center text-base mb-1">
                 <Building2 className="mr-2 h-5 w-5" />
                 <span>Add your Organisation Information</span>
@@ -1051,8 +1051,8 @@ export default function CompanyProfile() {
         
         {/* Social Media Card */}
         <Card className="w-full">
-          <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-            <div className="min-h-[60px]">
+          <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+            <div>
               <CardTitle className="flex items-center text-base mb-1">
                 <Globe className="mr-2 h-5 w-5" />
                 <span>Add your Social Media Profiles</span>
@@ -1219,8 +1219,8 @@ export default function CompanyProfile() {
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div className="min-h-[60px]">
+            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+              <div>
                 <CardTitle className="flex items-center text-base mb-1">
                   <Users className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Directors</span>
@@ -1348,8 +1348,8 @@ export default function CompanyProfile() {
 
           {/* ESG Criteria Card */}
           <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div className="min-h-[60px]">
+            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+              <div>
                 <CardTitle className="flex items-center text-base mb-1">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Add your Environmental, Social and Governance details</span>
@@ -1446,8 +1446,8 @@ export default function CompanyProfile() {
           
           {/* Organisation Image Gallery */}
           <Card className="w-full mt-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div className="min-h-[60px]">
+            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+              <div>
                 <CardTitle className="flex items-center text-base mb-1">
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Images to your Gallery</span>
@@ -1496,8 +1496,8 @@ export default function CompanyProfile() {
           
           {/* SIC Codes Card - Moved to bottom */}
           <Card className="w-full">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div className="min-h-[60px]">
+            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+              <div>
                 <CardTitle className="flex items-center text-base mb-1">
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>Add your SIC Codes</span>
