@@ -629,7 +629,7 @@ export default function CompanyProfile() {
             <CardTitle className="flex items-center justify-between text-base">
               <div className="flex items-center">
                 <Building2 className="mr-2 h-4 w-4" />
-                <span>Organization Information</span>
+                <span>Add your Organisation Information</span>
               </div>
               {canEdit && (
                 <Button 
@@ -983,11 +983,11 @@ export default function CompanyProfile() {
             <div>
               <CardTitle className="flex items-center text-base">
                 <Globe className="mr-2 h-4 w-4" />
-                <span>Social Media Profiles</span>
+                <span>Add your Social Media Profiles</span>
               </CardTitle>
               {expandSocialMedia && (
                 <CardDescription className="text-xs">
-                  Connect your organization's social media accounts
+                  Your social media profiles help your business be discoverable, and help your Buybill AI agents with contextual information for your organisation
                 </CardDescription>
               )}
             </div>
@@ -1152,11 +1152,11 @@ export default function CompanyProfile() {
               <div>
                 <CardTitle className="flex items-center text-base">
                   <FileCode className="mr-2 h-5 w-5" />
-                  <span>SIC Codes</span>
+                  <span>Add your SIC Codes</span>
                 </CardTitle>
                 {expandSicCodes && (
                   <CardDescription className="text-xs">
-                    Standard Industrial Classification codes for your company
+                    Standard Industrial Classification codes help define your business activities
                   </CardDescription>
                 )}
               </div>
@@ -1253,11 +1253,11 @@ export default function CompanyProfile() {
               <div>
                 <CardTitle className="flex items-center text-base">
                   <Users className="mr-2 h-5 w-5" />
-                  <span>Organisation Directors</span>
+                  <span>Add your Organisation Directors</span>
                 </CardTitle>
                 {expandDirectors && (
                   <CardDescription className="text-xs">
-                    Directors of your limited company
+                    Your Organisation Director details are important for your business credibility
                   </CardDescription>
                 )}
               </div>
@@ -1384,11 +1384,11 @@ export default function CompanyProfile() {
               <div>
                 <CardTitle className="flex items-center text-base">
                   <Leaf className="mr-2 h-5 w-5" />
-                  <span>Environmental, Social and Governance</span>
+                  <span>Add your Environmental, Social and Governance details</span>
                 </CardTitle>
                 {expandESG && (
                   <CardDescription className="text-xs">
-                    Sustainability and social responsibility criteria
+                    Select your key ESG information to help your organisation stand out
                   </CardDescription>
                 )}
               </div>
@@ -1484,11 +1484,11 @@ export default function CompanyProfile() {
               <div>
                 <CardTitle className="flex items-center text-base">
                   <ImageIcon className="mr-2 h-5 w-5" />
-                  <span>Organisation Image Gallery</span>
+                  <span>Add your Organisation Images to your Gallery</span>
                 </CardTitle>
                 {expandImageGallery && (
                   <CardDescription className="text-xs">
-                    Upload and manage images of your business to showcase on your company profile
+                    Add key images to help customers understand what your organisation is about. These images will be visible in your Buybill public profile
                   </CardDescription>
                 )}
               </div>
