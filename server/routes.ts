@@ -3642,6 +3642,38 @@ Do not include version numbers, dates, or author information as I will handle th
       res.status(500).json({ message: "Error deleting chat message" });
     }
   });
+
+  // Companies House API integration endpoint
+  app.get("/api/companies-house/:companyNumber", isAuthenticated, async (req, res) => {
+    try {
+      const { companyNumber } = req.params;
+      
+      if (!companyNumber) {
+        return res.status(400).json({ message: 'Company number is required' });
+      }
+      
+      console.log(`Fetching Companies House data for company number: ${companyNumber}`);
+      
+      const companyDetails = await fetchCompanyDetails(companyNumber);
+      
+      if (!companyDetails) {
+        return res.status(404).json({ message: 'Company not found or API error occurred' });
+      }
+      
+      // Convert SIC codes to include descriptions
+      const sicCodesWithDescriptions = getSicCodesWithDescriptions(companyDetails.sic_codes);
+      
+      res.status(200).json({
+        companyName: companyDetails.company_name,
+        companyNumber: companyDetails.company_number,
+        companyStatus: companyDetails.company_status,
+        sicCodes: sicCodesWithDescriptions
+      });
+    } catch (error) {
+      console.error('Error in Companies House API endpoint:', error);
+      res.status(500).json({ message: 'Failed to fetch company details' });
+    }
+  });
   
   const httpServer = createServer(app);
   return httpServer;
