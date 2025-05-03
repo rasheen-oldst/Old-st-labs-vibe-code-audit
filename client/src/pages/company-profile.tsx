@@ -332,6 +332,80 @@ export default function CompanyProfile() {
     form.setValue("sicCodes", newCodes);
   };
   
+  // Companies House SIC code fetching
+  const [fetchingSicCodes, setFetchingSicCodes] = useState<boolean>(false);
+  
+  // Function to fetch SIC codes from Companies House
+  const fetchSicCodesFromCompaniesHouse = useCallback(async () => {
+    try {
+      // Get the company number from the form
+      const companyNumber = form.getValues("companyNumber");
+      
+      if (!companyNumber) {
+        toast({
+          title: "Company Number Required",
+          description: "Please enter a valid UK company registration number first.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setFetchingSicCodes(true);
+      
+      // Clean the company number (remove any spaces or special characters)
+      const cleanCompanyNumber = companyNumber.replace(/[^0-9a-zA-Z]/g, "");
+      
+      // Call our Companies House API endpoint
+      const response = await fetch(`/api/companies-house/${cleanCompanyNumber}`);
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          toast({
+            title: "Company Not Found",
+            description: "The company registration number could not be found in the Companies House database.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "API Error",
+            description: "Failed to fetch SIC codes from Companies House. Please try again later.",
+            variant: "destructive",
+          });
+        }
+        return;
+      }
+      
+      const data = await response.json();
+      
+      // If no SIC codes returned
+      if (!data.sicCodes || data.sicCodes.length === 0) {
+        toast({
+          title: "No SIC Codes Found",
+          description: "This company has no SIC codes registered with Companies House.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Update the form with the new SIC codes
+      form.setValue("sicCodes", data.sicCodes);
+      
+      toast({
+        title: "SIC Codes Retrieved",
+        description: `Successfully fetched ${data.sicCodes.length} SIC code(s) for ${data.companyName}.`,
+      });
+    } catch (error) {
+      console.error("Error fetching SIC codes:", error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while fetching SIC codes.",
+        variant: "destructive",
+      });
+    } finally {
+      setFetchingSicCodes(false);
+    }
+  }, [form, toast]);
+  
   // Function to add director
   const addDirector = () => {
     const currentDirectors = form.getValues("directors") || [];
@@ -1142,104 +1216,6 @@ export default function CompanyProfile() {
       {/* Limited Company Specific Fields */}
       {organizationType === "Limited Company" && (
         <div className="w-full space-y-6">
-          {/* SIC Codes Card */}
-          <Card className="w-full">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base">
-                  <FileCode className="mr-2 h-5 w-5" />
-                  <span>Add your SIC Codes</span>
-                </CardTitle>
-                <CardDescription className="text-xs mt-1">
-                  Standard Industrial Classification codes help define your business activities
-                </CardDescription>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setExpandSicCodes(!expandSicCodes)}
-                type="button"
-                className="h-7 w-7"
-              >
-                {expandSicCodes ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </CardHeader>
-            <CardContent className="p-4">
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  {expandSicCodes && (
-                    <>
-                      {(form.getValues("sicCodes") || []).map((code, index) => (
-                        <div key={index} className="flex items-center gap-2">
-                          <FormField
-                            control={form.control}
-                            name={`sicCodes.${index}`}
-                            render={({ field }) => (
-                              <FormItem className="flex-1">
-                                <FormControl>
-                                  <Input 
-                                    placeholder="e.g. 62020 - Computer consultancy activities" 
-                                    {...field} 
-                                    disabled={!canEdit} 
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          {canEdit && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeSicCode(index)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                      
-                      {canEdit && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="mt-2"
-                          onClick={() => addSicCode()}
-                        >
-                          <Plus className="mr-2 h-4 w-4" />
-                          Add SIC Code
-                        </Button>
-                      )}
-                    </>
-                  )}
-                  
-                  {/* Save Button */}
-                  {expandSicCodes && canEdit && (
-                    <Button 
-                      type="submit" 
-                      className="w-full mt-6"
-                      disabled={updateCompany.isPending}
-                    >
-                      {updateCompany.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
-                  )}
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
@@ -1516,6 +1492,135 @@ export default function CompanyProfile() {
                 </Tabs>
               </CardContent>
             )}
+          </Card>
+          
+          {/* SIC Codes Card - Moved to bottom */}
+          <Card className="w-full">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
+              <div>
+                <CardTitle className="flex items-center text-base">
+                  <FileCode className="mr-2 h-5 w-5" />
+                  <span>Add your SIC Codes</span>
+                </CardTitle>
+                <CardDescription className="text-xs mt-1">
+                  Standard Industrial Classification codes help define your business activities
+                </CardDescription>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setExpandSicCodes(!expandSicCodes)}
+                type="button"
+                className="h-7 w-7"
+              >
+                {expandSicCodes ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            </CardHeader>
+            <CardContent className="p-4">
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {expandSicCodes && (
+                    <>
+                      {/* Alert message for UK companies */}
+                      {canEdit && form.watch("country") && 
+                        ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(form.watch("country")) && 
+                        form.watch("companyNumber") && (
+                        <Alert className="mb-4">
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertTitle>UK Company Detected</AlertTitle>
+                          <AlertDescription>
+                            SIC codes can be automatically retrieved from Companies House.
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="mt-2 w-full"
+                              onClick={fetchSicCodesFromCompaniesHouse}
+                              disabled={fetchingSicCodes}
+                            >
+                              {fetchingSicCodes ? (
+                                <>
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Fetching...
+                                </>
+                              ) : (
+                                "Fetch SIC Codes"
+                              )}
+                            </Button>
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                      
+                      {(form.getValues("sicCodes") || []).map((code, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <FormField
+                            control={form.control}
+                            name={`sicCodes.${index}`}
+                            render={({ field }) => (
+                              <FormItem className="flex-1">
+                                <FormControl>
+                                  <Input 
+                                    placeholder="e.g. 62020 - Computer consultancy activities" 
+                                    {...field} 
+                                    disabled={!canEdit} 
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          {canEdit && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeSicCode(index)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                      
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2"
+                          onClick={() => addSicCode()}
+                        >
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add SIC Code
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  
+                  {/* Save Button */}
+                  {expandSicCodes && canEdit && (
+                    <Button 
+                      type="submit" 
+                      className="w-full mt-6"
+                      disabled={updateCompany.isPending}
+                    >
+                      {updateCompany.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  )}
+                </form>
+              </Form>
+            </CardContent>
           </Card>
         </div>
       )}
