@@ -648,7 +648,7 @@ export default function CompanyProfile() {
               )}
             </CardTitle>
             <CardDescription className="text-xs">
-              Basic information about your organization
+              Enter the key information about your organisation here. This helps our AI tools give you the best results.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-3 sm:p-4">
@@ -1148,30 +1148,31 @@ export default function CompanyProfile() {
         <div className="w-full space-y-6">
           {/* SIC Codes Card */}
           <Card className="w-full">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
+              <div>
+                <CardTitle className="flex items-center text-base">
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>SIC Codes</span>
-                </div>
-                {canEdit && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setExpandSicCodes(!expandSicCodes)}
-                    type="button"
-                  >
-                    {expandSicCodes ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
+                </CardTitle>
+                {expandSicCodes && (
+                  <CardDescription className="text-xs">
+                    Standard Industrial Classification codes for your company
+                  </CardDescription>
                 )}
-              </CardTitle>
-              <CardDescription>
-                Standard Industrial Classification codes for your company
-              </CardDescription>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setExpandSicCodes(!expandSicCodes)}
+                type="button"
+                className="h-7 w-7"
+              >
+                {expandSicCodes ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </Button>
             </CardHeader>
             <CardContent>
               <Form {...form}>
@@ -1248,14 +1249,14 @@ export default function CompanyProfile() {
           
           {/* Directors Card */}
           <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
                 <CardTitle className="flex items-center text-base">
                   <Users className="mr-2 h-5 w-5" />
                   <span>Organisation Directors</span>
                 </CardTitle>
                 {expandDirectors && (
-                  <CardDescription>
+                  <CardDescription className="text-xs">
                     Directors of your limited company
                   </CardDescription>
                 )}
@@ -1265,11 +1266,12 @@ export default function CompanyProfile() {
                 size="icon"
                 onClick={() => setExpandDirectors(!expandDirectors)}
                 type="button"
+                className="h-7 w-7"
               >
                 {expandDirectors ? (
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 )}
               </Button>
             </CardHeader>
@@ -1378,14 +1380,14 @@ export default function CompanyProfile() {
 
           {/* ESG Criteria Card */}
           <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
                 <CardTitle className="flex items-center text-base">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Environmental, Social and Governance</span>
                 </CardTitle>
                 {expandESG && (
-                  <CardDescription>
+                  <CardDescription className="text-xs">
                     Sustainability and social responsibility criteria
                   </CardDescription>
                 )}
@@ -1395,11 +1397,12 @@ export default function CompanyProfile() {
                 size="icon"
                 onClick={() => setExpandESG(!expandESG)}
                 type="button"
+                className="h-7 w-7"
               >
                 {expandESG ? (
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 )}
               </Button>
             </CardHeader>
@@ -1477,14 +1480,14 @@ export default function CompanyProfile() {
           
           {/* Organisation Image Gallery */}
           <Card className="w-full mt-6">
-            <CardHeader className="flex flex-row items-center justify-between py-5 pr-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
                 <CardTitle className="flex items-center text-base">
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Organisation Image Gallery</span>
                 </CardTitle>
                 {expandImageGallery && (
-                  <CardDescription>
+                  <CardDescription className="text-xs">
                     Upload and manage images of your business to showcase on your company profile
                   </CardDescription>
                 )}
@@ -1494,11 +1497,12 @@ export default function CompanyProfile() {
                 size="icon"
                 onClick={() => setExpandImageGallery(!expandImageGallery)}
                 type="button"
+                className="h-7 w-7"
               >
                 {expandImageGallery ? (
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 )}
               </Button>
             </CardHeader>
