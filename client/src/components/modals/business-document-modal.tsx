@@ -63,7 +63,7 @@ const formSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   topic: z.string().min(1, "Please select a topic"),
   documentType: z.string().min(1, "Please select a document type"),
-  content: z.string().min(1), // Minimal validation since we'll check in onSubmit
+  content: z.string().optional(), // Make content optional in the schema and validate in onSubmit
   isPubliclyAvailable: z.boolean().default(false)
 });
 
@@ -175,6 +175,24 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     ? `${userData.firstName} ${userData.lastName}`
     : "Current User";
     
+  // Get Director information for the document approver
+  const { data: companyDirectors } = useQuery({
+    queryKey: ["/api/company-directors"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/company-directors");
+        return response.json();
+      } catch (e) {
+        console.error("Failed to fetch company directors:", e);
+        return [];
+      }
+    },
+    enabled: isOpen && !!company?.id
+  });
+
+  // Get the first director from the list for approval section
+  const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
+  
   // Generate document control header HTML
   const generateDocumentControl = () => {
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
@@ -190,6 +208,16 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         ${company ? `<p>Company: ${company.name}</p>` : ''}
         <p>Creator: ${creatorName}</p>
       </div>
+    </div>`;
+  };
+  
+  // Generate document approver section for the footer
+  const generateDocumentApprover = () => {
+    return `<div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
+      <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
+      <p><strong>Approved by:</strong> ${firstDirector ? `<strong>${firstDirector.name}</strong>` : 'Director'}</p>
+      ${firstDirector ? `<p><strong>Position:</strong> ${firstDirector.position}</p>` : ''}
+      <p><strong>Date:</strong> ${todayFormatted}</p>
     </div>`;
   };
 
@@ -335,8 +363,11 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       // Insert our properly formatted document control information at the top
       const documentControl = generateDocumentControl();
       
-      // Set the formatted content with document control info
-      setGeneratedContent(documentControl + formattedContent);
+      // Add document approver section at the bottom
+      const approverSection = generateDocumentApprover();
+      
+      // Set the formatted content with document control info and approver section
+      setGeneratedContent(documentControl + formattedContent + approverSection);
       setIsGenerating(false);
       
       toast({
@@ -373,6 +404,20 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       form.setValue("title", suggestedTitle);
     }
     
+    // Ensure the document has an approver section (if it doesn't already)
+    let finalContent = editorContent || generatedContent || data.content;
+    if (finalContent && !finalContent.includes("Document Approval")) {
+      const approverSection = generateDocumentApprover();
+      finalContent = finalContent + approverSection;
+      // Update the state to show the complete content
+      if (editorContent) {
+        setEditorContent(finalContent);
+      } else {
+        setGeneratedContent(finalContent);
+      }
+      form.setValue("content", finalContent);
+    }
+    
     createBusinessDocument.mutate(data);
   };
 
@@ -392,10 +437,21 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // Toggle edit mode
   const handleEditToggle = () => {
-    if (!isEditing && !editorContent && generatedContent) {
+    if (!isEditing) {
       // When starting to edit, initialize with generated content
-      setEditorContent(generatedContent);
-      form.setValue("content", generatedContent);
+      if (!editorContent && generatedContent) {
+        setEditorContent(generatedContent);
+        form.setValue("content", generatedContent);
+      }
+    } else {
+      // When leaving edit mode (going back to view mode)
+      // If user edited content but didn't add approver section, ensure we add it
+      if (editorContent && !editorContent.includes("Document Approval")) {
+        const approverSection = generateDocumentApprover();
+        const updatedContent = editorContent + approverSection;
+        setEditorContent(updatedContent);
+        form.setValue("content", updatedContent);
+      }
     }
     setIsEditing(!isEditing);
   };
