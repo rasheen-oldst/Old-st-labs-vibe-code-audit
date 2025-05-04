@@ -30,6 +30,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ImageGallery } from "@/components/company-profile/image-gallery";
 import { CompanyImageForm } from "@/components/company-profile/image-upload-form";
+import { ProfileProgressBar } from "@/components/company-profile/progress-bar";
+import { FieldTooltip } from "@/components/company-profile/field-tooltip";
+import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 
 // Create a form schema
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
