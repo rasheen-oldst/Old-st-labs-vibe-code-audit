@@ -8,99 +8,122 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-export const profileSections = {
+// Define profile sections and their completion criteria
+const profileSections = {
   basicInfo: {
     name: "Add your Organisation Information",
     fields: ["name", "organizationType", "description", "industry", "phone", "website"],
     minRequired: 3,
-    checkFunction: (company: Company) => {
-      const requiredFields = ["name", "organizationType", "description", "industry", "phone", "website"];
-      const filledFields = requiredFields.filter(field => company[field as keyof Company]);
-      return filledFields.length >= 3;
-    }
   },
   leadership: {
     name: "Add your Leadership Team",
     fields: ["directors"],
     minRequired: 1,
-    checkFunction: (company: Company) => (company.directors && company.directors.length > 0)
   },
   socialMedia: {
     name: "Enhance your Digital Presence",
     fields: ["linkedin", "facebook", "instagram", "twitter", "tiktok", "youtube"],
     minRequired: 1,
-    checkFunction: (company: Company) => {
-      return !!(company.linkedin || company.facebook || company.instagram || 
-             (company as any).twitter || company.tiktok || company.youtube);
-    }
   },
   esg: {
     name: "Add your Sustainability & Diversity Credentials",
-    fields: ["isCarbonNeutral", "isFemaleOwned", "isLGBTOwned", "isVeteranBusiness", "isSmallBusiness", 
-             "isMinorityOwned", "isDbsChecked", "isIso14001", "isSocialValueBusiness", 
-             "isDisabilityOwned", "isBCorpCertified", "isLivingWageEmployer"],
+    fields: ["isCarbonNeutral", "isFemaleOwned", "isLGBTOwned", "isVeteranBusiness", 
+             "isSmallBusiness", "isMinorityOwned", "isDbsChecked", "isIso14001", 
+             "isSocialValueBusiness", "isDisabilityOwned", "isBCorpCertified", 
+             "isLivingWageEmployer"],
     minRequired: 1,
-    checkFunction: (company: Company) => {
-      return !!((company as any).isCarbonNeutral || (company as any).isFemaleOwned || 
-              (company as any).isLGBTOwned || (company as any).isVeteranBusiness || 
-              (company as any).isSmallBusiness || (company as any).isMinorityOwned || 
-              (company as any).isDbsChecked || (company as any).isIso14001 || 
-              (company as any).isSocialValueBusiness || (company as any).isDisabilityOwned || 
-              (company as any).isBCorpCertified || (company as any).isLivingWageEmployer);
-    }
   },
   images: {
     name: "Add your Visual Portfolio",
     fields: ["images"],
     minRequired: 1,
-    checkFunction: (_company: Company, imageCount?: number) => (imageCount && imageCount > 0) || false
   },
   sicCodes: {
     name: "Industry Classification",
     fields: ["sicCodes"],
     minRequired: 1,
-    checkFunction: (company: Company) => (company.sicCodes && company.sicCodes.length > 0)
   }
 };
 
-export type SectionCompletionStatus = {
-  [key: string]: boolean;
-};
+// Type for section completion status
+export type SectionCompletionStatus = Record<string, boolean>;
 
 interface ProfileProgressBarProps {
   company: Company;
-  imageCount?: number;
+  imageCount: number;
   showTooltip?: boolean;
-  sectionCompletionStatus?: SectionCompletionStatus;
 }
 
-export const calculateCompletionPercentage = (
-  company: Company, 
-  imageCount = 0,
-  sectionCompletionStatus?: SectionCompletionStatus
-): { percentage: number; completionStatus: SectionCompletionStatus } => {
-  // Define total sections
-  const totalSections = Object.keys(profileSections).length;
+// Calculate if a section is complete based on company data
+function isSectionComplete(company: Company, imageCount: number, sectionKey: string): boolean {
+  const section = profileSections[sectionKey as keyof typeof profileSections];
   
-  // Initialize completion status
-  const completionStatus: SectionCompletionStatus = sectionCompletionStatus || {};
-  
-  // Check each section
-  for (const [key, section] of Object.entries(profileSections)) {
-    completionStatus[key] = section.checkFunction(company, imageCount);
+  if (sectionKey === "images") {
+    return imageCount > 0;
   }
   
-  // Count complete sections
-  const completedSections = Object.values(completionStatus).filter(Boolean).length;
+  if (sectionKey === "leadership") {
+    return Boolean(company.directors && company.directors.length > 0);
+  }
   
-  // Calculate percentage (rounded to nearest whole number)
-  const percentage = Math.round((completedSections / totalSections) * 100);
+  if (sectionKey === "sicCodes") {
+    return Boolean(company.sicCodes && company.sicCodes.length > 0);
+  }
   
-  return { percentage, completionStatus };
-};
+  // For basic info, social media, and ESG, count the filled fields
+  let filledCount = 0;
+  for (const field of section.fields) {
+    // Social media fields
+    if (sectionKey === "socialMedia") {
+      if (company[field as keyof Company]) {
+        filledCount++;
+      }
+    }
+    // ESG fields (all booleans)
+    else if (sectionKey === "esg") {
+      if (company[field as keyof Company] === true) {
+        filledCount++;
+      }
+    }
+    // Basic info fields
+    else if (sectionKey === "basicInfo") {
+      if (company[field as keyof Company]) {
+        filledCount++;
+      }
+    }
+  }
+  
+  return filledCount >= section.minRequired;
+}
 
-export function ProfileProgressBar({ company, imageCount = 0, showTooltip = true, sectionCompletionStatus }: ProfileProgressBarProps) {
-  const { percentage, completionStatus } = calculateCompletionPercentage(company, imageCount, sectionCompletionStatus);
+// Calculate the profile completion percentage
+function calculateCompletion(company: Company, imageCount: number): {
+  percentage: number;
+  statuses: SectionCompletionStatus;
+} {
+  const statuses: SectionCompletionStatus = {};
+  let completedCount = 0;
+  const totalSections = Object.keys(profileSections).length;
+  
+  // Check each section
+  for (const sectionKey of Object.keys(profileSections)) {
+    const isComplete = isSectionComplete(company, imageCount, sectionKey);
+    statuses[sectionKey] = isComplete;
+    if (isComplete) completedCount++;
+  }
+  
+  const percentage = Math.round((completedCount / totalSections) * 100);
+  
+  return { percentage, statuses };
+}
+
+// Progress bar component
+export function ProfileProgressBar({ 
+  company, 
+  imageCount, 
+  showTooltip = true 
+}: ProfileProgressBarProps) {
+  const { percentage, statuses } = calculateCompletion(company, imageCount);
   
   return (
     <div className="w-full space-y-2">
@@ -120,8 +143,8 @@ export function ProfileProgressBar({ company, imageCount = 0, showTooltip = true
                     <ul className="space-y-1 text-sm">
                       {Object.entries(profileSections).map(([key, section]) => (
                         <li key={key} className="flex items-center gap-2">
-                          <span className={`h-2 w-2 rounded-full ${completionStatus[key] ? 'bg-green-500' : 'bg-gray-300'}`} />
-                          <span className={completionStatus[key] ? 'text-green-700' : 'text-gray-600'}>
+                          <span className={`h-2 w-2 rounded-full ${statuses[key] ? 'bg-green-500' : 'bg-gray-300'}`} />
+                          <span className={statuses[key] ? 'text-green-700' : 'text-gray-600'}>
                             {section.name}
                           </span>
                         </li>
@@ -140,16 +163,7 @@ export function ProfileProgressBar({ company, imageCount = 0, showTooltip = true
         <span className="text-sm text-muted-foreground">{percentage}% Complete</span>
       </div>
       
-      <Progress value={percentage} className="h-2" 
-        // Apply gradient color based on percentage
-        style={{
-          background: 'linear-gradient(to right, #eaeaea, #eaeaea)',
-          backgroundSize: '100%',
-          backgroundPosition: 'left',
-          backgroundRepeat: 'no-repeat',
-          '--tw-gradient-stops': 'var(--tw-gradient-from), var(--tw-gradient-to)'
-        }}
-      />
+      <Progress value={percentage} className="h-2" />
     </div>
   );
 }

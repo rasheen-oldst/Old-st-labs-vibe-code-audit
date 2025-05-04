@@ -85,6 +85,9 @@ export default function CompanyProfile() {
     staleTime: 0, // Always treat data as stale to ensure fresh data
   });
   
+  // Get company image count
+  const imageCount = useCompanyImagesCount(company?.id);
+  
   // Mutation to update company if uniqueId is missing
   const updateCompanyIdMutation = useMutation({
     mutationFn: async () => {
@@ -483,8 +486,7 @@ export default function CompanyProfile() {
     );
   }
   
-  // Get image count for profile completion
-  const imageCount = useCompanyImagesCount(company?.id);
+  // Image count already defined above
   
   return (
     <div className="w-full space-y-6">
