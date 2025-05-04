@@ -89,7 +89,9 @@ export const companies = pgTable("companies", {
   isDbsChecked: boolean("is_dbs_checked").default(false),
   isIso14001: boolean("is_iso_14001").default(false),
   isDisabilityOwned: boolean("is_disability_owned").default(false),
-  isSocialValueBusiness: boolean("is_social_value_business").default(false)
+  isSocialValueBusiness: boolean("is_social_value_business").default(false),
+  isBCorpCertified: boolean("is_b_corp_certified").default(false),
+  isLivingWageEmployer: boolean("is_living_wage_employer").default(false)
 });
 
 export const insertCompanySchema = createInsertSchema(companies).pick({
@@ -131,6 +133,8 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   isIso14001: true,
   isDisabilityOwned: true,
   isSocialValueBusiness: true,
+  isBCorpCertified: true,
+  isLivingWageEmployer: true,
 });
 
 // Document model
