@@ -750,7 +750,7 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Building2 className="h-5 w-5" />
-                    Organisation Information
+                    Add your Organisation Information
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandOrgInfo ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
