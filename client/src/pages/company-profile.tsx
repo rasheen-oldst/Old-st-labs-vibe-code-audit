@@ -108,44 +108,6 @@ export default function CompanyProfile() {
     }
   }, [company]);
   
-  // Logo preview state
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  
-  // Section expansion states
-  const [expandOrgInfo, setExpandOrgInfo] = useState<boolean>(false);
-  const [expandSocialMedia, setExpandSocialMedia] = useState<boolean>(false);
-  const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
-  const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
-  const [expandESG, setExpandESG] = useState<boolean>(false);
-  const [expandImageGallery, setExpandImageGallery] = useState<boolean>(false);
-  
-  // Share link state and handlers
-  const [showShareLink, setShowShareLink] = useState<boolean>(false);
-  const [copied, setCopied] = useState<boolean>(false);
-  
-  const handleCopyLink = () => {
-    if (company?.uniqueId) {
-      const publicProfileUrl = `${window.location.origin}/public/companies/${company.uniqueId}`;
-      navigator.clipboard.writeText(publicProfileUrl)
-        .then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-          toast({
-            title: "Link copied!",
-            description: "Public profile link copied to clipboard"
-          });
-        })
-        .catch(error => {
-          console.error("Failed to copy link: ", error);
-          toast({
-            title: "Failed to copy link",
-            description: "Please try again",
-            variant: "destructive"
-          });
-        });
-    }
-  };
-  
   // Set up form
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
@@ -185,6 +147,121 @@ export default function CompanyProfile() {
       isSocialValueBusiness: false,
     },
   });
+  
+  // Logo preview state
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  
+  // Section expansion states
+  const [expandOrgInfo, setExpandOrgInfo] = useState<boolean>(false);
+  const [expandSocialMedia, setExpandSocialMedia] = useState<boolean>(false);
+  const [expandSicCodes, setExpandSicCodes] = useState<boolean>(false);
+  const [expandDirectors, setExpandDirectors] = useState<boolean>(false);
+  const [expandESG, setExpandESG] = useState<boolean>(false);
+  const [expandImageGallery, setExpandImageGallery] = useState<boolean>(false);
+  
+  // Companies House SIC code fetching
+  const [fetchingSicCodes, setFetchingSicCodes] = useState<boolean>(false);
+  
+  // Share link state and handlers
+  const [showShareLink, setShowShareLink] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  
+  // Check if user has permission to edit
+  const canEdit = user?.role === "administrator" || user?.role === "user";
+  
+  // Function to fetch SIC codes from Companies House
+  const fetchSicCodesFromCompaniesHouse = useCallback(async () => {
+    try {
+      // Get the company number from the form
+      const companyNumber = form.getValues("companyNumber");
+      
+      if (!companyNumber) {
+        toast({
+          title: "Company Number Required",
+          description: "Please enter a valid UK company registration number first.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setFetchingSicCodes(true);
+      
+      // Clean the company number (remove any spaces or special characters)
+      const cleanCompanyNumber = companyNumber.replace(/[^0-9a-zA-Z]/g, "");
+      
+      // Call our Companies House API endpoint
+      const response = await fetch(`/api/companies-house/${cleanCompanyNumber}`);
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          toast({
+            title: "Company Not Found",
+            description: "The company registration number could not be found in the Companies House database.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "API Error",
+            description: "Failed to fetch SIC codes from Companies House. Please try again later.",
+            variant: "destructive",
+          });
+        }
+        return;
+      }
+      
+      const data = await response.json();
+      
+      // If no SIC codes returned
+      if (!data.sicCodes || data.sicCodes.length === 0) {
+        toast({
+          title: "No SIC Codes Found",
+          description: "This company has no SIC codes registered with Companies House.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Update the form with the new SIC codes
+      form.setValue("sicCodes", data.sicCodes);
+      
+      toast({
+        title: "SIC Codes Retrieved",
+        description: `Successfully fetched ${data.sicCodes.length} SIC code(s) for ${data.companyName}.`,
+      });
+    } catch (error) {
+      console.error("Error fetching SIC codes:", error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while fetching SIC codes.",
+        variant: "destructive",
+      });
+    } finally {
+      setFetchingSicCodes(false);
+    }
+  }, [form, toast]);
+
+  const handleCopyLink = () => {
+    if (company?.uniqueId) {
+      const publicProfileUrl = `${window.location.origin}/public/companies/${company.uniqueId}`;
+      navigator.clipboard.writeText(publicProfileUrl)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+          toast({
+            title: "Link copied!",
+            description: "Public profile link copied to clipboard"
+          });
+        })
+        .catch(error => {
+          console.error("Failed to copy link: ", error);
+          toast({
+            title: "Failed to copy link",
+            description: "Please try again",
+            variant: "destructive"
+          });
+        });
+    }
+  };
   
   // Watch organization type to conditionally render fields
   const organizationType = form.watch("organizationType");
@@ -355,80 +432,6 @@ export default function CompanyProfile() {
     form.setValue("sicCodes", newCodes);
   };
   
-  // Companies House SIC code fetching
-  const [fetchingSicCodes, setFetchingSicCodes] = useState<boolean>(false);
-  
-  // Function to fetch SIC codes from Companies House
-  const fetchSicCodesFromCompaniesHouse = useCallback(async () => {
-    try {
-      // Get the company number from the form
-      const companyNumber = form.getValues("companyNumber");
-      
-      if (!companyNumber) {
-        toast({
-          title: "Company Number Required",
-          description: "Please enter a valid UK company registration number first.",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      setFetchingSicCodes(true);
-      
-      // Clean the company number (remove any spaces or special characters)
-      const cleanCompanyNumber = companyNumber.replace(/[^0-9a-zA-Z]/g, "");
-      
-      // Call our Companies House API endpoint
-      const response = await fetch(`/api/companies-house/${cleanCompanyNumber}`);
-      
-      if (!response.ok) {
-        if (response.status === 404) {
-          toast({
-            title: "Company Not Found",
-            description: "The company registration number could not be found in the Companies House database.",
-            variant: "destructive",
-          });
-        } else {
-          toast({
-            title: "API Error",
-            description: "Failed to fetch SIC codes from Companies House. Please try again later.",
-            variant: "destructive",
-          });
-        }
-        return;
-      }
-      
-      const data = await response.json();
-      
-      // If no SIC codes returned
-      if (!data.sicCodes || data.sicCodes.length === 0) {
-        toast({
-          title: "No SIC Codes Found",
-          description: "This company has no SIC codes registered with Companies House.",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      // Update the form with the new SIC codes
-      form.setValue("sicCodes", data.sicCodes);
-      
-      toast({
-        title: "SIC Codes Retrieved",
-        description: `Successfully fetched ${data.sicCodes.length} SIC code(s) for ${data.companyName}.`,
-      });
-    } catch (error) {
-      console.error("Error fetching SIC codes:", error);
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred while fetching SIC codes.",
-        variant: "destructive",
-      });
-    } finally {
-      setFetchingSicCodes(false);
-    }
-  }, [form, toast]);
-  
   // Function to add director
   const addDirector = () => {
     const currentDirectors = form.getValues("directors") || [];
@@ -454,9 +457,6 @@ export default function CompanyProfile() {
   function onSubmit(data: CompanyFormValues) {
     updateCompany.mutate(data);
   }
-  
-  // Check if user has permission to edit
-  const canEdit = user?.role === "administrator" || user?.role === "user";
   
   if (isLoading) {
     return (
@@ -690,6 +690,21 @@ export default function CompanyProfile() {
               </div>
             )}
             
+            {/* SIC Codes (show if available) */}
+            {Array.isArray(company.sicCodes) && company.sicCodes.length > 0 && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium text-neutral-500">SIC Codes</h4>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {company.sicCodes.map((code, idx) => (
+                    <Badge key={idx} variant="outline" className="flex items-center gap-1 py-1">
+                      <FileCode className="h-3 w-3 text-muted-foreground" />
+                      <span>{code}</span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            
             {/* ESG Criteria (show if any are selected) */}
             {((company as any).isCarbonNeutral || 
               (company as any).isFemaleOwned || 
@@ -713,11 +728,11 @@ export default function CompanyProfile() {
                   {(company as any).isSmallBusiness && <Badge variant="outline" className="bg-yellow-50">Small Business</Badge>}
                   {(company as any).isMinorityOwned && <Badge variant="outline" className="bg-orange-50">Minority Owned</Badge>}
                   {(company as any).isDisabilityOwned && <Badge variant="outline" className="bg-amber-50">Disability Owned</Badge>}
-                  {(company as any).isDbsChecked && <Badge variant="outline" className="bg-gray-50">DBS Checked</Badge>}
-                  {(company as any).isIso14001 && <Badge variant="outline" className="bg-teal-50">ISO 14001</Badge>}
-                  {(company as any).isSocialValueBusiness && <Badge variant="outline" className="bg-indigo-50">Social Value</Badge>}
-                  {(company as any).isBCorpCertified && <Badge variant="outline" className="bg-cyan-50">B Corp Certified</Badge>}
-                  {(company as any).isLivingWageEmployer && <Badge variant="outline" className="bg-lime-50">Living Wage Employer</Badge>}
+                  {(company as any).isDbsChecked && <Badge variant="outline" className="bg-cyan-50">DBS Checked</Badge>}
+                  {(company as any).isIso14001 && <Badge variant="outline" className="bg-emerald-50">ISO 14001 Certified</Badge>}
+                  {(company as any).isSocialValueBusiness && <Badge variant="outline" className="bg-indigo-50">Social Value Enterprise</Badge>}
+                  {(company as any).isBCorpCertified && <Badge variant="outline" className="bg-violet-50">B Corp Certified</Badge>}
+                  {(company as any).isLivingWageEmployer && <Badge variant="outline" className="bg-rose-50">Living Wage Employer</Badge>}
                 </div>
               </div>
             )}
@@ -725,309 +740,289 @@ export default function CompanyProfile() {
         </Card>
       )}
       
-      <div className="w-full space-y-3">
-        {/* Main Organization Info Card */}
-        <Card className="w-full mb-3">
-          <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
-            <div>
-              <CardTitle className="flex items-center text-base mb-0">
-                <Building2 className="mr-2 h-5 w-5" />
-                <span>Add your Organisation Information</span>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Enter the key information about your organisation here. This helps our AI tools give you the best results.
-              </CardDescription>
-            </div>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={() => setExpandOrgInfo(!expandOrgInfo)}
-              type="button"
-              className="h-7 w-7"
-            >
-              {expandOrgInfo ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4">
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-                {expandOrgInfo && (
-                  <div className="space-y-4">
-                    {/* Organization Logo */}
-                    <div className="flex items-center space-x-3 mb-2">
-                      <Avatar className="h-12 w-12 flex-shrink-0">
-                        <AvatarImage src={logoPreview || company?.logo || ""} alt={company?.name || "Organisation Logo"} />
-                        <AvatarFallback className="text-base">
-                          {company?.name?.substring(0, 2).toUpperCase() || "ORG"}
-                        </AvatarFallback>
-                      </Avatar>
-                      
-                      {canEdit && (
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          size="sm" 
-                          className="h-8 text-xs"
-                          onClick={() => document.getElementById('logo-upload')?.click()}
-                        >
-                          <Upload className="mr-1 h-3 w-3" />
-                          {company?.logo ? "Change Logo" : "Upload Logo"}
-                          <input
-                            id="logo-upload"
-                            type="file"
-                            className="hidden"
-                            accept=".jpg,.jpeg,.png,.webp"
-                            onChange={handleLogoChange}
-                            disabled={!canEdit}
-                          />
-                        </Button>
+      {/* Editable Organisation Profile Form */}
+      {canEdit && (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            {/* Organisation Information Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandOrgInfo(!expandOrgInfo)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Building2 className="h-5 w-5" />
+                    Organisation Information
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandOrgInfo ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Basic information about your organisation
+                </CardDescription>
+              </CardHeader>
+              
+              {expandOrgInfo && (
+                <CardContent className="space-y-4">
+                  {/* Organisation Name */}
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Organisation Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Acme Corporation" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Organisation Type */}
+                  <FormField
+                    control={form.control}
+                    name="organizationType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Organisation Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select organisation type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Limited Company">Limited Company</SelectItem>
+                            <SelectItem value="Sole Trader">Sole Trader</SelectItem>
+                            <SelectItem value="Partnership">Partnership</SelectItem>
+                            <SelectItem value="LLP">Limited Liability Partnership (LLP)</SelectItem>
+                            <SelectItem value="Charity">Charity or Non-profit</SelectItem>
+                            <SelectItem value="Public Limited Company">Public Limited Company (PLC)</SelectItem>
+                            <SelectItem value="Government">Government Organisation</SelectItem>
+                            <SelectItem value="Educational">Educational Institution</SelectItem>
+                            <SelectItem value="Other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Company Registration Number (only for corporate entities) */}
+                  {(organizationType === "Limited Company" || 
+                   organizationType === "LLP" || 
+                   organizationType === "Public Limited Company") && (
+                    <FormField
+                      control={form.control}
+                      name="companyNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Company Registration Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 12345678" {...field} />
+                          </FormControl>
+                          <FormDescription>
+                            {field.value && ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(form.getValues("country") || "") && (
+                              <Alert className="mt-2">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertTitle>UK Companies House Integration</AlertTitle>
+                                <AlertDescription className="flex flex-col">
+                                  <p>We can fetch your SIC codes directly from Companies House.</p>
+                                  <Button 
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-2 w-full"
+                                    onClick={fetchSicCodesFromCompaniesHouse}
+                                    disabled={fetchingSicCodes}
+                                  >
+                                    {fetchingSicCodes ? (
+                                      <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Fetching...
+                                      </>
+                                    ) : (
+                                      "Fetch SIC Codes"
+                                    )}
+                                  </Button>
+                                </AlertDescription>
+                              </Alert>
+                            )}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
                       )}
-                    </div>
-                    
-                    {/* Two-column grid layout for form fields */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
-                      {/* Organization Name */}
-                      <FormField
-                        control={form.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Organization Name</FormLabel>
-                            <FormControl>
-                              <Input 
-                                className="h-8 text-sm" 
-                                placeholder="Your organization name" 
-                                {...field} 
-                                disabled={!canEdit} 
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs" />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      {/* Organization Type */}
-                      <FormField
-                        control={form.control}
-                        name="organizationType"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Organization Type</FormLabel>
-                            <Select
-                              disabled={!canEdit}
-                              onValueChange={field.onChange}
-                              value={field.value}
-                              defaultValue={field.value}
-                            >
-                              <FormControl>
-                                <SelectTrigger className="h-8 text-sm">
-                                  <SelectValue placeholder="Select organization type" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="Sole trader">Sole trader</SelectItem>
-                                <SelectItem value="Limited Company">Limited Company</SelectItem>
-                                <SelectItem value="Charity">Charity</SelectItem>
-                                <SelectItem value="Community Interest Company">Community Interest Company</SelectItem>
-                                <SelectItem value="Housing Association">Housing Association</SelectItem>
-                                <SelectItem value="NHS Trust">NHS Trust</SelectItem>
-                                <SelectItem value="Local Authority">Local Authority</SelectItem>
-                                <SelectItem value="School">School</SelectItem>
-                                <SelectItem value="Academy">Academy</SelectItem>
-                                <SelectItem value="University">University</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <FormMessage className="text-xs" />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      {/* Industry */}
-                      <FormField
-                        control={form.control}
-                        name="industry"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Industry</FormLabel>
-                            <FormControl>
-                              <Input 
-                                className="h-8 text-sm" 
-                                placeholder="e.g. Construction, Technology" 
-                                {...field} 
-                                disabled={!canEdit} 
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs" />
-                          </FormItem>
-                        )}
-                      />
-                      
+                    />
+                  )}
+                  
+                  {/* Industry */}
+                  <FormField
+                    control={form.control}
+                    name="industry"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Industry</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select industry" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Agriculture">Agriculture & Farming</SelectItem>
+                            <SelectItem value="Construction">Construction & Engineering</SelectItem>
+                            <SelectItem value="Education">Education</SelectItem>
+                            <SelectItem value="Energy">Energy & Utilities</SelectItem>
+                            <SelectItem value="Financial Services">Financial Services</SelectItem>
+                            <SelectItem value="Food & Beverage">Food & Beverage</SelectItem>
+                            <SelectItem value="Healthcare">Healthcare & Pharmaceuticals</SelectItem>
+                            <SelectItem value="Hospitality">Hospitality & Tourism</SelectItem>
+                            <SelectItem value="IT">Information Technology</SelectItem>
+                            <SelectItem value="Legal Services">Legal Services</SelectItem>
+                            <SelectItem value="Manufacturing">Manufacturing</SelectItem>
+                            <SelectItem value="Media">Media & Entertainment</SelectItem>
+                            <SelectItem value="Professional Services">Professional Services</SelectItem>
+                            <SelectItem value="Real Estate">Real Estate</SelectItem>
+                            <SelectItem value="Retail">Retail & Consumer Goods</SelectItem>
+                            <SelectItem value="Software development">Software Development</SelectItem>
+                            <SelectItem value="Telecommunications">Telecommunications</SelectItem>
+                            <SelectItem value="Transportation">Transportation & Logistics</SelectItem>
+                            <SelectItem value="Other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Description */}
+                  <FormField
+                    control={form.control}
+                    name="description"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Organisation Description</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="Describe your organisation..."
+                            className="min-h-[120px]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          This will appear on your public profile
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Contact Information */}
+                  <div>
+                    <h3 className="text-md font-medium mb-4">Contact Information</h3>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       {/* Website */}
                       <FormField
                         control={form.control}
                         name="website"
                         render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Website</FormLabel>
+                          <FormItem>
+                            <FormLabel>Website</FormLabel>
                             <FormControl>
-                              <Input 
-                                className="h-8 text-sm" 
-                                placeholder="https://yourcompany.com" 
-                                {...field} 
-                                disabled={!canEdit} 
-                              />
+                              <div className="flex">
+                                <Globe className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                                <Input placeholder="e.g. https://www.example.com" {...field} />
+                              </div>
                             </FormControl>
-                            <FormMessage className="text-xs" />
+                            <FormMessage />
                           </FormItem>
                         )}
                       />
                       
-                      {/* Phone Number */}
+                      {/* Phone */}
                       <FormField
                         control={form.control}
                         name="phone"
                         render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Phone Number</FormLabel>
+                          <FormItem>
+                            <FormLabel>Phone</FormLabel>
                             <FormControl>
-                              <Input 
-                                className="h-8 text-sm" 
-                                placeholder="+1 (555) 123-4567" 
-                                {...field} 
-                                disabled={!canEdit} 
-                              />
+                              <div className="flex">
+                                <Phone className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                                <Input placeholder="e.g. +44 123 456 7890" {...field} />
+                              </div>
                             </FormControl>
-                            <FormMessage className="text-xs" />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      {/* Company Number */}
-                      <FormField
-                        control={form.control}
-                        name="companyNumber"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-xs">Company Number</FormLabel>
-                            <FormControl>
-                              <Input 
-                                className="h-8 text-sm" 
-                                placeholder="e.g. 12345678" 
-                                {...field} 
-                                value={field.value || ""}
-                                disabled={!canEdit} 
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs" />
+                            <FormMessage />
                           </FormItem>
                         )}
                       />
                     </div>
-                    
-                    {/* Organization Description - Full width */}
-                    <FormField
-                      control={form.control}
-                      name="description"
-                      render={({ field }) => (
-                        <FormItem className="space-y-1">
-                          <FormLabel className="text-xs">Description</FormLabel>
-                          <FormControl>
-                            <Textarea 
-                              className="text-sm min-h-[80px]"
-                              placeholder="Brief description of your organization" 
-                              {...field} 
-                              disabled={!canEdit} 
-                            />
-                          </FormControl>
-                          <FormMessage className="text-xs" />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    {/* Address Fields Section */}
-                    <div className="mt-6 pt-4 border-t border-gray-100">
-                      <h3 className="font-medium text-sm mb-3">Address Information</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
-                        {/* Street Address */}
-                        <FormField
-                          control={form.control}
-                          name="address"
-                          render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-xs">Street Address</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  className="h-8 text-sm"
-                                  placeholder="123 Business St." 
-                                  {...field} 
-                                  disabled={!canEdit} 
-                                />
-                              </FormControl>
-                              <FormMessage className="text-xs" />
-                            </FormItem>
-                          )}
-                        />
-                        
+                  </div>
+                  
+                  {/* Address Information */}
+                  <div>
+                    <h3 className="text-md font-medium mb-4">Address</h3>
+                    <div className="space-y-4">
+                      {/* Street Address */}
+                      <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Street Address</FormLabel>
+                            <FormControl>
+                              <div className="flex">
+                                <MapPin className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                                <Input placeholder="e.g. 123 Business Street" {...field} />
+                              </div>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                         {/* City */}
                         <FormField
                           control={form.control}
                           name="city"
                           render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-xs">City</FormLabel>
+                            <FormItem>
+                              <FormLabel>City</FormLabel>
                               <FormControl>
-                                <Input 
-                                  className="h-8 text-sm"
-                                  placeholder="City" 
-                                  {...field} 
-                                  disabled={!canEdit} 
-                                />
+                                <Input placeholder="e.g. London" {...field} />
                               </FormControl>
-                              <FormMessage className="text-xs" />
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
                         
-                        {/* State/Province */}
+                        {/* State/Province/County */}
                         <FormField
                           control={form.control}
                           name="state"
                           render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-xs">State/Province</FormLabel>
+                            <FormItem>
+                              <FormLabel>County/State</FormLabel>
                               <FormControl>
-                                <Input 
-                                  className="h-8 text-sm"
-                                  placeholder="State or Province" 
-                                  {...field} 
-                                  disabled={!canEdit} 
-                                />
+                                <Input placeholder="e.g. Greater London" {...field} />
                               </FormControl>
-                              <FormMessage className="text-xs" />
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
                         
-                        {/* Postal Code */}
+                        {/* Postal/Zip Code */}
                         <FormField
                           control={form.control}
                           name="zipCode"
                           render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-xs">Postal/ZIP Code</FormLabel>
+                            <FormItem>
+                              <FormLabel>Postal/Zip Code</FormLabel>
                               <FormControl>
-                                <Input 
-                                  className="h-8 text-sm"
-                                  placeholder="Postal Code" 
-                                  {...field} 
-                                  disabled={!canEdit} 
-                                />
+                                <Input placeholder="e.g. EC1A 1AA" {...field} />
                               </FormControl>
-                              <FormMessage className="text-xs" />
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
@@ -1037,108 +1032,122 @@ export default function CompanyProfile() {
                           control={form.control}
                           name="country"
                           render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-xs">Country</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  className="h-8 text-sm"
-                                  placeholder="Country" 
-                                  {...field} 
-                                  disabled={!canEdit} 
-                                />
-                              </FormControl>
-                              <FormMessage className="text-xs" />
+                            <FormItem>
+                              <FormLabel>Country</FormLabel>
+                              <Select 
+                                onValueChange={field.onChange} 
+                                defaultValue={field.value || ""}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select country" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="United Kingdom">United Kingdom</SelectItem>
+                                  <SelectItem value="United States">United States</SelectItem>
+                                  <SelectItem value="Canada">Canada</SelectItem>
+                                  <SelectItem value="Australia">Australia</SelectItem>
+                                  <SelectItem value="Germany">Germany</SelectItem>
+                                  <SelectItem value="France">France</SelectItem>
+                                  <SelectItem value="Ireland">Ireland</SelectItem>
+                                  <SelectItem value="Netherlands">Netherlands</SelectItem>
+                                  <SelectItem value="Spain">Spain</SelectItem>
+                                  <SelectItem value="Italy">Italy</SelectItem>
+                                  {/* Add more countries as needed */}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
                       </div>
                     </div>
                   </div>
-                )}
-                
-                {/* Save Button */}
-                {expandOrgInfo && canEdit && (
-                  <Button 
-                    type="submit" 
-                    className="w-full mt-6"
-                    disabled={updateCompany.isPending}
-                  >
-                    {updateCompany.isPending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      "Save Changes"
-                    )}
-                  </Button>
-                )}
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-        
-        {/* Social Media Card */}
-        <Card className="w-full mb-3">
-          <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
-            <div>
-              <CardTitle className="flex items-center text-base mb-0">
-                <Globe className="mr-2 h-5 w-5" />
-                <span>Add your Social Media Profiles</span>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Your social media profiles help your business be discoverable, and help your Buybill AI agents with contextual information for your organisation
-              </CardDescription>
-            </div>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={() => setExpandSocialMedia(!expandSocialMedia)}
-              type="button"
-              className="h-7 w-7"
-            >
-              {expandSocialMedia ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
+                  
+                  {/* Organisation Logo */}
+                  <div>
+                    <h3 className="text-md font-medium mb-4">Organisation Logo</h3>
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-20 w-20">
+                        <AvatarImage src={logoPreview || company?.logo || ""} alt="Logo Preview" />
+                        <AvatarFallback className="text-xl">
+                          {company?.name?.substring(0, 2).toUpperCase() || "ORG"}
+                        </AvatarFallback>
+                      </Avatar>
+                      
+                      <div className="space-y-2">
+                        <FormLabel htmlFor="logo-upload" className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80">
+                          <Upload className="h-4 w-4" />
+                          Upload Logo
+                        </FormLabel>
+                        <input 
+                          id="logo-upload"
+                          type="file"
+                          accept="image/jpeg,image/png,image/jpg,image/webp"
+                          className="hidden"
+                          onChange={handleLogoChange}
+                        />
+                        <FormDescription>
+                          Upload a square image, max 5MB (JPG, PNG, WEBP)
+                        </FormDescription>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
               )}
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4">
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-                {expandSocialMedia && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3">
+            </Card>
+            
+            {/* Social Media Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandSocialMedia(!expandSocialMedia)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Globe className="h-5 w-5" />
+                    Social Media
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandSocialMedia ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Connect your organisation's social media profiles
+                </CardDescription>
+              </CardHeader>
+              
+              {expandSocialMedia && (
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* LinkedIn */}
                     <FormField
                       control={form.control}
                       name="linkedin"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <Linkedin className="mr-2 h-4 w-4" />
-                            LinkedIn
-                          </FormLabel>
+                          <FormLabel>LinkedIn</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://linkedin.com/company/yourcompany" {...field} disabled={!canEdit} />
+                            <div className="flex">
+                              <Linkedin className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://www.linkedin.com/company/..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
                     
-                    {/* Twitter/X */}
+                    {/* Twitter */}
                     <FormField
                       control={form.control}
                       name="twitter"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <Twitter className="mr-2 h-4 w-4" />
-                            Twitter (X)
-                          </FormLabel>
+                          <FormLabel>Twitter/X</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://twitter.com/yourcompany" {...field} disabled={!canEdit} />
+                            <div className="flex">
+                              <Twitter className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://twitter.com/..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1151,12 +1160,12 @@ export default function CompanyProfile() {
                       name="facebook"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <Facebook className="mr-2 h-4 w-4" />
-                            Facebook
-                          </FormLabel>
+                          <FormLabel>Facebook</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://facebook.com/yourcompany" {...field} disabled={!canEdit} />
+                            <div className="flex">
+                              <Facebook className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://www.facebook.com/..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1169,12 +1178,12 @@ export default function CompanyProfile() {
                       name="instagram"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <Instagram className="mr-2 h-4 w-4" />
-                            Instagram
-                          </FormLabel>
+                          <FormLabel>Instagram</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://instagram.com/yourcompany" {...field} disabled={!canEdit} />
+                            <div className="flex">
+                              <Instagram className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://www.instagram.com/..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1187,12 +1196,12 @@ export default function CompanyProfile() {
                       name="tiktok"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <SiTiktok className="mr-2 h-4 w-4" />
-                            TikTok
-                          </FormLabel>
+                          <FormLabel>TikTok</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://tiktok.com/@yourcompany" {...field} disabled={!canEdit} />
+                            <div className="flex">
+                              <SiTiktok className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://www.tiktok.com/@..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1205,123 +1214,164 @@ export default function CompanyProfile() {
                       name="youtube"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center">
-                            <YoutubeIcon className="mr-2 h-4 w-4" />
-                            YouTube
-                          </FormLabel>
+                          <FormLabel>YouTube</FormLabel>
                           <FormControl>
-                            <Input placeholder="https://youtube.com/@yourcompany" {...field} value={field.value || ""} disabled={!canEdit} />
+                            <div className="flex">
+                              <YoutubeIcon className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
+                              <Input placeholder="https://www.youtube.com/..." {...field} />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
                   </div>
-                )}
-                
-                {/* Save Button */}
-                {expandSocialMedia && canEdit && (
-                  <Button 
-                    type="submit" 
-                    className="w-full mt-6"
-                    disabled={updateCompany.isPending}
-                  >
-                    {updateCompany.isPending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      "Save Changes"
-                    )}
-                  </Button>
-                )}
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-      </div>
-      
-      {/* Limited Company Specific Fields */}
-      {organizationType === "Limited Company" && (
-        <div className="w-full space-y-3">
-          
-          {/* Directors Card */}
-          <Card className="w-full mb-3">
-            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base mb-0">
-                  <Users className="mr-2 h-5 w-5" />
-                  <span>Add your Organisation Directors</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Your Organisation Director details are important for your business credibility
-                </CardDescription>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setExpandDirectors(!expandDirectors)}
-                type="button"
-                className="h-7 w-7"
-              >
-                {expandDirectors ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </CardHeader>
+                </CardContent>
+              )}
+            </Card>
             
-            {expandDirectors && (
-              <CardContent className="p-4">
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    {(form.getValues("directors") || []).map((director, index) => (
-                      <div key={index} className="space-y-4 p-4 border rounded-lg">
-                        <div className="flex justify-between items-center">
-                          <h4 className="text-sm font-medium">Director {index + 1}</h4>
-                          {canEdit && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeDirector(index)}
-                              className="h-8 w-8"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                        
+            {/* SIC Codes Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandSicCodes(!expandSicCodes)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <FileCode className="h-5 w-5" />
+                    SIC Codes
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandSicCodes ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Standard Industrial Classification codes for your organisation
+                </CardDescription>
+              </CardHeader>
+              
+              {expandSicCodes && (
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <FormDescription>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex items-center gap-1 cursor-help">
+                              <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                              <span>What are SIC codes?</span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm">
+                            <p>
+                              Standard Industrial Classification (SIC) codes are used to classify business establishments by their primary type of economic activity. These codes help governments, regulators, and other organisations gather and analyse business data.
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </FormDescription>
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addSicCode}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add SIC Code
+                    </Button>
+                  </div>
+                  
+                  {(form.getValues("sicCodes") || []).map((code, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <FormField
+                        control={form.control}
+                        name={`sicCodes.${index}`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input 
+                                placeholder="e.g. 62020 - Computer consultancy activities" 
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeSicCode(index)}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              )}
+            </Card>
+            
+            {/* Directors Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandDirectors(!expandDirectors)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Company Directors
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandDirectors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Information about your company directors
+                </CardDescription>
+              </CardHeader>
+              
+              {expandDirectors && (
+                <CardContent className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addDirector}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Director
+                    </Button>
+                  </div>
+                  
+                  {(form.getValues("directors") || []).map((director, index) => (
+                    <div key={index} className="border rounded-lg p-4 space-y-3">
+                      <div className="flex justify-between items-center">
+                        <h4 className="font-medium">Director {index + 1}</h4>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeDirector(index)}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Name */}
                         <FormField
                           control={form.control}
                           name={`directors.${index}.name`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Full Name</FormLabel>
+                              <FormLabel>Name</FormLabel>
                               <FormControl>
-                                <Input placeholder="John Smith" {...field} disabled={!canEdit} />
+                                <Input placeholder="Director's full name" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
                         
-                        <FormField
-                          control={form.control}
-                          name={`directors.${index}.email`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Email Address</FormLabel>
-                              <FormControl>
-                                <Input placeholder="john.smith@example.com" {...field} disabled={!canEdit} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
+                        {/* Position */}
                         <FormField
                           control={form.control}
                           name={`directors.${index}.position`}
@@ -1329,527 +1379,343 @@ export default function CompanyProfile() {
                             <FormItem>
                               <FormLabel>Position</FormLabel>
                               <FormControl>
-                                <Input placeholder="CEO, CFO, Director, etc." {...field} disabled={!canEdit} />
+                                <Input placeholder="e.g. CEO, CFO" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* Email */}
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.email`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Email</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Contact email" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
                       </div>
-                    ))}
-                    
-                    {canEdit && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="mt-2"
-                        onClick={() => addDirector()}
-                      >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Director
-                      </Button>
-                    )}
-                    
-                    {canEdit && (
-                      <Button 
-                        type="submit" 
-                        className="w-full mt-6"
-                        disabled={updateCompany.isPending}
-                      >
-                        {updateCompany.isPending ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Saving...
-                          </>
-                        ) : (
-                          "Save Changes"
-                        )}
-                      </Button>
-                    )}
-                  </form>
-                </Form>
-              </CardContent>
-            )}
-            
-            {/* No content shown when directors section is collapsed */}
-          </Card>
-
-          {/* ESG Criteria Card */}
-          <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base mb-1">
-                  <Leaf className="mr-2 h-5 w-5" />
-                  <span>Add your Environmental, Social and Governance details</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Select your key ESG information to help your organisation stand out
-                </CardDescription>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setExpandESG(!expandESG)}
-                type="button"
-                className="h-7 w-7"
-              >
-                {expandESG ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </CardHeader>
-            {expandESG && (
-              <CardContent className="p-4">
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="isCarbonNeutral"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Carbon Neutral</FormLabel>
-                              <FormDescription>
-                                Organization has achieved carbon neutrality
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isFemaleOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Female Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by women
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isMinorityOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Minority Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by ethnic minorities
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isVeteranOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Veteran Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by veterans
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isDisabilityOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Disability Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by people with disabilities
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isLGBTOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>LGBT Owned Business</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by LGBT individuals
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isSmallBusiness"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Small Business</FormLabel>
-                              <FormDescription>
-                                Qualifies as a small business under local regulations
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isDbsChecked"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>DBS Checked</FormLabel>
-                              <FormDescription>
-                                Staff have completed Disclosure and Barring Service checks
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isBCorpCertified"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>B Corp Certified</FormLabel>
-                              <FormDescription>
-                                Certified as meeting B Corporation standards
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isLivingWageEmployer"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Living Wage Employer</FormLabel>
-                              <FormDescription>
-                                Committed to paying employees a living wage
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isSocialValueBusiness"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Social Value Business</FormLabel>
-                              <FormDescription>
-                                Business directly contributes to social value initiatives
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
                     </div>
+                  ))}
+                </CardContent>
+              )}
+            </Card>
+            
+            {/* ESG Section (Environmental, Social, Governance) */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandESG(!expandESG)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Leaf className="h-5 w-5" />
+                    ESG Criteria
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandESG ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Environmental, Social, and Governance information
+                </CardDescription>
+              </CardHeader>
+              
+              {expandESG && (
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {/* Carbon Neutral */}
+                    <FormField
+                      control={form.control}
+                      name="isCarbonNeutral"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Carbon Neutral
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Organisation has a net zero carbon footprint
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
                     
-                    {canEdit && (
-                      <Button 
-                        type="submit" 
-                        className="w-full mt-6"
-                        disabled={updateCompany.isPending}
-                      >
-                        {updateCompany.isPending ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Saving...
-                          </>
-                        ) : (
-                          "Save Changes"
-                        )}
-                      </Button>
-                    )}
-                  </form>
-                </Form>
-              </CardContent>
-            )}
-          </Card>
-          
-          {/* Organisation Image Gallery */}
-          <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base mb-1">
-                  <ImageIcon className="mr-2 h-5 w-5" />
-                  <span>Add your Organisation Images to your Gallery</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Add key images to help customers understand what your organisation is about. These images will be visible in your Buybill public profile
+                    {/* Female Owned */}
+                    <FormField
+                      control={form.control}
+                      name="isFemaleOwned"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Female Owned
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              51% or more owned by woman/women
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* LGBT Owned */}
+                    <FormField
+                      control={form.control}
+                      name="isLGBTOwned"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              LGBT Owned
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              51% or more owned by LGBT person(s)
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* Veteran Business */}
+                    <FormField
+                      control={form.control}
+                      name="isVeteranBusiness"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Veteran Owned
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              51% or more owned by veteran(s)
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* Small Business */}
+                    <FormField
+                      control={form.control}
+                      name="isSmallBusiness"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Small Business
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Meets small business criteria (varies by country)
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* Minority Owned */}
+                    <FormField
+                      control={form.control}
+                      name="isMinorityOwned"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Minority Owned
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              51% or more owned by ethnic minority person(s)
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* DBS Checked */}
+                    <FormField
+                      control={form.control}
+                      name="isDbsChecked"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              DBS Checked
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Staff have Disclosure and Barring Service checks
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* ISO 14001 */}
+                    <FormField
+                      control={form.control}
+                      name="isIso14001"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              ISO 14001 Certified
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Environmental management system certification
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {/* Social Value Enterprise */}
+                    <FormField
+                      control={form.control}
+                      name="isSocialValueBusiness"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="text-sm font-medium">
+                              Social Value Enterprise
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Business focused on delivering social value
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </CardContent>
+              )}
+            </Card>
+            
+            {/* Image Gallery Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandImageGallery(!expandImageGallery)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <ImageIcon className="h-5 w-5" />
+                    Image Gallery
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandImageGallery ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Add images showcasing your organisation
                 </CardDescription>
-              </div>
+              </CardHeader>
+              
+              {expandImageGallery && (
+                <CardContent>
+                  {company && (
+                    <Tabs defaultValue="gallery" className="w-full">
+                      <TabsList className="mb-4">
+                        <TabsTrigger value="gallery">Gallery</TabsTrigger>
+                        <TabsTrigger value="upload">Upload</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="gallery">
+                        <ImageGallery companyId={company.id} />
+                      </TabsContent>
+                      <TabsContent value="upload">
+                        <CompanyImageForm companyId={company.id} onSuccess={() => {
+                          // After successful upload, show a message
+                          toast({
+                            title: "Image uploaded",
+                            description: "Your image has been successfully uploaded.",
+                          });
+                        }} />
+                      </TabsContent>
+                    </Tabs>
+                  )}
+                </CardContent>
+              )}
+            </Card>
+            
+            {/* Form submission buttons */}
+            <div className="flex justify-end gap-4 mt-6">
               <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setExpandImageGallery(!expandImageGallery)}
-                type="button"
-                className="h-7 w-7"
+                type="button" 
+                variant="outline"
+                onClick={() => form.reset()}
               >
-                {expandImageGallery ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
+                <X className="h-4 w-4 mr-2" />
+                Reset
+              </Button>
+              <Button type="submit" disabled={updateCompany.isPending}>
+                {updateCompany.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Save Changes
+                  </>
                 )}
               </Button>
-            </CardHeader>
-            {expandImageGallery && (
-              <CardContent className="p-4">
-                <Tabs defaultValue="gallery" className="w-full">
-                  <TabsList className="mb-4">
-                    <TabsTrigger value="gallery">Image Gallery</TabsTrigger>
-                    {canEdit && <TabsTrigger value="upload">Upload Images</TabsTrigger>}
-                  </TabsList>
-                  <TabsContent value="gallery">
-                    <ImageGallery companyId={user?.companyId || 0} />
-                  </TabsContent>
-                  {canEdit && (
-                    <TabsContent value="upload">
-                      <CompanyImageForm 
-                        onSuccess={() => {}} 
-                        maxImages={10}
-                        currentCount={0}
-                      />
-                    </TabsContent>
-                  )}
-                </Tabs>
-              </CardContent>
-            )}
-          </Card>
-          
-          {/* SIC Codes Card - Moved to bottom */}
-          <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
-              <div>
-                <CardTitle className="flex items-center text-base mb-1">
-                  <FileCode className="mr-2 h-5 w-5" />
-                  <span>Add your SIC Codes</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Standard Industrial Classification codes help define your business activities
-                </CardDescription>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setExpandSicCodes(!expandSicCodes)}
-                type="button"
-                className="h-7 w-7"
-              >
-                {expandSicCodes ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </CardHeader>
-            <CardContent className="p-4">
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  {expandSicCodes && (
-                    <>
-                      {/* Alert message for UK companies */}
-                      {canEdit && form.watch("country") && 
-                        ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(form.watch("country")) && 
-                        form.watch("companyNumber") && (
-                        <Alert className="mb-4">
-                          <AlertCircle className="h-4 w-4" />
-                          <AlertTitle>UK Company Detected</AlertTitle>
-                          <AlertDescription>
-                            SIC codes can be automatically retrieved from Companies House.
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="mt-2 w-full"
-                              onClick={fetchSicCodesFromCompaniesHouse}
-                              disabled={fetchingSicCodes}
-                            >
-                              {fetchingSicCodes ? (
-                                <>
-                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                  Fetching...
-                                </>
-                              ) : (
-                                "Fetch SIC Codes"
-                              )}
-                            </Button>
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                      
-                      {(form.getValues("sicCodes") || []).map((code, index) => (
-                        <div key={index} className="flex items-center gap-2">
-                          <FormField
-                            control={form.control}
-                            name={`sicCodes.${index}`}
-                            render={({ field }) => (
-                              <FormItem className="flex-1">
-                                <FormControl>
-                                  <Input 
-                                    placeholder="e.g. 62020 - Computer consultancy activities" 
-                                    {...field} 
-                                    disabled={!canEdit} 
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          {canEdit && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeSicCode(index)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                      
-                      {canEdit && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="mt-2"
-                          onClick={() => addSicCode()}
-                        >
-                          <Plus className="mr-2 h-4 w-4" />
-                          Add SIC Code
-                        </Button>
-                      )}
-                    </>
-                  )}
-                  
-                  {/* Save Button */}
-                  {expandSicCodes && canEdit && (
-                    <Button 
-                      type="submit" 
-                      className="w-full mt-6"
-                      disabled={updateCompany.isPending}
-                    >
-                      {updateCompany.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
-                  )}
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </form>
+        </Form>
       )}
     </div>
   );

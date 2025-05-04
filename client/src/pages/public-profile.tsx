@@ -288,7 +288,7 @@ export default function PublicProfilePage() {
                   <div>
                     <h3 className="text-lg font-medium mb-2">SIC Codes</h3>
                     <ul className="list-disc list-inside text-muted-foreground">
-                      {company.sicCodes.map((code, index) => (
+                      {company.sicCodes.map((code: string, index: number) => (
                         <li key={index} className="mb-1">{code}</li>
                       ))}
                     </ul>
