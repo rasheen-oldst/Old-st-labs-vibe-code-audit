@@ -428,6 +428,7 @@ export const insertContractAnalysisSchema = createInsertSchema(contractAnalyses)
   keyIssues: true,
   recommendations: true,
   jurisdiction: true,
+  provider: true,
   createdBy: true,
 });
 

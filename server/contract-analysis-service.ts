@@ -268,6 +268,7 @@ async function performContractAnalysis(
       keyIssues: keyIssues,
       recommendations: recommendations,
       jurisdiction: jurisdiction,
+      provider: provider,
       createdBy: userId
     };
 
