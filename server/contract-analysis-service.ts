@@ -7,32 +7,51 @@ import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 
-// Check if the API key is available
+// Service providers
+export enum ContractAnalysisProvider {
+  XAI = "xai",
+  OPENAI = "openai"
+}
+
+// Check if the API keys are available
 if (!process.env.XAI_API_KEY) {
   console.error("XAI_API_KEY environment variable is not set");
 }
 
-// Initialize the OpenAI client with xAI's API
-const openai = new OpenAI({ 
+if (!process.env.OPENAI_API_KEY) {
+  console.error("OPENAI_API_KEY environment variable is not set");
+}
+
+// Initialize both API clients
+const xaiClient = new OpenAI({ 
   baseURL: "https://api.x.ai/v1", 
   apiKey: process.env.XAI_API_KEY 
 });
 
-// Default model to use
-const DEFAULT_MODEL = "grok-2-1212"; // Large context window, text-only model
+const openaiClient = new OpenAI({ 
+  apiKey: process.env.OPENAI_API_KEY 
+});
+
+// Default models to use
+const XAI_MODEL = "grok-2-1212"; // Large context window, text-only model
+const OPENAI_MODEL = "gpt-4o"; // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 
 /**
  * Analyze a contract document for legal issues and risks
  */
 export async function analyzeContract(
   contractId: number,
-  userId: number
+  userId: number,
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.XAI
 ): Promise<InsertContractAnalysis | null> {
   try {
-    // Validate the API key is available
-    if (!process.env.XAI_API_KEY) {
+    // Validate the API key is available based on the selected provider
+    if (provider === ContractAnalysisProvider.XAI && !process.env.XAI_API_KEY) {
       console.error("XAI_API_KEY environment variable is not set");
-      throw new Error("API key missing");
+      throw new Error("XAI API key missing");
+    } else if (provider === ContractAnalysisProvider.OPENAI && !process.env.OPENAI_API_KEY) {
+      console.error("OPENAI_API_KEY environment variable is not set");
+      throw new Error("OpenAI API key missing");
     }
 
     // Get the contract from storage
@@ -148,7 +167,8 @@ export async function analyzeContract(
     const analysisResult = await performContractAnalysis(
       contractContent, 
       contract, 
-      userId
+      userId,
+      provider
     );
 
     return analysisResult;
@@ -167,7 +187,8 @@ export async function analyzeContract(
 async function performContractAnalysis(
   contractContent: string,
   contract: Contract,
-  userId: number
+  userId: number,
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.XAI
 ): Promise<InsertContractAnalysis> {
   try {
     // Truncate content if it's too long (to avoid token limits)
@@ -202,9 +223,23 @@ async function performContractAnalysis(
     
     Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles, not specific legal expertise in ${jurisdiction} jurisdiction.`;
 
-    // Call the xAI API
-    const completion = await openai.chat.completions.create({
-      model: DEFAULT_MODEL,
+    // Select the appropriate client and model based on the provider
+    let client: OpenAI;
+    let model: string;
+    
+    if (provider === ContractAnalysisProvider.OPENAI) {
+      client = openaiClient;
+      model = OPENAI_MODEL;
+      console.log("Using OpenAI for contract analysis");
+    } else {
+      client = xaiClient;
+      model = XAI_MODEL;
+      console.log("Using xAI for contract analysis");
+    }
+
+    // Call the appropriate AI API
+    const completion = await client.chat.completions.create({
+      model: model,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: truncatedContent }

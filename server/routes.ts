@@ -1908,7 +1908,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Perform AI analysis using analyzeContract service
       try {
-        const analysisData = await analyzeContract(contractId, req.user!.id);
+        // Get the provider from the query params or default to xAI
+        const provider = req.query.provider === 'openai' 
+          ? ContractAnalysisProvider.OPENAI 
+          : ContractAnalysisProvider.XAI;
+        
+        console.log(`Using provider: ${provider} for contract analysis`);
+        
+        const analysisData = await analyzeContract(contractId, req.user!.id, provider);
         
         if (!analysisData) {
           return res.status(500).json({ message: "Failed to analyze contract" });
