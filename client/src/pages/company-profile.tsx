@@ -756,17 +756,17 @@ export default function CompanyProfile() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Organisation Information Section */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandOrgInfo(!expandOrgInfo)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandOrgInfo(!expandOrgInfo)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <Building2 className="h-5 w-5" />
                     Add your Organisation Information
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandOrgInfo ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandOrgInfo ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Enter your organisation's key information. Complete this section to help customers find and verify your business.
                 </CardDescription>
               </CardHeader>
@@ -1085,17 +1085,17 @@ export default function CompanyProfile() {
             
             {/* Directors Section - moved directly below Organization Information */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandDirectors(!expandDirectors)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandDirectors(!expandDirectors)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <Users className="h-5 w-5" />
                     Add your Leadership Team
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandDirectors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandDirectors ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Add your key team members to build trust with potential partners and customers
                 </CardDescription>
               </CardHeader>
@@ -1182,17 +1182,17 @@ export default function CompanyProfile() {
             
             {/* Social Media Section */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandSocialMedia(!expandSocialMedia)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandSocialMedia(!expandSocialMedia)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <Globe className="h-5 w-5" />
                     Enhance your Digital Presence
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandSocialMedia ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandSocialMedia ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Connect your social media profiles to showcase your brand's online presence and community engagement
                 </CardDescription>
               </CardHeader>
@@ -1314,17 +1314,17 @@ export default function CompanyProfile() {
             
             {/* ESG Section (Environmental, Social, Governance) */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandESG(!expandESG)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandESG(!expandESG)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <Leaf className="h-5 w-5" />
                     Add your Sustainability & Diversity Credentials
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandESG ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandESG ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Highlight your ESG commitments to attract partners with shared values and meet supplier requirements
                 </CardDescription>
               </CardHeader>
@@ -1554,17 +1554,17 @@ export default function CompanyProfile() {
             
             {/* Image Gallery Section */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandImageGallery(!expandImageGallery)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandImageGallery(!expandImageGallery)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <ImageIcon className="h-5 w-5" />
                     Add your Visual Portfolio
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandImageGallery ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandImageGallery ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Showcase your products, facilities and team to build credibility with potential partners
                 </CardDescription>
               </CardHeader>
@@ -1597,17 +1597,17 @@ export default function CompanyProfile() {
             
             {/* SIC Codes Section */}
             <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandSicCodes(!expandSicCodes)}>
+              <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandSicCodes(!expandSicCodes)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
                     <FileCode className="h-5 w-5" />
                     Industry Classification (SIC Codes)
                   </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandSicCodes ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
+                    {expandSicCodes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-sm mt-1">
                   Add your SIC codes to help customers understand your business activities and find relevant suppliers
                 </CardDescription>
               </CardHeader>
