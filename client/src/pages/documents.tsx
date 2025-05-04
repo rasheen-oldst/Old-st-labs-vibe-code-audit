@@ -727,11 +727,13 @@ export default function Documents() {
                                                 <p>Version: ${doc.version}</p>
                                                 <p>Status: ${doc.status}</p>
                                                 ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                                <p>Created By: ${doc.creatorName || "System"}</p>
                                               </div>
                                             </div>
                                             <div class="prose prose-lg max-w-none">
                                               ${formatDocumentContent(doc.content)}
                                             </div>
+                                            <!-- Document approval section will be included in the content itself -->
                                           </body>
                                         </html>
                                       `);
