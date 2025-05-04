@@ -1,12 +1,5 @@
 import { Company } from "@shared/schema";
-import { Progress } from "@/components/ui/progress";
-import { HelpCircle } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import {
   hasBasicInfo,
   hasLeadership,
@@ -21,73 +14,80 @@ import {
 interface ProfileProgressBarProps {
   company: Company;
   imageCount: number;
-  showTooltip?: boolean;
 }
 
-// Simple progress bar component
-export function ProfileProgressBar({ 
-  company, 
-  imageCount, 
-  showTooltip = true 
-}: ProfileProgressBarProps) {
-  // Calculate percentage
+// Segmented progress bar component
+export function ProfileProgressBar({ company, imageCount }: ProfileProgressBarProps) {
+  // Calculate percentage and check if complete
   const percentage = calculatePercentage(company, imageCount);
   
+  // If profile is complete, don't show the progress bar
+  if (percentage === 100) {
+    return null;
+  }
+  
+  // Define the sections for the progress bar
+  const sections = [
+    { 
+      name: "Organisation Information", 
+      complete: hasBasicInfo(company)
+    },
+    { 
+      name: "Leadership Team", 
+      complete: hasLeadership(company)
+    },
+    { 
+      name: "Digital Presence", 
+      complete: hasSocialMedia(company)
+    },
+    { 
+      name: "Sustainability & Diversity", 
+      complete: hasESG(company)
+    },
+    { 
+      name: "Visual Portfolio", 
+      complete: imageCount > 0
+    },
+    { 
+      name: "Industry Classification", 
+      complete: hasSICCodes(company)
+    }
+  ];
+  
   return (
-    <div className="w-full space-y-2">
+    <div className="w-full space-y-3 mb-6 p-4 border rounded-md bg-gray-50">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-medium">Profile Completion: {percentage}%</h3>
-          
-          {showTooltip && (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger>
-                  <HelpCircle className="h-4 w-4 text-muted-foreground cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent side="right" className="w-80">
-                  <div className="space-y-2">
-                    <p className="font-medium">Profile Sections:</p>
-                    <ul className="space-y-1 text-sm">
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${hasBasicInfo(company) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Add your Organisation Information</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${hasLeadership(company) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Add your Leadership Team</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${hasSocialMedia(company) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Enhance your Digital Presence</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${hasESG(company) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Add your Sustainability & Diversity Credentials</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${imageCount > 0 ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Add your Visual Portfolio</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${hasSICCodes(company) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        <span>Industry Classification</span>
-                      </li>
-                    </ul>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Complete all sections for a fully optimized profile.
-                    </p>
-                  </div>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-        </div>
-        
+        <h3 className="text-sm font-medium">Profile Completion: {percentage}%</h3>
         <span className="text-sm text-muted-foreground">{percentage}% Complete</span>
       </div>
       
-      <Progress value={percentage} className="h-2" />
+      {/* Segmented progress bar */}
+      <div className="flex w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
+        {sections.map((section, index) => (
+          <div 
+            key={index}
+            className={cn(
+              "h-full w-1/6",
+              section.complete ? "bg-green-500" : "bg-gray-300"
+            )}
+          />
+        ))}
+      </div>
+      
+      {/* Legend for the segments */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs mt-2">
+        {sections.map((section, index) => (
+          <div key={index} className="flex items-center gap-1.5">
+            <span className={cn(
+              "h-2 w-2 rounded-full flex-shrink-0",
+              section.complete ? "bg-green-500" : "bg-gray-300"
+            )} />
+            <span className={section.complete ? "text-green-700" : "text-gray-600"}>
+              {section.name}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
