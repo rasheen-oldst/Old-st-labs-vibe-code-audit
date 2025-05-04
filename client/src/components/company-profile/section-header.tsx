@@ -14,8 +14,8 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, tooltipText, className = "" }: SectionHeaderProps) {
   return (
-    <div className={`flex items-center mb-4 ${className}`}>
-      <h3 className="text-lg font-semibold">{title}</h3>
+    <div className={`inline-flex items-center ${className}`}>
+      <span className="text-lg font-semibold">{title}</span>
       
       {tooltipText && (
         <TooltipProvider>

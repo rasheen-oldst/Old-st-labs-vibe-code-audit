@@ -773,13 +773,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandOrgInfo(!expandOrgInfo)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <Building2 className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Add your Organisation Information" 
-                      tooltipText={getTooltipText("organizationInfo")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Add your Organisation Information" 
+                        tooltipText={getTooltipText("organizationInfo")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandOrgInfo ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1106,13 +1108,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandDirectors(!expandDirectors)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <Users className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Add your Leadership Team" 
-                      tooltipText={getTooltipText("leadership")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Add your Leadership Team" 
+                        tooltipText={getTooltipText("leadership")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandDirectors ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1207,13 +1211,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandSocialMedia(!expandSocialMedia)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <Globe className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Enhance your Digital Presence" 
-                      tooltipText={getTooltipText("socialMedia")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Enhance your Digital Presence" 
+                        tooltipText={getTooltipText("socialMedia")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandSocialMedia ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1714,30 +1720,7 @@ export default function CompanyProfile() {
               )}
             </Card>
             
-            {/* Form submission buttons */}
-            <div className="flex justify-end gap-4 mt-6">
-              <Button 
-                type="button" 
-                variant="outline"
-                onClick={() => form.reset()}
-              >
-                <X className="h-4 w-4 mr-2" />
-                Reset
-              </Button>
-              <Button type="submit" disabled={updateCompany.isPending}>
-                {updateCompany.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    Save Changes
-                  </>
-                )}
-              </Button>
-            </div>
+            {/* Form submission UI removed */}
           </form>
         </Form>
       )}
