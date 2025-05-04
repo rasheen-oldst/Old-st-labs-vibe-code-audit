@@ -1083,6 +1083,103 @@ export default function CompanyProfile() {
               )}
             </Card>
             
+            {/* Directors Section - moved directly below Organization Information */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandDirectors(!expandDirectors)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Add your Leadership Team
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandDirectors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Add your key team members to build trust with potential partners and customers
+                </CardDescription>
+              </CardHeader>
+              
+              {expandDirectors && (
+                <CardContent className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addDirector}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Director
+                    </Button>
+                  </div>
+                  
+                  {(form.getValues("directors") || []).map((director, index) => (
+                    <div key={index} className="border rounded-lg p-4 space-y-3">
+                      <div className="flex justify-between items-center">
+                        <h4 className="font-medium">Director {index + 1}</h4>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeDirector(index)}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Name */}
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.name`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Director's full name" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* Position */}
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.position`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Position</FormLabel>
+                              <FormControl>
+                                <Input placeholder="e.g. CEO, CFO" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        {/* Email */}
+                        <FormField
+                          control={form.control}
+                          name={`directors.${index}.email`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Email</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Contact email" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              )}
+            </Card>
+            
             {/* Social Media Section */}
             <Card>
               <CardHeader className="cursor-pointer" onClick={() => setExpandSocialMedia(!expandSocialMedia)}>
@@ -1215,111 +1312,13 @@ export default function CompanyProfile() {
               )}
             </Card>
             
-
-            {/* Directors Section */}
-            <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandDirectors(!expandDirectors)}>
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
-                    <Users className="h-5 w-5" />
-                    Leadership Team
-                  </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandDirectors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                  </Button>
-                </div>
-                <CardDescription>
-                  Add your key team members to build trust with potential partners and customers
-                </CardDescription>
-              </CardHeader>
-              
-              {expandDirectors && (
-                <CardContent className="space-y-4">
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addDirector}
-                    >
-                      <Plus className="h-4 w-4 mr-1" />
-                      Add Director
-                    </Button>
-                  </div>
-                  
-                  {(form.getValues("directors") || []).map((director, index) => (
-                    <div key={index} className="border rounded-lg p-4 space-y-3">
-                      <div className="flex justify-between items-center">
-                        <h4 className="font-medium">Director {index + 1}</h4>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeDirector(index)}
-                        >
-                          <Trash2 className="h-4 w-4 text-muted-foreground" />
-                        </Button>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* Name */}
-                        <FormField
-                          control={form.control}
-                          name={`directors.${index}.name`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Name</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Director's full name" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        {/* Position */}
-                        <FormField
-                          control={form.control}
-                          name={`directors.${index}.position`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Position</FormLabel>
-                              <FormControl>
-                                <Input placeholder="e.g. CEO, CFO" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        {/* Email */}
-                        <FormField
-                          control={form.control}
-                          name={`directors.${index}.email`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Email</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Contact email" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              )}
-            </Card>
-            
             {/* ESG Section (Environmental, Social, Governance) */}
             <Card>
               <CardHeader className="cursor-pointer" onClick={() => setExpandESG(!expandESG)}>
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Leaf className="h-5 w-5" />
-                    Sustainability & Diversity Credentials
+                    Add your Sustainability & Diversity Credentials
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandESG ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
@@ -1559,7 +1558,7 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <ImageIcon className="h-5 w-5" />
-                    Visual Portfolio
+                    Add your Visual Portfolio
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandImageGallery ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
