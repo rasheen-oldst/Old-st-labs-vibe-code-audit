@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { CompanyImage } from "@shared/schema";
 
+/**
+ * Hook to fetch and count images for a specific company
+ * @param companyId The company ID to fetch images for
+ * @returns The number of images associated with the company
+ */
 export function useCompanyImagesCount(companyId?: number) {
-  const { data: images = [] } = useQuery<CompanyImage[]>({
-    queryKey: ['/api/company-images'],
-    refetchOnWindowFocus: false,
+  const { data } = useQuery({
+    queryKey: companyId ? [`/api/company-images/${companyId}`] : null,
     enabled: !!companyId,
-    onError: () => {
-      console.error("Error fetching company images for count");
-    }
   });
-
-  return images?.length || 0;
+  
+  return data ? data.length : 0;
 }
