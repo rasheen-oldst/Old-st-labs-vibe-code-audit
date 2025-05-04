@@ -1,9 +1,8 @@
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowRight } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
 import { Company } from "@shared/schema";
-import { ProfileProgressBar } from "@/components/company-profile/progress-bar";
 
 interface ProfileCompletionAlertProps {
   company: Company;
@@ -11,27 +10,65 @@ interface ProfileCompletionAlertProps {
 }
 
 export function ProfileCompletionAlert({ company, imageCount }: ProfileCompletionAlertProps) {
+  const percentage = calculatePercentage(company, imageCount);
+  
+  // If profile is complete, don't show the alert
+  if (percentage === 100) {
+    return null;
+  }
+  
+  // Determine which sections need completion
+  const incompleteSection = getFirstIncompleteSection(company, imageCount);
+  
   return (
-    <Alert className="mb-8 border-blue-100 bg-blue-50">
-      <div className="flex gap-4">
-        <AlertCircle className="h-5 w-5 text-blue-500" />
-        <div className="w-full space-y-2">
-          <AlertTitle className="text-blue-700">Complete your organization profile</AlertTitle>
-          <AlertDescription className="text-neutral-700">
-            A complete profile helps establish trust with your suppliers and customers.
-          </AlertDescription>
-            
-          <div className="mt-3">
-            <ProfileProgressBar company={company} imageCount={imageCount} showTooltip={false} />
-          </div>
-            
-          <div className="flex justify-end mt-3">
-            <Button variant="outline" asChild>
-              <Link href="/company-profile">Complete Profile</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
+    <Alert className="mb-6 border-amber-300 bg-amber-50">
+      <AlertCircle className="h-5 w-5 text-amber-600" />
+      <AlertTitle className="text-amber-800 font-medium ml-2">Complete your organisation profile</AlertTitle>
+      <AlertDescription className="ml-7">
+        <p className="text-amber-700 mb-2">
+          Your profile is {percentage}% complete. 
+          {incompleteSection && (
+            <>
+              {" "}Next step: <span className="font-medium">{incompleteSection}</span>
+            </>
+          )}
+        </p>
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/company-profile" className="flex items-center gap-1 border-amber-400 text-amber-700 hover:text-amber-800 hover:bg-amber-100">
+            <span>Complete your profile</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
+      </AlertDescription>
     </Alert>
   );
+}
+
+// Helper to get the first incomplete section for guidance
+function getFirstIncompleteSection(company: Company, imageCount: number): string | null {
+  if (!hasBasicInfo(company)) {
+    return "Add your Organisation Information";
+  }
+  
+  if (!hasLeadership(company)) {
+    return "Add your Leadership Team";
+  }
+  
+  if (!hasSocialMedia(company)) {
+    return "Enhance your Digital Presence";
+  }
+  
+  if (!hasESG(company)) {
+    return "Add your Sustainability & Diversity Credentials";
+  }
+  
+  if (imageCount === 0) {
+    return "Add your Visual Portfolio";
+  }
+  
+  if (!hasSICCodes(company)) {
+    return "Industry Classification";
+  }
+  
+  return null;
 }
