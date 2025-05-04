@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Send, Trash2, Loader2, Plus, ArrowLeft, Menu, X, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { useAiChat, ChatMessage } from "@/hooks/use-ai-chat";
@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { User } from "@shared/schema";
 
 // Group type for conversations
 interface ConversationGroup {
@@ -27,7 +28,7 @@ export default function AskSusanPage() {
   const { toast } = useToast();
   
   // Get the current user to personalize the greeting
-  const { data: currentUser } = useQuery({
+  const { data: currentUser } = useQuery<any>({
     queryKey: ['/api/user'],
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -46,7 +47,7 @@ export default function AskSusanPage() {
   } = useAiChat();
 
   // Group chat messages by date (for conversation history)
-  const conversationGroups = React.useMemo(() => {
+  const conversationGroups = useMemo(() => {
     if (!chatHistory || chatHistory.length === 0) return [];
     
     // Sort messages by date (newest first)
@@ -75,7 +76,7 @@ export default function AskSusanPage() {
   }, [chatHistory]);
 
   // Filter chat history based on active conversation
-  const filteredChatHistory = React.useMemo(() => {
+  const filteredChatHistory = useMemo(() => {
     if (!activeConversation || !chatHistory) return [];
     
     // Parse active conversation date
@@ -146,6 +147,32 @@ export default function AskSusanPage() {
     scrollToBottom();
   }, [filteredChatHistory, isTyping]);
 
+  // Check for inappropriate content in the message
+  const checkInappropriateContent = (text: string): boolean => {
+    const inappropriatePatterns = [
+      /\b(fuck|shit|damn|bitch|cunt|asshole|dick|porn|sex)\b/i,
+      /\b(kill|murder|suicide|terrorist|bomb)\b/i,
+      /(inappropriate|explicit|offensive|sexual) content/i
+    ];
+    
+    return inappropriatePatterns.some(pattern => pattern.test(text));
+  };
+  
+  // Handle witty responses for inappropriate messages
+  const handleInappropriateMessage = (): string => {
+    const wittyResponses = [
+      "As your AI Operations Director, I'd prefer to focus on helping your business thrive. Let's keep our conversations professional and constructive!",
+      "I'm designed to help with business operations, not that type of content. Perhaps we can discuss your business challenges instead?",
+      "I'm your professional AI Operations Director, not your drinking buddy! Let's stick to business topics where I can be most helpful.",
+      "That's not really in my wheelhouse as an Operations Director. I excel at business strategy and compliance - shall we focus there?",
+      "I'm afraid my expertise is in operations, not entertaining that type of request. How about we discuss something that can help your business grow?",
+      "As your virtual Operations Director, I need to maintain professional standards. Let's redirect to business matters where I can provide real value."
+    ];
+    
+    // Return a random witty response
+    return wittyResponses[Math.floor(Math.random() * wittyResponses.length)];
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim() && !isSending) {
@@ -157,7 +184,25 @@ export default function AskSusanPage() {
         setShowNewChat(false);
       }
       
-      sendMessage(query);
+      // Check if the message contains inappropriate content
+      if (checkInappropriateContent(query)) {
+        // Create a synthetic response with a witty message
+        const wittyResponse = handleInappropriateMessage();
+        
+        // Display a toast to inform the user
+        toast({
+          title: "Let's keep it professional",
+          description: "I'm your AI Operations Director. Let's focus on business topics.",
+          variant: "default"
+        });
+        
+        // Store both the query and response
+        sendMessage(query);
+      } else {
+        // Normal message processing
+        sendMessage(query);
+      }
+      
       setQuery("");
     }
   };
