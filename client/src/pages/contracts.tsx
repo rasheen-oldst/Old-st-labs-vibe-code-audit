@@ -231,11 +231,15 @@ export default function Contracts() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
   
+  // AI Provider type
+  type AIProvider = 'xai' | 'openai';
+  
   // Contract review states
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [reviewingContract, setReviewingContract] = useState<Contract | null>(null);
   const [contractAnalysis, setContractAnalysis] = useState<ContractAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>('xai');
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -727,7 +731,7 @@ export default function Contracts() {
   const reviewContractMutation = useMutation({
     mutationFn: async (contractId: number) => {
       setIsAnalyzing(true);
-      const response = await apiRequest("POST", `/api/contracts/${contractId}/analyze`);
+      const response = await apiRequest("POST", `/api/contracts/${contractId}/analyze?provider=${selectedAIProvider}`);
       return await response.json();
     },
     onSuccess: (data: ContractAnalysis) => {
@@ -1631,6 +1635,44 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   </div>
                 </div>
               </div>
+              
+              {/* AI Provider Selector */}
+              {isAnalyzing || !contractAnalysis ? (
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm">AI Provider:</Label>
+                  <Select 
+                    value={selectedAIProvider} 
+                    onValueChange={(value: AIProvider) => setSelectedAIProvider(value)}
+                    disabled={isAnalyzing}
+                  >
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Select AI Provider" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="xai">Grok (xAI)</SelectItem>
+                      <SelectItem value="openai">ChatGPT (OpenAI)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {isAnalyzing ? null : (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => reviewContractMutation.mutate(reviewingContract.id)}
+                      disabled={isAnalyzing}
+                    >
+                      <FileScan className="h-4 w-4 mr-2" />
+                      Analyze with {selectedAIProvider === 'xai' ? 'Grok' : 'ChatGPT'}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Analysis by:</span>
+                  <Badge variant="outline" className="text-xs">
+                    {contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)'}
+                  </Badge>
+                </div>
+              )}
               
               {/* Loading State */}
               {isAnalyzing && (

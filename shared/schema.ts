@@ -415,6 +415,7 @@ export const contractAnalyses = pgTable("contract_analyses", {
   keyIssues: jsonb("key_issues").default([]), // Array of key issues identified
   recommendations: jsonb("recommendations").default([]), // Array of recommendations
   jurisdiction: text("jurisdiction"), // Identified jurisdiction of the contract
+  provider: text("provider").default("xai"), // AI provider used for analysis (xai or openai)
   createdAt: timestamp("created_at").defaultNow(),
   createdBy: integer("created_by").references(() => users.id),
 });
