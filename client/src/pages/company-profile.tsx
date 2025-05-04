@@ -698,7 +698,7 @@ export default function CompanyProfile() {
       
       <div className="w-full space-y-3">
         {/* Main Organization Info Card */}
-        <Card className="w-full">
+        <Card className="w-full mb-3">
           <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
             <div>
               <CardTitle className="flex items-center text-base mb-1">
@@ -1050,7 +1050,7 @@ export default function CompanyProfile() {
         </Card>
         
         {/* Social Media Card */}
-        <Card className="w-full">
+        <Card className="w-full mb-3">
           <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
             <div>
               <CardTitle className="flex items-center text-base mb-1">
@@ -1218,7 +1218,7 @@ export default function CompanyProfile() {
         <div className="w-full space-y-3">
           
           {/* Directors Card */}
-          <Card className="w-full mb-6">
+          <Card className="w-full mb-3">
             <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
               <div>
                 <CardTitle className="flex items-center text-base mb-1">
