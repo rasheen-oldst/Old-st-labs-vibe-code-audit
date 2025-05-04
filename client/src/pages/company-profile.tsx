@@ -757,7 +757,7 @@ export default function CompanyProfile() {
                   </Button>
                 </div>
                 <CardDescription>
-                  Basic information about your organisation
+                  Enter your organisation's key information. Complete this section to help customers find and verify your business.
                 </CardDescription>
               </CardHeader>
               
@@ -1104,14 +1104,14 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Globe className="h-5 w-5" />
-                    Social Media
+                    Enhance your Digital Presence
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandSocialMedia ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                   </Button>
                 </div>
                 <CardDescription>
-                  Connect your organisation's social media profiles
+                  Connect your social media profiles to showcase your brand's online presence and community engagement
                 </CardDescription>
               </CardHeader>
               
@@ -1236,14 +1236,14 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <FileCode className="h-5 w-5" />
-                    SIC Codes
+                    Industry Classification (SIC Codes)
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandSicCodes ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                   </Button>
                 </div>
                 <CardDescription>
-                  Standard Industrial Classification codes for your organisation
+                  Add your SIC codes to help customers understand your business activities and find relevant suppliers
                 </CardDescription>
               </CardHeader>
               
@@ -1316,14 +1316,14 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Users className="h-5 w-5" />
-                    Company Directors
+                    Leadership Team
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandDirectors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                   </Button>
                 </div>
                 <CardDescription>
-                  Information about your company directors
+                  Add your key team members to build trust with potential partners and customers
                 </CardDescription>
               </CardHeader>
               
@@ -1413,14 +1413,14 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Leaf className="h-5 w-5" />
-                    ESG Criteria
+                    Sustainability & Diversity Credentials
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandESG ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                   </Button>
                 </div>
                 <CardDescription>
-                  Environmental, Social, and Governance information
+                  Highlight your ESG commitments to attract partners with shared values and meet supplier requirements
                 </CardDescription>
               </CardHeader>
               
@@ -1653,7 +1653,7 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <ImageIcon className="h-5 w-5" />
-                    Image Gallery
+                    Visual Portfolio
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button">
                     {expandImageGallery ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
