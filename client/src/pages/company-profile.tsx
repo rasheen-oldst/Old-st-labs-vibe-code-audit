@@ -170,17 +170,19 @@ export default function CompanyProfile() {
   const canEdit = user?.role === "administrator" || user?.role === "user";
   
   // Function to fetch SIC codes from Companies House
-  const fetchSicCodesFromCompaniesHouse = useCallback(async () => {
+  const fetchSicCodesFromCompaniesHouse = useCallback(async (showMessages = true) => {
     try {
       // Get the company number from the form
       const companyNumber = form.getValues("companyNumber");
       
       if (!companyNumber) {
-        toast({
-          title: "Company Number Required",
-          description: "Please enter a valid UK company registration number first.",
-          variant: "destructive",
-        });
+        if (showMessages) {
+          toast({
+            title: "Company Number Required",
+            description: "Please enter a valid UK company registration number first.",
+            variant: "destructive",
+          });
+        }
         return;
       }
       
@@ -193,18 +195,20 @@ export default function CompanyProfile() {
       const response = await fetch(`/api/companies-house/${cleanCompanyNumber}`);
       
       if (!response.ok) {
-        if (response.status === 404) {
-          toast({
-            title: "Company Not Found",
-            description: "The company registration number could not be found in the Companies House database.",
-            variant: "destructive",
-          });
-        } else {
-          toast({
-            title: "API Error",
-            description: "Failed to fetch SIC codes from Companies House. Please try again later.",
-            variant: "destructive",
-          });
+        if (showMessages) {
+          if (response.status === 404) {
+            toast({
+              title: "Company Not Found",
+              description: "The company registration number could not be found in the Companies House database.",
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "API Error",
+              description: "Failed to fetch SIC codes from Companies House. Please try again later.",
+              variant: "destructive",
+            });
+          }
         }
         return;
       }
@@ -213,28 +217,34 @@ export default function CompanyProfile() {
       
       // If no SIC codes returned
       if (!data.sicCodes || data.sicCodes.length === 0) {
-        toast({
-          title: "No SIC Codes Found",
-          description: "This company has no SIC codes registered with Companies House.",
-          variant: "destructive",
-        });
+        if (showMessages) {
+          toast({
+            title: "No SIC Codes Found",
+            description: "This company has no SIC codes registered with Companies House.",
+            variant: "destructive",
+          });
+        }
         return;
       }
       
       // Update the form with the new SIC codes
       form.setValue("sicCodes", data.sicCodes);
       
-      toast({
-        title: "SIC Codes Retrieved",
-        description: `Successfully fetched ${data.sicCodes.length} SIC code(s) for ${data.companyName}.`,
-      });
+      if (showMessages) {
+        toast({
+          title: "SIC Codes Retrieved",
+          description: `Successfully fetched ${data.sicCodes.length} SIC code(s) for ${data.companyName}.`,
+        });
+      }
     } catch (error) {
       console.error("Error fetching SIC codes:", error);
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred while fetching SIC codes.",
-        variant: "destructive",
-      });
+      if (showMessages) {
+        toast({
+          title: "Error",
+          description: "An unexpected error occurred while fetching SIC codes.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setFetchingSicCodes(false);
     }
@@ -350,7 +360,7 @@ export default function CompanyProfile() {
       // Only auto-fetch if no SIC codes are already present
       if (sicCodes.length === 0) {
         console.log("Auto-fetching SIC codes for UK company:", companyNumber);
-        fetchSicCodesFromCompaniesHouse();
+        fetchSicCodesFromCompaniesHouse(false); // Don't show messages for automatic fetch
       }
     }
   }, [form.watch("country"), form.watch("companyNumber"), canEdit, fetchingSicCodes, fetchSicCodesFromCompaniesHouse, form]);
@@ -1582,6 +1592,86 @@ export default function CompanyProfile() {
                       </TabsContent>
                     </Tabs>
                   )}
+                </CardContent>
+              )}
+            </Card>
+            
+            {/* SIC Codes Section */}
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setExpandSicCodes(!expandSicCodes)}>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <FileCode className="h-5 w-5" />
+                    Industry Classification (SIC Codes)
+                  </CardTitle>
+                  <Button variant="ghost" size="icon" type="button">
+                    {expandSicCodes ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Add your SIC codes to help customers understand your business activities and find relevant suppliers
+                </CardDescription>
+              </CardHeader>
+              
+              {expandSicCodes && (
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <FormDescription>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex items-center gap-1 cursor-help">
+                              <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                              <span>What are SIC codes?</span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm">
+                            <p>
+                              Standard Industrial Classification (SIC) codes are used to classify business establishments by their primary type of economic activity. These codes help governments, regulators, and other organisations gather and analyse business data.
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </FormDescription>
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addSicCode}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add SIC Code
+                    </Button>
+                  </div>
+                  
+                  {(form.getValues("sicCodes") || []).map((code, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <FormField
+                        control={form.control}
+                        name={`sicCodes.${index}`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input 
+                                placeholder="e.g. 62020 - Computer consultancy activities" 
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeSicCode(index)}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+                  ))}
                 </CardContent>
               )}
             </Card>
