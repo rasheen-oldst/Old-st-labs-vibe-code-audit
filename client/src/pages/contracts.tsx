@@ -1636,23 +1636,24 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 </div>
               </div>
               
-              {/* AI Provider Selector */}
+              {/* Hidden AI Provider Selector */}
               {isAnalyzing || !contractAnalysis ? (
-                <div className="flex items-center gap-2">
-                  <Label className="text-sm">AI Provider:</Label>
-                  <Select 
-                    value={selectedAIProvider} 
-                    onValueChange={(value: AIProvider) => setSelectedAIProvider(value)}
-                    disabled={isAnalyzing}
-                  >
-                    <SelectTrigger className="w-[180px]">
-                      <SelectValue placeholder="Select AI Provider" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="xai">Grok (xAI)</SelectItem>
-                      <SelectItem value="openai">ChatGPT (OpenAI)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center justify-end">
+                  <div className="hidden">
+                    <Select 
+                      value={selectedAIProvider} 
+                      onValueChange={(value: AIProvider) => setSelectedAIProvider(value)}
+                      disabled={isAnalyzing}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Select AI Provider" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="xai">Grok (xAI)</SelectItem>
+                        <SelectItem value="openai">ChatGPT (OpenAI)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {isAnalyzing ? null : (
                     <Button 
                       variant="outline" 
@@ -1661,18 +1662,11 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                       disabled={isAnalyzing}
                     >
                       <FileScan className="h-4 w-4 mr-2" />
-                      Analyze with {selectedAIProvider === 'xai' ? 'Grok' : 'ChatGPT'}
+                      Analyze Contract
                     </Button>
                   )}
                 </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">Analysis by:</span>
-                  <Badge variant="outline" className="text-xs">
-                    {contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)'}
-                  </Badge>
-                </div>
-              )}
+              ) : null}
               
               {/* Loading State */}
               {isAnalyzing && (

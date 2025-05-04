@@ -215,11 +215,13 @@ async function performContractAnalysis(
     5. Termination conditions
     6. Any unusual or concerning terms
     
-    Format your response with these sections:
-    - Summary: A brief overview of the contract
-    - Risk Score: A number from 1-10 (1 being lowest risk, 10 being highest)
-    - Key Issues: A bullet list of the main legal concerns
-    - Recommendations: Specific advice to address the issues
+    Format your response with these sections using proper document styling (DO NOT use markdown hashes):
+    - SUMMARY: A brief overview of the contract
+    - RISK SCORE: A number from 1-10 (1 being lowest risk, 10 being highest)
+    - KEY ISSUES: A bullet list of the main legal concerns
+    - RECOMMENDATIONS: Specific advice to address the issues
+    
+    Use proper document formatting with clear section headers. Format section titles in ALL CAPS followed by a colon, then start the content on a new line. DO NOT use markdown hash symbols (###) for headers.
     
     Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles, not specific legal expertise in ${jurisdiction} jurisdiction.`;
 
