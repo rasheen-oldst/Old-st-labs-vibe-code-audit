@@ -753,7 +753,7 @@ export default function CompanyProfile() {
       {/* Editable Organisation Profile Form */}
       {canEdit && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Organisation Information Section */}
             <Card>
               <CardHeader className="cursor-pointer" onClick={() => setExpandOrgInfo(!expandOrgInfo)}>
