@@ -699,9 +699,9 @@ export default function CompanyProfile() {
       <div className="w-full space-y-3">
         {/* Main Organization Info Card */}
         <Card className="w-full mb-3">
-          <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+          <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
             <div>
-              <CardTitle className="flex items-center text-base mb-1">
+              <CardTitle className="flex items-center text-base mb-0">
                 <Building2 className="mr-2 h-5 w-5" />
                 <span>Add your Organisation Information</span>
               </CardTitle>
@@ -1051,9 +1051,9 @@ export default function CompanyProfile() {
         
         {/* Social Media Card */}
         <Card className="w-full mb-3">
-          <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+          <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
             <div>
-              <CardTitle className="flex items-center text-base mb-1">
+              <CardTitle className="flex items-center text-base mb-0">
                 <Globe className="mr-2 h-5 w-5" />
                 <span>Add your Social Media Profiles</span>
               </CardTitle>
@@ -1219,9 +1219,9 @@ export default function CompanyProfile() {
           
           {/* Directors Card */}
           <Card className="w-full mb-3">
-            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-1">
+                <CardTitle className="flex items-center text-base mb-0">
                   <Users className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Directors</span>
                 </CardTitle>
@@ -1347,10 +1347,10 @@ export default function CompanyProfile() {
           </Card>
 
           {/* ESG Criteria Card */}
-          <Card className="w-full mb-6">
-            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+          <Card className="w-full mb-3">
+            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-1">
+                <CardTitle className="flex items-center text-base mb-0">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Add your Environmental, Social and Governance details</span>
                 </CardTitle>
@@ -1533,10 +1533,10 @@ export default function CompanyProfile() {
           </Card>
           
           {/* Organisation Image Gallery */}
-          <Card className="w-full mt-6">
-            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+          <Card className="w-full mb-3">
+            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-1">
+                <CardTitle className="flex items-center text-base mb-0">
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Images to your Gallery</span>
                 </CardTitle>
@@ -1583,10 +1583,10 @@ export default function CompanyProfile() {
           </Card>
           
           {/* SIC Codes Card - Moved to bottom */}
-          <Card className="w-full">
-            <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
+          <Card className="w-full mb-3">
+            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-1">
+                <CardTitle className="flex items-center text-base mb-0">
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>Add your SIC Codes</span>
                 </CardTitle>
