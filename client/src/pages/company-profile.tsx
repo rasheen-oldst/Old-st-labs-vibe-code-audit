@@ -255,6 +255,29 @@ export default function CompanyProfile() {
     }
   }, [company, form]);
   
+  // Auto-fetch SIC codes when UK company with company number is detected
+  useEffect(() => {
+    const country = form.watch("country");
+    const companyNumber = form.watch("companyNumber");
+    
+    // Check if it's a UK company with a company number
+    if (
+      canEdit && 
+      country && 
+      ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(country) && 
+      companyNumber &&
+      !fetchingSicCodes // Prevent multiple concurrent fetches
+    ) {
+      const sicCodes = form.getValues("sicCodes") || [];
+      
+      // Only auto-fetch if no SIC codes are already present
+      if (sicCodes.length === 0) {
+        console.log("Auto-fetching SIC codes for UK company:", companyNumber);
+        fetchSicCodesFromCompaniesHouse();
+      }
+    }
+  }, [form.watch("country"), form.watch("companyNumber"), canEdit, fetchingSicCodes, fetchSicCodesFromCompaniesHouse, form]);
+  
   // Update company mutation
   const updateCompany = useMutation({
     mutationFn: async (data: CompanyFormValues) => {

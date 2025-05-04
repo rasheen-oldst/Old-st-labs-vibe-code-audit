@@ -283,6 +283,18 @@ export default function PublicProfilePage() {
                   </div>
                 )}
                 
+                {/* SIC Codes Section */}
+                {Array.isArray(company.sicCodes) && company.sicCodes.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-medium mb-2">SIC Codes</h3>
+                    <ul className="list-disc list-inside text-muted-foreground">
+                      {company.sicCodes.map((code, index) => (
+                        <li key={index} className="mb-1">{code}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {company.website && (
                     <div>
