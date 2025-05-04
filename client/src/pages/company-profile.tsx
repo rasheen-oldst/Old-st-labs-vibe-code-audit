@@ -32,6 +32,7 @@ import { ImageGallery } from "@/components/company-profile/image-gallery";
 import { CompanyImageForm } from "@/components/company-profile/image-upload-form";
 import { ProfileProgressBar } from "@/components/company-profile/progress-bar";
 import { FieldTooltip } from "@/components/company-profile/field-tooltip";
+import { SectionHeader } from "@/components/company-profile/section-header";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 
 // Create a form schema
@@ -773,7 +774,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Building2 className="h-5 w-5" />
-                    Add your Organisation Information
+                    <SectionHeader 
+                      title="Add your Organisation Information" 
+                      tooltipText={getTooltipText("organizationInfo")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandOrgInfo ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1102,7 +1107,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Users className="h-5 w-5" />
-                    Add your Leadership Team
+                    <SectionHeader 
+                      title="Add your Leadership Team" 
+                      tooltipText={getTooltipText("leadership")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandDirectors ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
