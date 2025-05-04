@@ -1660,7 +1660,7 @@ export default function CompanyProfile() {
                   </Button>
                 </div>
                 <CardDescription>
-                  Add images showcasing your organisation
+                  Showcase your products, facilities and team to build credibility with potential partners
                 </CardDescription>
               </CardHeader>
               
