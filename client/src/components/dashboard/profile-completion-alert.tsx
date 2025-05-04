@@ -10,6 +10,7 @@ interface ProfileCompletionAlertProps {
 }
 
 export function ProfileCompletionAlert({ company, imageCount }: ProfileCompletionAlertProps) {
+  // Calculate completion percentage
   const percentage = calculatePercentage(company, imageCount);
   
   // If profile is complete, don't show the alert
@@ -44,6 +45,22 @@ export function ProfileCompletionAlert({ company, imageCount }: ProfileCompletio
   );
 }
 
+// Calculate profile completion percentage
+function calculatePercentage(company: Company, imageCount: number): number {
+  let completedSections = 0;
+  const totalSections = 6; // Total number of profile sections
+  
+  // Check each section
+  if (hasBasicInfo(company)) completedSections++;
+  if (hasLeadership(company)) completedSections++;
+  if (hasSocialMedia(company)) completedSections++;
+  if (hasESG(company)) completedSections++;
+  if (imageCount > 0) completedSections++;
+  if (hasSICCodes(company)) completedSections++;
+  
+  return Math.round((completedSections / totalSections) * 100);
+}
+
 // Helper to get the first incomplete section for guidance
 function getFirstIncompleteSection(company: Company, imageCount: number): string | null {
   if (!hasBasicInfo(company)) {
@@ -71,4 +88,66 @@ function getFirstIncompleteSection(company: Company, imageCount: number): string
   }
   
   return null;
+}
+
+// Check if basic info is complete
+function hasBasicInfo(company: Company): boolean {
+  const requiredFields = ["name", "organizationType", "description", "industry", "phone", "website"];
+  let count = 0;
+  
+  for (const field of requiredFields) {
+    if (company[field as keyof Company]) {
+      count++;
+    }
+  }
+  
+  return count >= 3; // Consider complete if at least 3 fields are filled
+}
+
+// Check if leadership section is complete
+function hasLeadership(company: Company): boolean {
+  return Boolean(company.directors && Array.isArray(company.directors) && company.directors.length > 0);
+}
+
+// Check if social media section is complete
+function hasSocialMedia(company: Company): boolean {
+  return Boolean(
+    company.linkedin || 
+    company.facebook || 
+    company.instagram || 
+    (company as any).twitter || 
+    company.tiktok || 
+    company.youtube
+  );
+}
+
+// Check if ESG section is complete
+function hasESG(company: Company): boolean {
+  const esgFields = [
+    "isCarbonNeutral", 
+    "isFemaleOwned", 
+    "isLGBTOwned", 
+    "isVeteranBusiness",
+    "isSmallBusiness", 
+    "isMinorityOwned", 
+    "isDbsChecked", 
+    "isIso14001",
+    "isSocialValueBusiness", 
+    "isDisabilityOwned", 
+    "isBCorpCertified",
+    "isLivingWageEmployer"
+  ];
+  
+  for (const field of esgFields) {
+    if ((company as any)[field] === true) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+// Check if SIC codes section is complete
+function hasSICCodes(company: Company): boolean {
+  return Boolean(company.sicCodes && Array.isArray(company.sicCodes) && company.sicCodes.length > 0);
 }

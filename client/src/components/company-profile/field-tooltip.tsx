@@ -1,10 +1,10 @@
-import { HelpCircle } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { HelpCircle } from "lucide-react";
 
 interface FieldTooltipProps {
   content: string;
@@ -16,13 +16,11 @@ export function FieldTooltip({ content, side = "top", width = "w-60" }: FieldToo
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger type="button" className="cursor-help ml-1.5">
-          <HelpCircle className="h-4 w-4 text-muted-foreground" />
+        <TooltipTrigger asChild>
+          <HelpCircle className="h-4 w-4 text-muted-foreground cursor-help ml-1.5" />
         </TooltipTrigger>
         <TooltipContent side={side} className={width}>
-          <div className="text-sm">
-            {content}
-          </div>
+          <p className="text-sm">{content}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
