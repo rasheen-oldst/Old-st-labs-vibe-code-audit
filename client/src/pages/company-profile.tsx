@@ -822,32 +822,7 @@ export default function CompanyProfile() {
                             <Input placeholder="e.g. 12345678" {...field} />
                           </FormControl>
                           <FormDescription>
-                            {field.value && ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(form.getValues("country") || "") && (
-                              <Alert className="mt-2">
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>UK Companies House Integration</AlertTitle>
-                                <AlertDescription className="flex flex-col">
-                                  <p>We can fetch your SIC codes directly from Companies House.</p>
-                                  <Button 
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="mt-2 w-full"
-                                    onClick={fetchSicCodesFromCompaniesHouse}
-                                    disabled={fetchingSicCodes}
-                                  >
-                                    {fetchingSicCodes ? (
-                                      <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Fetching...
-                                      </>
-                                    ) : (
-                                      "Fetch SIC Codes"
-                                    )}
-                                  </Button>
-                                </AlertDescription>
-                              </Alert>
-                            )}
+                            For UK companies, enter your Companies House registration number
                           </FormDescription>
                           <FormMessage />
                         </FormItem>
@@ -1230,86 +1205,7 @@ export default function CompanyProfile() {
               )}
             </Card>
             
-            {/* SIC Codes Section */}
-            <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setExpandSicCodes(!expandSicCodes)}>
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl flex items-center gap-2">
-                    <FileCode className="h-5 w-5" />
-                    Industry Classification (SIC Codes)
-                  </CardTitle>
-                  <Button variant="ghost" size="icon" type="button">
-                    {expandSicCodes ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                  </Button>
-                </div>
-                <CardDescription>
-                  Add your SIC codes to help customers understand your business activities and find relevant suppliers
-                </CardDescription>
-              </CardHeader>
-              
-              {expandSicCodes && (
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <FormDescription>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <div className="flex items-center gap-1 cursor-help">
-                              <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                              <span>What are SIC codes?</span>
-                            </div>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-sm">
-                            <p>
-                              Standard Industrial Classification (SIC) codes are used to classify business establishments by their primary type of economic activity. These codes help governments, regulators, and other organisations gather and analyse business data.
-                            </p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </FormDescription>
-                    
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addSicCode}
-                    >
-                      <Plus className="h-4 w-4 mr-1" />
-                      Add SIC Code
-                    </Button>
-                  </div>
-                  
-                  {(form.getValues("sicCodes") || []).map((code, index) => (
-                    <div key={index} className="flex items-center gap-2">
-                      <FormField
-                        control={form.control}
-                        name={`sicCodes.${index}`}
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <FormControl>
-                              <Input 
-                                placeholder="e.g. 62020 - Computer consultancy activities" 
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeSicCode(index)}
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  ))}
-                </CardContent>
-              )}
-            </Card>
-            
+
             {/* Directors Section */}
             <Card>
               <CardHeader className="cursor-pointer" onClick={() => setExpandDirectors(!expandDirectors)}>
