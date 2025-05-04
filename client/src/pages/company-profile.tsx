@@ -1347,10 +1347,10 @@ export default function CompanyProfile() {
           </Card>
 
           {/* ESG Criteria Card */}
-          <Card className="w-full mb-3">
-            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
+          <Card className="w-full mb-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-0">
+                <CardTitle className="flex items-center text-base mb-1">
                   <Leaf className="mr-2 h-5 w-5" />
                   <span>Add your Environmental, Social and Governance details</span>
                 </CardTitle>
@@ -1443,49 +1443,7 @@ export default function CompanyProfile() {
                         )}
                       />
                       
-                      <FormField
-                        control={form.control}
-                        name="isVeteranOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Veteran Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by veterans
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="isDisabilityOwned"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={!canEdit}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel>Disability Owned Enterprise</FormLabel>
-                              <FormDescription>
-                                At least 51% owned by people with disabilities
-                              </FormDescription>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
+
                       
                       <FormField
                         control={form.control}
@@ -1533,10 +1491,10 @@ export default function CompanyProfile() {
           </Card>
           
           {/* Organisation Image Gallery */}
-          <Card className="w-full mb-3">
-            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
+          <Card className="w-full mb-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-0">
+                <CardTitle className="flex items-center text-base mb-1">
                   <ImageIcon className="mr-2 h-5 w-5" />
                   <span>Add your Organisation Images to your Gallery</span>
                 </CardTitle>
@@ -1583,10 +1541,10 @@ export default function CompanyProfile() {
           </Card>
           
           {/* SIC Codes Card - Moved to bottom */}
-          <Card className="w-full mb-3">
-            <CardHeader className="flex flex-row items-center justify-between py-1 px-4">
+          <Card className="w-full mb-6">
+            <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
               <div>
-                <CardTitle className="flex items-center text-base mb-0">
+                <CardTitle className="flex items-center text-base mb-1">
                   <FileCode className="mr-2 h-5 w-5" />
                   <span>Add your SIC Codes</span>
                 </CardTitle>
