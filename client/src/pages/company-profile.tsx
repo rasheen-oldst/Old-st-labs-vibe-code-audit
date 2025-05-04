@@ -483,12 +483,20 @@ export default function CompanyProfile() {
     );
   }
   
+  // Get image count for profile completion
+  const imageCount = useCompanyImagesCount(company?.id);
+  
   return (
     <div className="w-full space-y-6">
       <div>
         <h2 className="text-xl font-semibold text-neutral-800 mb-1">Organisation Profile</h2>
         <p className="text-neutral-500">View and manage your organisation details</p>
       </div>
+      
+      {/* Profile Completion Progress Bar */}
+      {company && (
+        <ProfileProgressBar company={company} imageCount={imageCount} />
+      )}
       
       {/* Organisation Information Display Card */}
       {company && (

@@ -1,52 +1,59 @@
-import { Progress } from "@/components/ui/progress";
 import { Company } from "@shared/schema";
+import { Progress } from "@/components/ui/progress";
 import { HelpCircle } from "lucide-react";
-import { 
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
-  TooltipTrigger
+  TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-// Define section names and their corresponding fields for validation
 export const profileSections = {
   basicInfo: {
-    name: "Organization Information",
-    fields: ["name", "organizationType", "industry", "description", "website", "phone", "address", "city", "postcode", "country"],
-    minRequired: 6
+    name: "Add your Organisation Information",
+    fields: ["name", "organizationType", "description", "industry", "phone", "website"],
+    minRequired: 3,
+    checkFunction: (company: Company) => {
+      const requiredFields = ["name", "organizationType", "description", "industry", "phone", "website"];
+      const filledFields = requiredFields.filter(field => company[field as keyof Company]);
+      return filledFields.length >= 3;
+    }
   },
   leadership: {
-    name: "Leadership Team",
+    name: "Add your Leadership Team",
     fields: ["directors"],
-    minRequired: 1, // At least one director
+    minRequired: 1,
     checkFunction: (company: Company) => (company.directors && company.directors.length > 0)
   },
   socialMedia: {
-    name: "Digital Presence",
-    fields: ["linkedin", "twitter", "facebook", "instagram", "tiktok", "youtube"],
-    minRequired: 1
-  },
-  credentials: {
-    name: "Sustainability & Diversity",
-    fields: [
-      "isCarbonNeutral", "isFemaleOwned", "isLGBTOwned", "isVeteranBusiness",
-      "isSmallBusiness", "isMinorityOwned", "isDbsChecked", "isIso14001",
-      "isSocialValueBusiness", "isLivingWageEmployer"
-    ],
+    name: "Enhance your Digital Presence",
+    fields: ["linkedin", "facebook", "instagram", "twitter", "tiktok", "youtube"],
     minRequired: 1,
     checkFunction: (company: Company) => {
-      // Check if at least one of the boolean flags is true
-      return Object.entries(company).some(([key, value]) => 
-        profileSections.credentials.fields.includes(key) && 
-        value === true
-      );
+      return !!(company.linkedin || company.facebook || company.instagram || 
+             (company as any).twitter || company.tiktok || company.youtube);
     }
   },
-  visualPortfolio: {
-    name: "Visual Portfolio",
-    // This will be checked separately - should have at least one image
-    fields: [], 
-    externalCheck: true
+  esg: {
+    name: "Add your Sustainability & Diversity Credentials",
+    fields: ["isCarbonNeutral", "isFemaleOwned", "isLGBTOwned", "isVeteranBusiness", "isSmallBusiness", 
+             "isMinorityOwned", "isDbsChecked", "isIso14001", "isSocialValueBusiness", 
+             "isDisabilityOwned", "isBCorpCertified", "isLivingWageEmployer"],
+    minRequired: 1,
+    checkFunction: (company: Company) => {
+      return !!((company as any).isCarbonNeutral || (company as any).isFemaleOwned || 
+              (company as any).isLGBTOwned || (company as any).isVeteranBusiness || 
+              (company as any).isSmallBusiness || (company as any).isMinorityOwned || 
+              (company as any).isDbsChecked || (company as any).isIso14001 || 
+              (company as any).isSocialValueBusiness || (company as any).isDisabilityOwned || 
+              (company as any).isBCorpCertified || (company as any).isLivingWageEmployer);
+    }
+  },
+  images: {
+    name: "Add your Visual Portfolio",
+    fields: ["images"],
+    minRequired: 1,
+    checkFunction: (_company: Company, imageCount?: number) => (imageCount && imageCount > 0) || false
   },
   sicCodes: {
     name: "Industry Classification",
@@ -56,7 +63,6 @@ export const profileSections = {
   }
 };
 
-// This will be used to calculate completeness without needing company images data
 export type SectionCompletionStatus = {
   [key: string]: boolean;
 };
@@ -68,120 +74,81 @@ interface ProfileProgressBarProps {
   sectionCompletionStatus?: SectionCompletionStatus;
 }
 
-// Calculate the profile completion percentage
 export const calculateCompletionPercentage = (
   company: Company, 
-  imageCount: number = 0,
+  imageCount = 0,
   sectionCompletionStatus?: SectionCompletionStatus
 ): { percentage: number; completionStatus: SectionCompletionStatus } => {
-  if (!company) return { percentage: 0, completionStatus: {} };
-  
-  const completionStatus: SectionCompletionStatus = sectionCompletionStatus || {};
-  let completedSections = 0;
+  // Define total sections
   const totalSections = Object.keys(profileSections).length;
   
+  // Initialize completion status
+  const completionStatus: SectionCompletionStatus = sectionCompletionStatus || {};
+  
   // Check each section
-  for (const [sectionKey, sectionConfig] of Object.entries(profileSections)) {
-    if (completionStatus[sectionKey] !== undefined) {
-      // Use pre-calculated status if available
-      if (completionStatus[sectionKey]) {
-        completedSections++;
-      }
-      continue;
-    }
-
-    // For the visual portfolio section
-    if (sectionKey === 'visualPortfolio') {
-      const isComplete = imageCount > 0;
-      completionStatus[sectionKey] = isComplete;
-      if (isComplete) completedSections++;
-      continue;
-    }
-
-    // For sections with custom check functions
-    if (sectionConfig.checkFunction) {
-      const isComplete = sectionConfig.checkFunction(company);
-      completionStatus[sectionKey] = isComplete;
-      if (isComplete) completedSections++;
-      continue;
-    }
-
-    // For standard field-based checks
-    let fieldsCompleted = 0;
-    for (const field of sectionConfig.fields) {
-      if (company[field] !== null && company[field] !== undefined && company[field] !== '') {
-        fieldsCompleted++;
-      }
-    }
-
-    // Section is complete if minimum number of fields are filled
-    const isComplete = fieldsCompleted >= sectionConfig.minRequired;
-    completionStatus[sectionKey] = isComplete;
-    if (isComplete) completedSections++;
+  for (const [key, section] of Object.entries(profileSections)) {
+    completionStatus[key] = section.checkFunction(company, imageCount);
   }
-
+  
+  // Count complete sections
+  const completedSections = Object.values(completionStatus).filter(Boolean).length;
+  
+  // Calculate percentage (rounded to nearest whole number)
   const percentage = Math.round((completedSections / totalSections) * 100);
   
   return { percentage, completionStatus };
 };
 
-// The progress bar component
 export function ProfileProgressBar({ company, imageCount = 0, showTooltip = true, sectionCompletionStatus }: ProfileProgressBarProps) {
-  if (!company) return null;
-  
   const { percentage, completionStatus } = calculateCompletionPercentage(company, imageCount, sectionCompletionStatus);
   
-  // Determine color class based on percentage
-  const getColorClass = (percentage: number) => {
-    if (percentage < 30) return "bg-destructive";
-    if (percentage < 70) return "bg-warning";
-    return "bg-success";
-  };
-
-  // Count incomplete sections
-  const incompleteSections = Object.entries(completionStatus)
-    .filter(([_, isComplete]) => !isComplete)
-    .map(([key, _]) => profileSections[key].name);
-
   return (
-    <div className="w-full mb-6 space-y-2">
-      <div className="flex justify-between items-center">
+    <div className="w-full space-y-2">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-medium">Profile Completion: {percentage}%</h3>
+          
           {showTooltip && (
             <TooltipProvider>
               <Tooltip>
-                <TooltipTrigger asChild>
+                <TooltipTrigger>
                   <HelpCircle className="h-4 w-4 text-muted-foreground cursor-help" />
                 </TooltipTrigger>
-                <TooltipContent className="w-80 p-3">
-                  <p className="mb-2">A complete profile increases your visibility to potential partners and customers.</p>
-                  {incompleteSections.length > 0 ? (
-                    <>
-                      <p className="font-semibold mb-1">Sections to complete:</p>
-                      <ul className="list-disc ml-4">
-                        {incompleteSections.map((section) => (
-                          <li key={section}>{section}</li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <p className="font-semibold text-success">All sections complete!</p>
-                  )}
+                <TooltipContent side="right" className="w-80">
+                  <div className="space-y-2">
+                    <p className="font-medium">Profile Sections:</p>
+                    <ul className="space-y-1 text-sm">
+                      {Object.entries(profileSections).map(([key, section]) => (
+                        <li key={key} className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${completionStatus[key] ? 'bg-green-500' : 'bg-gray-300'}`} />
+                          <span className={completionStatus[key] ? 'text-green-700' : 'text-gray-600'}>
+                            {section.name}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Complete all sections for a fully optimized profile.
+                    </p>
+                  </div>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
         </div>
-        <span className="text-sm text-muted-foreground">
-          {incompleteSections.length > 0 
-            ? `${incompleteSections.length} ${incompleteSections.length === 1 ? 'section' : 'sections'} remaining`
-            : 'All sections complete!'}
-        </span>
+        
+        <span className="text-sm text-muted-foreground">{percentage}% Complete</span>
       </div>
-      <Progress 
-        value={percentage} 
-        className={getColorClass(percentage)}
+      
+      <Progress value={percentage} className="h-2" 
+        // Apply gradient color based on percentage
+        style={{
+          background: 'linear-gradient(to right, #eaeaea, #eaeaea)',
+          backgroundSize: '100%',
+          backgroundPosition: 'left',
+          backgroundRepeat: 'no-repeat',
+          '--tw-gradient-stops': 'var(--tw-gradient-from), var(--tw-gradient-to)'
+        }}
       />
     </div>
   );

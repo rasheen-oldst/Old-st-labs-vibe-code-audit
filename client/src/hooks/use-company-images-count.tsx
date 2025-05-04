@@ -6,12 +6,10 @@ export function useCompanyImagesCount(companyId?: number) {
     queryKey: ['/api/company-images'],
     refetchOnWindowFocus: false,
     enabled: !!companyId,
-    // Return empty array instead of throwing error
-    // This helps us to always have a clean state even when the endpoint or permission isn't available
     onError: () => {
-      return [];
+      console.error("Error fetching company images for count");
     }
   });
 
-  return images.length;
+  return images?.length || 0;
 }

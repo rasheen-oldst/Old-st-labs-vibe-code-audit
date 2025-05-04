@@ -12,6 +12,8 @@ import BusinessDocumentModal from "@/components/modals/business-document-modal";
 import AiUsageCard from "@/components/dashboard/ai-usage-card";
 import ComplianceSummaryCard from "@/components/dashboard/compliance-summary-card";
 import RecentDocumentsCard from "@/components/dashboard/recent-documents-card";
+import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
+import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 
   Document, 
   Vendor, 
@@ -20,7 +22,8 @@ import {
   Certification, 
   Contract,
   BusinessDocument,
-  CustomerConnection
+  CustomerConnection,
+  Company
 } from "@shared/schema";
 
 export default function Dashboard() {
@@ -143,6 +146,15 @@ export default function Dashboard() {
   const totalDocumentsCount = (documents?.length || 0) + 
                              (contracts?.length || 0) + 
                              (businessDocuments?.length || 0);
+                             
+  // Fetch company data for profile completion alert
+  const { data: company } = useQuery<Company>({
+    queryKey: [`/api/companies/${user?.companyId}`],
+    enabled: !!user?.companyId,
+  });
+  
+  // Get image count for profile completion
+  const imageCount = useCompanyImagesCount(company?.id);
 
   return (
     <div className="w-full max-w-full">
@@ -150,6 +162,9 @@ export default function Dashboard() {
         <h2 className="text-xl font-semibold text-neutral-800 mb-1">Welcome back, {user?.firstName}</h2>
         <p className="text-neutral-500">Here's what's happening with your business operations today.</p>
       </div>
+      
+      {/* Profile Completion Alert */}
+      {company && <ProfileCompletionAlert company={company} imageCount={imageCount} />}
 
       {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

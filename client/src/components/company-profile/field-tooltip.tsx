@@ -6,46 +6,53 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-// Field tooltip content repository
+// Define tooltips for all form fields
 export const fieldTooltips: Record<string, string> = {
-  // Organization Information
-  name: "The official name of your organization as registered with authorities.",
-  organizationType: "Your organization's legal structure affects tax, liability, and operational considerations.",
-  industry: "Select the industry that best describes your main business activities.",
-  description: "A concise overview of your organization. Focus on core services, uniqueness, and value proposition.",
-  website: "Your official website URL. Organizations with websites receive 60% more connection requests.",
-  phone: "A direct contact number for business inquiries.",
+  // Organisation Information
+  name: "Your legal company/organization name as registered with authorities.",
+  organizationType: "The legal structure of your organisation (e.g., Limited Company, Charity, etc.).",
+  companyNumber: "Your official company registration number with Companies House or equivalent registry.",
+  description: "A concise overview of your organization, what you do, and your unique value proposition.",
+  industry: "The primary sector or industry your organization operates in.",
+  website: "Your organization's official website URL. Include 'https://' for a valid link.",
+  phone: "Your primary business contact number. Include country code for international business.",
   address: "Your organization's primary business address.",
-  city: "The city where your organization is primarily based.",
-  postcode: "Your organization's postal code. Helps partners locate you and verify your address.",
-  country: "The country where your organization is registered.",
-  companyNumber: "Your official registration number. Adding this enables automatic verification and SIC code population.",
-  
+  city: "The city where your organization is headquartered or registered.",
+  state: "State, county, or region of your organization's location.",
+  zipCode: "Postal or ZIP code of your organization's address.",
+  country: "Country where your organization is registered or primarily operates.",
+
   // Leadership Team
-  directors: "Add key leadership personnel. Organizations with complete leadership info receive more partnership opportunities.",
-  
+  "directors[].name": "Full name of the director, board member, or key leader in your organization.",
+  "directors[].position": "Official title or role of this person in your organization.",
+  "directors[].bio": "Brief professional biography highlighting experience, expertise, and achievements.",
+
   // Social Media
-  linkedin: "Professional network presence improves credibility and helps potential partners research your organization.",
-  twitter: "Share news, updates and engage with your industry community.",
-  facebook: "Connect with customers and showcase your organization's culture.",
-  instagram: "Visual platform ideal for showing your products, services and team culture.",
-  tiktok: "Short-form video platform that can showcase your organization's personality and services.",
-  youtube: "Share detailed product demos, tutorials, and organization videos.",
-  
+  linkedin: "URL to your organization's LinkedIn profile. Include the full https:// address.",
+  facebook: "URL to your organization's Facebook page. Include the full https:// address.",
+  instagram: "URL to your organization's Instagram profile. Include the full https:// address.",
+  twitter: "URL to your organization's Twitter/X profile. Include the full https:// address.",
+  tiktok: "URL to your organization's TikTok profile. Include the full https:// address.",
+  youtube: "URL to your organization's YouTube channel. Include the full https:// address.",
+
   // ESG Credentials
-  isCarbonNeutral: "Organization has achieved net-zero carbon emissions through reduction strategies and offsets.",
-  isFemaleOwned: "51% or more owned by woman/women. Helps partners meet supplier diversity requirements.",
-  isLGBTOwned: "51% or more owned by LGBT person(s). Important for diversity procurement programs.",
-  isVeteranBusiness: "51% or more owned by veteran(s). Many organizations have veteran-owned business initiatives.",
-  isSmallBusiness: "Meets small business criteria (varies by country). Many large organizations have small business quotas.",
-  isMinorityOwned: "51% or more owned by ethnic minority person(s). Critical for diversity procurement targets.",
-  isDbsChecked: "Staff have completed Disclosure and Barring Service checks. Essential for work with vulnerable populations.",
-  isIso14001: "Certified Environmental Management System. Demonstrates environmental responsibility commitment.",
-  isSocialValueBusiness: "Business focused on delivering social impact alongside financial returns.",
-  isLivingWageEmployer: "Organization committed to paying all staff and contractors a wage that meets the actual cost of living.",
-  
-  // SIC Codes
-  sicCodes: "Standard Industrial Classification codes categorize your business activities. Helps partners find you based on capabilities.",
+  isCarbonNeutral: "Select if your organization has achieved carbon neutrality or has a carbon offset program.",
+  isFemaleOwned: "Select if 51% or more of your organization is owned by women.",
+  isLGBTOwned: "Select if 51% or more of your organization is owned by LGBTQ+ individuals.",
+  isVeteranBusiness: "Select if your organization is owned by veterans of the armed forces.",
+  isSmallBusiness: "Select if your organization meets the official criteria for small business in your region.",
+  isMinorityOwned: "Select if 51% or more of your organization is owned by individuals from underrepresented minorities.",
+  isDbsChecked: "Select if your organization has completed Disclosure and Barring Service (DBS) checks.",
+  isIso14001: "Select if your organization is certified to ISO 14001 environmental management standard.",
+  isSocialValueBusiness: "Select if your organization has a defined social value mission and metrics.",
+  isDisabilityOwned: "Select if 51% or more of your organization is owned by individuals with disabilities.",
+  isBCorpCertified: "Select if your organization has obtained B Corporation certification.",
+  isLivingWageEmployer: "Select if your organization is accredited as a Living Wage Employer.",
+
+  // Logo and Images
+  logo: "Your organization's logo, ideally with a transparent background. Max size: 5MB.",
+  image: "Photos showcasing your company facilities, team, products, or services. Max size: 1MB per image.",
+  "images[].caption": "A brief description of what this image shows. Will be visible in your public profile."
 };
 
 interface FieldTooltipProps {
@@ -54,17 +61,18 @@ interface FieldTooltipProps {
 }
 
 export function FieldTooltip({ fieldName, className = "" }: FieldTooltipProps) {
-  // Return nothing if no tooltip content exists for this field
-  if (!fieldTooltips[fieldName]) return null;
+  const tooltipText = fieldTooltips[fieldName];
+  
+  if (!tooltipText) return null;
   
   return (
     <TooltipProvider>
-      <Tooltip delayDuration={300}>
-        <TooltipTrigger asChild>
-          <HelpCircle className={`h-4 w-4 text-muted-foreground cursor-help inline-flex ${className}`} />
+      <Tooltip>
+        <TooltipTrigger className={className}>
+          <HelpCircle className="h-4 w-4 text-muted-foreground cursor-help" />
         </TooltipTrigger>
-        <TooltipContent className="max-w-sm p-3">
-          <p>{fieldTooltips[fieldName]}</p>
+        <TooltipContent side="top" className="max-w-[300px] p-3">
+          <p className="text-sm">{tooltipText}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
