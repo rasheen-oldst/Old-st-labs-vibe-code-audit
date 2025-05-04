@@ -34,6 +34,7 @@ import { ProfileProgressBar } from "@/components/company-profile/progress-bar";
 import { FieldTooltip } from "@/components/company-profile/field-tooltip";
 import { SectionHeader } from "@/components/company-profile/section-header";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
+import { getTooltipText } from "@/components/company-profile/profile-helpers";
 
 // Create a form schema
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -1208,7 +1209,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Globe className="h-5 w-5" />
-                    Enhance your Digital Presence
+                    <SectionHeader 
+                      title="Enhance your Digital Presence" 
+                      tooltipText={getTooltipText("socialMedia")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandSocialMedia ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1340,7 +1345,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Leaf className="h-5 w-5" />
-                    Add your Sustainability & Diversity Credentials
+                    <SectionHeader 
+                      title="Add your Sustainability & Diversity Credentials" 
+                      tooltipText={getTooltipText("esg")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandESG ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1580,7 +1589,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <ImageIcon className="h-5 w-5" />
-                    Add your Visual Portfolio
+                    <SectionHeader 
+                      title="Add your Visual Portfolio" 
+                      tooltipText={getTooltipText("images")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandImageGallery ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1623,7 +1636,11 @@ export default function CompanyProfile() {
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <FileCode className="h-5 w-5" />
-                    Industry Classification (SIC Codes)
+                    <SectionHeader 
+                      title="Industry Classification (SIC Codes)" 
+                      tooltipText={getTooltipText("sicCodes")} 
+                      className="mb-0" 
+                    />
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandSicCodes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
