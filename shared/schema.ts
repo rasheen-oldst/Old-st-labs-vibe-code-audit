@@ -83,10 +83,12 @@ export const companies = pgTable("companies", {
   isFemaleOwned: boolean("is_female_owned").default(false),
   isLGBTOwned: boolean("is_lgbt_owned").default(false),
   isVeteranBusiness: boolean("is_veteran_business").default(false),
+  isVeteranOwned: boolean("is_veteran_owned").default(false),
   isSmallBusiness: boolean("is_small_business").default(false),
   isMinorityOwned: boolean("is_minority_owned").default(false),
   isDbsChecked: boolean("is_dbs_checked").default(false),
   isIso14001: boolean("is_iso_14001").default(false),
+  isDisabilityOwned: boolean("is_disability_owned").default(false),
   isSocialValueBusiness: boolean("is_social_value_business").default(false)
 });
 
@@ -122,10 +124,12 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   isFemaleOwned: true,
   isLGBTOwned: true,
   isVeteranBusiness: true,
+  isVeteranOwned: true,
   isSmallBusiness: true,
   isMinorityOwned: true,
   isDbsChecked: true,
   isIso14001: true,
+  isDisabilityOwned: true,
   isSocialValueBusiness: true,
 });
 
