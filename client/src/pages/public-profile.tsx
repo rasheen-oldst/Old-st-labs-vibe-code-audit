@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
@@ -325,6 +326,38 @@ export default function PublicProfilePage() {
                   </div>
                 </div>
                 
+                {/* ESG Criteria Section */}
+                {((company as any).isCarbonNeutral || 
+                  (company as any).isFemaleOwned || 
+                  (company as any).isLGBTOwned || 
+                  (company as any).isVeteranBusiness || 
+                  (company as any).isSmallBusiness || 
+                  (company as any).isMinorityOwned || 
+                  (company as any).isDbsChecked || 
+                  (company as any).isIso14001 || 
+                  (company as any).isSocialValueBusiness ||
+                  (company as any).isDisabilityOwned ||
+                  (company as any).isBCorpCertified ||
+                  (company as any).isLivingWageEmployer) && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-medium mb-2">ESG Criteria</h3>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {(company as any).isCarbonNeutral && <Badge variant="outline" className="bg-green-50">Carbon Neutral</Badge>}
+                      {(company as any).isFemaleOwned && <Badge variant="outline" className="bg-purple-50">Female Owned</Badge>}
+                      {(company as any).isLGBTOwned && <Badge variant="outline" className="bg-pink-50">LGBT Owned</Badge>}
+                      {(company as any).isVeteranBusiness && <Badge variant="outline" className="bg-blue-50">Veteran Business</Badge>}
+                      {(company as any).isSmallBusiness && <Badge variant="outline" className="bg-yellow-50">Small Business</Badge>}
+                      {(company as any).isMinorityOwned && <Badge variant="outline" className="bg-orange-50">Minority Owned</Badge>}
+                      {(company as any).isDisabilityOwned && <Badge variant="outline" className="bg-amber-50">Disability Owned</Badge>}
+                      {(company as any).isDbsChecked && <Badge variant="outline" className="bg-gray-50">DBS Checked</Badge>}
+                      {(company as any).isIso14001 && <Badge variant="outline" className="bg-teal-50">ISO 14001</Badge>}
+                      {(company as any).isSocialValueBusiness && <Badge variant="outline" className="bg-indigo-50">Social Value</Badge>}
+                      {(company as any).isBCorpCertified && <Badge variant="outline" className="bg-cyan-50">B Corp Certified</Badge>}
+                      {(company as any).isLivingWageEmployer && <Badge variant="outline" className="bg-lime-50">Living Wage Employer</Badge>}
+                    </div>
+                  </div>
+                )}
+
                 {/* Image Gallery Section - Moved below Connect section */}
                 <div className="mt-6">
                   <h3 className="text-lg font-medium mb-3">Image Gallery</h3>
