@@ -1349,13 +1349,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandESG(!expandESG)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <Leaf className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Add your Sustainability & Diversity Credentials" 
-                      tooltipText={getTooltipText("esg")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Add your Sustainability & Diversity Credentials" 
+                        tooltipText={getTooltipText("esg")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandESG ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1593,13 +1595,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandImageGallery(!expandImageGallery)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <ImageIcon className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Add your Visual Portfolio" 
-                      tooltipText={getTooltipText("images")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Add your Visual Portfolio" 
+                        tooltipText={getTooltipText("images")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandImageGallery ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1640,13 +1644,15 @@ export default function CompanyProfile() {
             <Card>
               <CardHeader className="cursor-pointer py-3 px-4" onClick={() => setExpandSicCodes(!expandSicCodes)}>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                     <FileCode className="h-5 w-5" />
-                    <SectionHeader 
-                      title="Industry Classification (SIC Codes)" 
-                      tooltipText={getTooltipText("sicCodes")} 
-                      className="mb-0" 
-                    />
+                    <div className="flex-1">
+                      <SectionHeader 
+                        title="Industry Classification (SIC Codes)" 
+                        tooltipText={getTooltipText("sicCodes")} 
+                        className="mb-0" 
+                      />
+                    </div>
                   </CardTitle>
                   <Button variant="ghost" size="icon" type="button" className="h-8 w-8">
                     {expandSicCodes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
