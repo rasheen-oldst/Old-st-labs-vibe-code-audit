@@ -727,7 +727,7 @@ export default function Documents() {
                                                 <p>Version: ${doc.version}</p>
                                                 <p>Status: ${doc.status}</p>
                                                 ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
-                                                <p>Created By: ${doc.creatorName || "System"}</p>
+                                                <p>Created By: ${doc.creatorName ? doc.creatorName : (doc.createdBy ? "User " + doc.createdBy : "System")}</p>
                                               </div>
                                             </div>
                                             <div class="prose prose-lg max-w-none">

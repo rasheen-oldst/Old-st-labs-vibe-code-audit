@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -76,6 +76,62 @@ interface EditBusinessDocumentModalProps {
 export default function EditBusinessDocumentModal({ isOpen, onClose, document }: EditBusinessDocumentModalProps) {
   const { toast } = useToast();
   
+  // Get today's date for the document approver section
+  const today = new Date();
+  const todayFormatted = today.toISOString().split('T')[0];
+  
+  // Get the company data for organization context
+  const { data: company } = useQuery({
+    queryKey: ["/api/companies/current"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/companies/current");
+      return response.json();
+    },
+    enabled: isOpen
+  });
+
+  // Get the current user data for creator information
+  const { data: userData } = useQuery({
+    queryKey: ["/api/user"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/user");
+        return response.json();
+      } catch (e) {
+        return null;
+      }
+    },
+    enabled: isOpen
+  });
+  
+  // Get Director information for the document approver
+  const { data: companyDirectors } = useQuery({
+    queryKey: ["/api/company-directors"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/company-directors");
+        return response.json();
+      } catch (e) {
+        console.error("Failed to fetch company directors:", e);
+        return [];
+      }
+    },
+    enabled: isOpen && !!company?.id
+  });
+  
+  // Get the first director from the list for approval section
+  const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
+
+  // Generate document approver section for the footer
+  const generateDocumentApprover = () => {
+    return `<div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
+      <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
+      <p><strong>Approved by:</strong> ${firstDirector ? `<strong>${firstDirector.name}</strong>` : 'Director'}</p>
+      ${firstDirector ? `<p><strong>Position:</strong> ${firstDirector.position}</p>` : ''}
+      <p><strong>Date:</strong> ${todayFormatted}</p>
+    </div>`;
+  };
+  
   // Create form with validation
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -130,6 +186,16 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
 
   // Handle form submission
   const onSubmit = (data: FormValues) => {
+    // Ensure the document has an approver section (if it doesn't already)
+    if (data.content && !data.content.includes("Document Approval")) {
+      const approverSection = generateDocumentApprover();
+      const updatedContent = data.content + approverSection;
+      
+      // Update the form value with the approver section
+      form.setValue("content", updatedContent);
+      data.content = updatedContent;
+    }
+    
     updateBusinessDocument.mutate(data);
   };
 
