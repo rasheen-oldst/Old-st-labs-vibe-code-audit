@@ -239,7 +239,7 @@ export default function Contracts() {
   const [reviewingContract, setReviewingContract] = useState<Contract | null>(null);
   const [contractAnalysis, setContractAnalysis] = useState<ContractAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>('xai');
+  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>('openai');
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({

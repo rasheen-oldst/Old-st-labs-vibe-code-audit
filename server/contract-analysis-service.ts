@@ -42,7 +42,7 @@ const OPENAI_MODEL = "gpt-4o"; // the newest OpenAI model is "gpt-4o" which was 
 export async function analyzeContract(
   contractId: number,
   userId: number,
-  provider: ContractAnalysisProvider = ContractAnalysisProvider.XAI
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.OPENAI
 ): Promise<InsertContractAnalysis | null> {
   try {
     // Validate the API key is available based on the selected provider
@@ -188,7 +188,7 @@ async function performContractAnalysis(
   contractContent: string,
   contract: Contract,
   userId: number,
-  provider: ContractAnalysisProvider = ContractAnalysisProvider.XAI
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.OPENAI
 ): Promise<InsertContractAnalysis> {
   try {
     // Truncate content if it's too long (to avoid token limits)
