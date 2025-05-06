@@ -78,6 +78,8 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
     mutationFn: async (riskData: FormValues) => {
       setIsSubmitting(true);
       try {
+        console.log("Sending risk data to API:", riskData);
+        
         const response = await fetch("/api/risks", {
           method: "POST",
           headers: {
@@ -86,12 +88,20 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
           body: JSON.stringify(riskData),
         });
 
+        console.log("Response status:", response.status);
+        
         if (!response.ok) {
           const errorData = await response.json();
+          console.error("API error response:", errorData);
           throw new Error(errorData.message || "Failed to create risk");
         }
 
-        return response.json();
+        const responseData = await response.json();
+        console.log("API success response:", responseData);
+        return responseData;
+      } catch (error) {
+        console.error("Error in mutation:", error);
+        throw error;
       } finally {
         setIsSubmitting(false);
       }
@@ -116,6 +126,19 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
 
   // Form submission handler
   const onSubmit = (data: FormValues) => {
+    console.log("Submitting risk data:", data);
+    
+    // Check if there are any form validation errors
+    if (Object.keys(form.formState.errors).length > 0) {
+      console.error("Form validation errors:", form.formState.errors);
+      toast({
+        title: "Validation Error",
+        description: "Please check the form for errors",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     createRiskMutation.mutate(data);
   };
 
@@ -298,6 +321,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                         placeholder="Describe current control measures"
                         rows={3}
                         {...field}
+                        value={field.value || ""}
                       />
                     </FormControl>
                     <FormDescription>
@@ -320,6 +344,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                         placeholder="Describe planned mitigation measures"
                         rows={3}
                         {...field}
+                        value={field.value || ""}
                       />
                     </FormControl>
                     <FormDescription>
