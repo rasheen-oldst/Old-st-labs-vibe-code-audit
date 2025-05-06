@@ -198,11 +198,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
       <div style="font-size: 12px; color: #555;">
         <p><strong>Document Control Information</strong></p>
-        <p>Version: 1.0</p>
-        <p>Date: ${todayFormatted}</p>
-        <p>Review date: ${reviewDateFormatted}</p>
-        ${company ? `<p>Company: ${company.name}</p>` : ''}
-        <p>Creator: ${creatorName}</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p>Version: 1.0</p>
+          <p>Date created: ${todayFormatted}</p>
+          <p>Review date: ${reviewDateFormatted}</p>
+          ${company ? `<p>Company: ${company.name}</p>` : ''}
+          <p>Creator: ${creatorName}</p>
+        </div>
       </div>
     </div>`;
   };

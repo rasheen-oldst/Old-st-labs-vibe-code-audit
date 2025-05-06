@@ -722,11 +722,14 @@ export default function Documents() {
                                             <div class="document-header">
                                               <h1>${doc.title}</h1>
                                               <div class="document-info">
-                                                <p>Document ID: ${doc.documentId}</p>
-                                                <p>Type: ${doc.type}</p>
-                                                <p>Version: ${doc.version}</p>
-                                                <p>Status: ${doc.status}</p>
-                                                ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                                <p><strong>Document Control Information</strong></p>
+                                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                                  <p>Document ID: ${doc.documentId}</p>
+                                                  <p>Type: ${doc.type}</p>
+                                                  <p>Version: ${doc.version}</p>
+                                                  <p>Status: ${doc.status}</p>
+                                                  ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                                </div>
                                               </div>
                                             </div>
                                             <div class="prose prose-lg max-w-none">
