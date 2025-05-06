@@ -193,13 +193,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // Get the first director from the list for approval section
   const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
   
-  // Generate document control header HTML
+  // Generate document control header HTML - without title for drafts as it will be shown in the metadata
   const generateDocumentControl = () => {
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
-      <h1 style="font-size: 24px; font-weight: bold; margin-bottom: 15px;">${form.getValues("title") || 
-        (company?.name ? 
-          `${company.name} ${selectedTopic} ${selectedDocumentType}` : 
-          `${selectedDocumentType} for ${selectedTopic}`)}</h1>
       <div style="font-size: 12px; color: #555;">
         <p><strong>Document Control Information</strong></p>
         <p>Version: 1.0</p>
@@ -359,13 +355,22 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         .replace(/# .+?(\r?\n|\r)/, '') // Remove the first heading (title)
         .replace(/#+\s*Document\s+Control\s+Information[\s\S]*?(?=#+|$)/, '') // Remove document control section
         .replace(/\|?\s*Version\s*\|?\s*Date\s*\|?\s*Approved\s+By[\s\S]*?(?=#+|$)/, '') // Remove version tables
-        .replace(/\s*\|?\s*1\.0[\s\S]*?John\s+Doe[\s\S]*?(?=#+|$)/, ''); // Remove any John Doe references
+        .replace(/\s*\|?\s*1\.0[\s\S]*?John\s+Doe[\s\S]*?(?=#+|$)/, '') // Remove any John Doe references
+        .replace(/Document\s+Approval[\s\S]*?(?=#+|$)/, ''); // Remove any existing approval sections
       
       // Format the processed content
       let formattedContent = formatDocumentContent(processedContent);
       
-      // Insert our properly formatted document control information at the top
-      const documentControl = generateDocumentControl();
+      // For draft documents, we'll show a simplified document control that just 
+      // includes creator information without duplicating the title
+      const documentControl = `<div style="font-size: 12px; color: #555; margin-bottom: 20px;">
+        <p><strong>Document Control Information</strong></p>
+        <p>Version: 1.0</p>
+        <p>Date: ${todayFormatted}</p>
+        <p>Review date: ${reviewDateFormatted}</p>
+        ${company ? `<p>Company: ${company.name}</p>` : ''}
+        <p>Creator: ${creatorName}</p>
+      </div>`;
       
       // Add document approver section at the bottom
       const approverSection = generateDocumentApprover();
