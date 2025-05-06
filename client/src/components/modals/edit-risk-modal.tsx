@@ -214,9 +214,10 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="monitoring">Monitoring</SelectItem>
-                        <SelectItem value="mitigated">Mitigated</SelectItem>
+                        <SelectItem value="open">Open</SelectItem>
+                        <SelectItem value="mitigating">Mitigating</SelectItem>
+                        <SelectItem value="closed">Closed</SelectItem>
+                        <SelectItem value="accepted">Accepted</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
