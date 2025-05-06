@@ -313,39 +313,62 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
                 )}
               />
 
-              {/* Mitigation */}
+              {/* Current Controls */}
               <FormField
                 control={form.control}
-                name="mitigation"
+                name="currentControls"
                 render={({ field }) => (
                   <FormItem className="md:col-span-2">
-                    <FormLabel>Mitigation</FormLabel>
+                    <FormLabel>Current Controls</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Describe mitigation measures"
+                        placeholder="Describe current control measures"
                         rows={3}
                         {...field}
                         value={field.value || ""}
                       />
                     </FormControl>
                     <FormDescription>
-                      How can this risk be reduced or controlled?
+                      What controls are currently in place for this risk?
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              {/* Responsible Person */}
+              {/* Action Plan */}
               <FormField
                 control={form.control}
-                name="responsiblePerson"
+                name="actionPlan"
+                render={({ field }) => (
+                  <FormItem className="md:col-span-2">
+                    <FormLabel>Action Plan</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Describe planned mitigation measures"
+                        rows={3}
+                        {...field}
+                        value={field.value || ""}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      What actions will be taken to address this risk?
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Owner */}
+              <FormField
+                control={form.control}
+                name="owner"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Responsible Person</FormLabel>
+                    <FormLabel>Risk Owner</FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="Who is responsible?" 
+                        placeholder="Who is responsible for this risk?" 
                         {...field} 
                         value={field.value || ""}
                       />

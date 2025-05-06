@@ -141,12 +141,12 @@ const RiskRegisterPage = () => {
       "Title",
       "Description",
       "Category",
-      "Aspect/Hazard",
       "Impact",
       "Likelihood",
       "Risk Score",
-      "Mitigation",
-      "Responsible Person",
+      "Current Controls",
+      "Action Plan", 
+      "Owner",
       "Status",
       "Review Date",
     ];
@@ -158,12 +158,12 @@ const RiskRegisterPage = () => {
         `"${risk.title.replace(/"/g, '""')}"`,
         `"${risk.description?.replace(/"/g, '""') || ""}"`,
         risk.category,
-        `"${risk.aspectOrHazard?.replace(/"/g, '""') || ""}"`,
         risk.impact,
         risk.likelihood,
         risk.riskScore,
-        `"${risk.mitigation?.replace(/"/g, '""') || ""}"`,
-        `"${risk.responsiblePerson?.replace(/"/g, '""') || ""}"`,
+        `"${risk.currentControls?.replace(/"/g, '""') || ""}"`,
+        `"${risk.actionPlan?.replace(/"/g, '""') || ""}"`,
+        `"${risk.owner?.replace(/"/g, '""') || ""}"`,
         risk.status,
         risk.reviewDate ? new Date(risk.reviewDate).toLocaleDateString() : "",
       ].join(",")),
@@ -351,18 +351,22 @@ const RiskRegisterPage = () => {
                         <TableCell>
                           <Badge
                             variant={
-                              risk.status === "active"
+                              risk.status === "open"
                                 ? "default"
-                                : risk.status === "mitigated"
-                                ? "success"
-                                : "secondary"
+                                : risk.status === "closed"
+                                ? "secondary"
+                                : risk.status === "mitigating"
+                                ? "warning"
+                                : "outline"
                             }
                           >
-                            {risk.status === "active"
-                              ? "Active"
-                              : risk.status === "mitigated"
-                              ? "Mitigated"
-                              : "Monitoring"}
+                            {risk.status === "open"
+                              ? "Open"
+                              : risk.status === "mitigating"
+                              ? "Mitigating"
+                              : risk.status === "closed"
+                              ? "Closed"
+                              : "Accepted"}
                           </Badge>
                         </TableCell>
                         <TableCell>
