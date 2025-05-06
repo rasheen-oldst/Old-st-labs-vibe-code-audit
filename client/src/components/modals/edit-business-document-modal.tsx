@@ -172,10 +172,13 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
       return response.json();
     },
     onSuccess: () => {
+      // Refresh all document-related queries to ensure UI is up-to-date
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
       toast({
         title: "Document updated",
-        description: "The business document has been updated successfully.",
+        description: "The document has been updated successfully to the latest version.",
       });
       onClose();
     },

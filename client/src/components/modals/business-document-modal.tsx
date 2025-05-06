@@ -280,7 +280,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     },
     onSuccess: (data) => {
       console.log("Document created successfully:", data);
+      // Refresh both document tables to ensure immediate UI update
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       
       // Once created, attempt to publish the document
       if (data && data.id) {
@@ -289,6 +291,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
           .then(async (response) => {
             const publishResult = await response.json();
             console.log("Document published:", publishResult);
+            
+            // Refresh again after publishing
+            queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
             
             toast({
               title: "Document published",
