@@ -126,7 +126,9 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
 
   // Form submission handler
   const onSubmit = (data: FormValues) => {
+    console.log("Form submission started");
     console.log("Submitting risk data:", data);
+    console.log("Form state:", form.formState);
     
     // Check if there are any form validation errors
     if (Object.keys(form.formState.errors).length > 0) {
@@ -139,7 +141,29 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
       return;
     }
     
-    createRiskMutation.mutate(data);
+    // Add companyId if missing (will be overridden by server anyway)
+    const submissionData = {
+      ...data,
+      // Make sure we have the right types
+      impact: typeof data.impact === 'string' ? parseInt(data.impact, 10) : data.impact,
+      likelihood: typeof data.likelihood === 'string' ? parseInt(data.likelihood, 10) : data.likelihood,
+    };
+    
+    console.log("Processed submission data:", submissionData);
+    console.log("Calling mutation");
+    
+    // Call the mutation with a try/catch for extra safety
+    try {
+      createRiskMutation.mutate(submissionData);
+      console.log("Mutation called successfully");
+    } catch (err) {
+      console.error("Error calling mutation:", err);
+      toast({
+        title: "Error",
+        description: "Failed to submit form data",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -150,7 +174,13 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
+          <form 
+            onSubmit={(e) => {
+              e.preventDefault();
+              console.log("Form event intercepted");
+              form.handleSubmit(onSubmit)(e);
+            }} 
+            className="space-y-6 py-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Risk Title */}
               <FormField
@@ -230,7 +260,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                 name="description"
                 render={({ field }) => (
                   <FormItem className="md:col-span-2">
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>Description*</FormLabel>
                     <FormControl>
                       <Textarea
                         placeholder="Describe the risk in detail"
@@ -362,7 +392,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                 name="owner"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Risk Owner</FormLabel>
+                    <FormLabel>Risk Owner*</FormLabel>
                     <FormControl>
                       <Input 
                         placeholder="Who is responsible for this risk?" 
