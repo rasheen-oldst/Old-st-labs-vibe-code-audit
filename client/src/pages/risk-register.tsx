@@ -78,15 +78,25 @@ const RiskRegisterPage = () => {
 
     // Sort by selected column
     return filteredRisks.sort((a, b) => {
-      const aValue = a[sortColumn as keyof Risk];
-      const bValue = b[sortColumn as keyof Risk];
-
+      // Special handling for riskId to use formattedId when available
+      if (sortColumn === "riskId") {
+        const aId = a.formattedId || a.riskId.substring(0, 8);
+        const bId = b.formattedId || b.riskId.substring(0, 8);
+        return sortDirection === "asc"
+          ? aId.localeCompare(bId)
+          : bId.localeCompare(aId);
+      }
+      
+      // Special handling for risk score
       if (sortColumn === "riskScore") {
         const aScore = a.riskScore || 0;
         const bScore = b.riskScore || 0;
         return sortDirection === "asc" ? aScore - bScore : bScore - aScore;
       }
 
+      const aValue = a[sortColumn as keyof Risk];
+      const bValue = b[sortColumn as keyof Risk];
+      
       if (typeof aValue === "string" && typeof bValue === "string") {
         return sortDirection === "asc"
           ? aValue.localeCompare(bValue)
@@ -154,7 +164,7 @@ const RiskRegisterPage = () => {
     const csvContent = [
       headers.join(","),
       ...filteredRisks.map((risk) => [
-        risk.riskId,
+        risk.formattedId || risk.riskId.substring(0, 8),
         `"${risk.title.replace(/"/g, '""')}"`,
         `"${risk.description?.replace(/"/g, '""') || ""}"`,
         risk.category,
@@ -334,7 +344,7 @@ const RiskRegisterPage = () => {
                     const riskLevel = getRiskLevel(risk.riskScore);
                     return (
                       <TableRow key={risk.riskId}>
-                        <TableCell className="font-mono">{risk.riskId}</TableCell>
+                        <TableCell className="font-mono">{risk.formattedId || risk.riskId.substring(0, 8)}</TableCell>
                         <TableCell className="font-medium">{risk.title}</TableCell>
                         <TableCell>
                           <Badge variant="outline">
