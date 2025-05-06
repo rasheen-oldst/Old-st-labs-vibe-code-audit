@@ -236,6 +236,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                         placeholder="Describe the risk in detail"
                         rows={3}
                         {...field}
+                        value={field.value || ""}
                       />
                     </FormControl>
                     <FormMessage />
@@ -363,7 +364,11 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                   <FormItem>
                     <FormLabel>Risk Owner</FormLabel>
                     <FormControl>
-                      <Input placeholder="Who is responsible for this risk?" {...field} />
+                      <Input 
+                        placeholder="Who is responsible for this risk?" 
+                        {...field} 
+                        value={field.value || ""}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
