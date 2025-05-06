@@ -161,6 +161,14 @@ export interface IStorage {
   updateCustomerConnection(id: number, connection: Partial<InsertCustomerConnection>): Promise<CustomerConnection | undefined>;
   deleteCustomerConnection(id: number): Promise<boolean>;
   
+  // Risk Register methods
+  getRisk(riskId: string): Promise<Risk | undefined>;
+  getRisksByCompany(companyId: number): Promise<Risk[]>;
+  getRisksByCategory(companyId: number, category: string): Promise<Risk[]>;
+  createRisk(risk: InsertRisk): Promise<Risk>;
+  updateRisk(riskId: string, risk: Partial<InsertRisk>): Promise<Risk | undefined>;
+  deleteRisk(riskId: string): Promise<boolean>;
+  
   // Session store
   sessionStore: any; // Using any for session store type
 }
@@ -2751,6 +2759,83 @@ export class DatabaseStorage implements IStorage {
       .from(aiChatUsage)
       .where(eq(aiChatUsage.companyId, companyId))
       .orderBy(aiChatUsage.year, aiChatUsage.month);
+  }
+  
+  // Risk Register methods
+  async getRisk(riskId: string): Promise<Risk | undefined> {
+    const [risk] = await db.select().from(risks).where(eq(risks.riskId, riskId));
+    
+    if (risk) {
+      // Calculate risk score based on likelihood and impact
+      const riskScore = risk.likelihood * risk.impact;
+      return { ...risk, riskScore };
+    }
+    
+    return undefined;
+  }
+  
+  async getRisksByCompany(companyId: number): Promise<Risk[]> {
+    const companyRisks = await db.select().from(risks).where(eq(risks.companyId, companyId));
+    
+    // Add calculated risk score to each risk
+    return companyRisks.map(risk => ({
+      ...risk,
+      riskScore: risk.likelihood * risk.impact
+    }));
+  }
+  
+  async getRisksByCategory(companyId: number, category: string): Promise<Risk[]> {
+    const categoryRisks = await db
+      .select()
+      .from(risks)
+      .where(and(
+        eq(risks.companyId, companyId),
+        eq(risks.category, category)
+      ));
+    
+    // Add calculated risk score to each risk
+    return categoryRisks.map(risk => ({
+      ...risk,
+      riskScore: risk.likelihood * risk.impact
+    }));
+  }
+  
+  async createRisk(insertRisk: InsertRisk): Promise<Risk> {
+    // Add calculated risk score
+    const riskScore = insertRisk.likelihood * insertRisk.impact;
+    
+    // Insert the risk and return the created record
+    const [risk] = await db
+      .insert(risks)
+      .values(insertRisk)
+      .returning();
+    
+    return { ...risk, riskScore };
+  }
+  
+  async updateRisk(riskId: string, riskData: Partial<InsertRisk>): Promise<Risk | undefined> {
+    const [updatedRisk] = await db
+      .update(risks)
+      .set(riskData)
+      .where(eq(risks.riskId, riskId))
+      .returning();
+    
+    if (updatedRisk) {
+      // Calculate the updated risk score
+      const riskScore = updatedRisk.likelihood * updatedRisk.impact;
+      return { ...updatedRisk, riskScore };
+    }
+    
+    return undefined;
+  }
+  
+  async deleteRisk(riskId: string): Promise<boolean> {
+    const result = await db
+      .delete(risks)
+      .where(eq(risks.riskId, riskId))
+      .returning({ deletedId: risks.riskId });
+    
+    return result.length > 0;
   }
 }
 

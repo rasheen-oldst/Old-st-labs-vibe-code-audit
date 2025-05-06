@@ -29,11 +29,13 @@ import {
   insertBusinessDocumentSchema,
   insertCompanyImageSchema,
   insertCustomerConnectionSchema,
+  insertRiskSchema,
   User,
   BusinessDocument,
   CompanyImage,
   CustomerConnection,
-  ContractAnalysis
+  ContractAnalysis,
+  Risk
 } from "@shared/schema";
 
 /**
@@ -3283,6 +3285,158 @@ Do not include version numbers, dates, or author information as I will handle th
     } catch (error) {
       console.error("Error fetching public company business documents:", error);
       res.status(500).send("Server error");
+    }
+  });
+  
+  // Risk Register Routes
+  app.get("/api/risks", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see risks for their company
+      const risks = await storage.getRisksByCompany(req.user!.companyId);
+      res.json(risks);
+    } catch (error) {
+      console.error("Error fetching risks:", error);
+      res.status(500).json({ message: "Failed to fetch risks" });
+    }
+  });
+  
+  app.get("/api/risks/category/:category", isAuthenticated, async (req, res) => {
+    try {
+      const { category } = req.params;
+      // Users can only see risks for their company, filtered by category
+      const risks = await storage.getRisksByCategory(req.user!.companyId, category);
+      res.json(risks);
+    } catch (error) {
+      console.error("Error fetching risks by category:", error);
+      res.status(500).json({ message: "Failed to fetch risks by category" });
+    }
+  });
+  
+  app.get("/api/risks/:riskId", isAuthenticated, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Users can only view risks from their company
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this risk" });
+      }
+      
+      res.json(risk);
+    } catch (error) {
+      console.error("Error fetching risk:", error);
+      res.status(500).json({ message: "Failed to fetch risk" });
+    }
+  });
+  
+  app.post("/api/risks", isUser, async (req, res) => {
+    try {
+      const riskData = insertRiskSchema.parse({
+        ...req.body,
+        companyId: req.user!.companyId,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id
+      });
+      
+      const risk = await storage.createRisk(riskData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Created risk: ${risk.title}`,
+        entityType: "risk",
+        entityId: risk.id
+      });
+      
+      res.status(201).json(risk);
+    } catch (error) {
+      console.error("Error creating risk:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create risk" });
+    }
+  });
+  
+  app.put("/api/risks/:riskId", isUser, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Check if user has permission to update this risk
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this risk" });
+      }
+      
+      const riskData = insertRiskSchema.partial().parse({
+        ...req.body,
+        updatedBy: req.user!.id,
+        updatedAt: new Date()
+      });
+      
+      const updatedRisk = await storage.updateRisk(riskId, riskData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated risk: ${updatedRisk!.title}`,
+        entityType: "risk",
+        entityId: risk.id
+      });
+      
+      res.json(updatedRisk);
+    } catch (error) {
+      console.error("Error updating risk:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update risk" });
+    }
+  });
+  
+  app.delete("/api/risks/:riskId", isAdmin, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Check if user has permission to delete this risk
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this risk" });
+      }
+      
+      const deleted = await storage.deleteRisk(riskId);
+      
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete risk" });
+      }
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted risk: ${risk.title}`,
+        entityType: "risk",
+        entityId: risk.id
+      });
+      
+      res.status(200).json({ message: "Risk deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting risk:", error);
+      res.status(500).json({ message: "Failed to delete risk" });
     }
   });
   
