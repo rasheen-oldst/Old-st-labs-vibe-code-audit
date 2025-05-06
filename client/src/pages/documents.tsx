@@ -725,17 +725,19 @@ export default function Documents() {
                                                 <p><strong>Document Control Information</strong></p>
                                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                                                   <p>Document ID: ${doc.documentId}</p>
-                                                  <p>Type: ${doc.type}</p>
-                                                  <p>Version: ${doc.version}</p>
                                                   <p>Status: ${doc.status}</p>
+                                                  <p>Version: ${doc.version}</p>
+                                                  <p>Type: ${doc.type}</p>
+                                                  ${doc.createdAt ? `<p>Date created: ${format(new Date(doc.createdAt), 'MMM dd, yyyy')}</p>` : ''}
+                                                  ${doc.reviewDate ? `<p>Review date: ${format(new Date(doc.reviewDate), 'MMM dd, yyyy')}</p>` : ''}
                                                   ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                                  ${doc.createdByName ? `<p>Creator: ${doc.createdByName}</p>` : ''}
                                                 </div>
                                               </div>
                                             </div>
                                             <div class="prose prose-lg max-w-none">
                                               ${formatDocumentContent(doc.content)}
                                             </div>
-                                            <!-- Document approval section is included in the content itself -->
                                           </body>
                                         </html>
                                       `);
