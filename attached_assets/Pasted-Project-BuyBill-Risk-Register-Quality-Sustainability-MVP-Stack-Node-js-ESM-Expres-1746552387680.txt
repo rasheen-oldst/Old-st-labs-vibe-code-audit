@@ -1,0 +1,63 @@
+Project: “BuyBill Risk Register – Quality & Sustainability MVP”
+
+Stack
+-----
+• Node.js (ESM), Express 5, pg, dotenv.
+• PostgreSQL (latest).
+• Front-end: React 18 + Vite + TailwindCSS.
+• Tests: Jest + Supertest + React Testing Library.
+
+Database (single table ‘risks’ – 13 columns)
+--------------------------------------------
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+CREATE TABLE risks (
+  risk_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  category TEXT CHECK (category IN ('quality','environmental')) NOT NULL,
+  description TEXT NOT NULL,
+
+  likelihood SMALLINT CHECK (likelihood BETWEEN 1 AND 5) NOT NULL,
+  impact     SMALLINT CHECK (impact BETWEEN 1 AND 5) NOT NULL,
+  risk_score SMALLINT GENERATED ALWAYS AS (likelihood * impact) STORED,
+
+  current_controls TEXT,
+  action_plan      TEXT,
+
+  owner  TEXT NOT NULL,
+  status TEXT CHECK (status IN ('open','mitigating','closed','accepted')) DEFAULT 'open',
+
+  review_date DATE,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+API
+---
+POST   /api/risks        -- create (req: title, category, description, likelihood, impact)
+GET    /api/risks        -- list, default sort DESC risk_score
+GET    /api/risks?category=environmental  -- filter for tab clicks
+GET    /api/risks/:id    -- fetch one
+PUT    /api/risks/:id    -- edit (all but risk_id & risk_score)
+DELETE /api/risks/:id    -- soft close (status='closed')
+
+Front-end wizard
+----------------
+1. Basic details (title, category, description)
+2. Likelihood & impact sliders → live risk_score badge
+3. Current controls + action_plan + owner + review_date
+4. Submit → POST, then route to Register grid
+
+Register grid
+-------------
+• Tabs: All | Quality | Environmental (client-side filter).  
+• Each row clickable → drawer with editable form (PUT).  
+• risk_score pill colouring: red ≥20, amber ≥10<20, green <10.
+
+Dev UX
+------
+• React Query for data fetch/mutations  
+• Celebrate/Joi for request validation  
+• `npm run dev` runs server & client concurrently  
+
+// Future migrations can add residual scoring or ISO-27001 fields without breaking the MVP.
