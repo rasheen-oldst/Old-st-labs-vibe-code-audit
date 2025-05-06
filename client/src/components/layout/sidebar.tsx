@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   ScrollText,
   MessageSquareText,
+  Gauge,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -107,6 +108,11 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       path: "/documents",
       label: "Documents",
       icon: <FileText className="h-5 w-5" />,
+    },
+    {
+      path: "/risk-register",
+      label: "Risk Register",
+      icon: <Gauge className="h-5 w-5" />,
     },
     {
       path: "/vendors",
