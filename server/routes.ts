@@ -2403,6 +2403,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch login statistics" });
     }
   });
+  
+  // Get company directors for current user's company
+  app.get("/api/company-directors", isAuthenticated, async (req, res) => {
+    try {
+      if (!req.user || !req.user.companyId) {
+        return res.status(401).json({ message: "Unauthorized: User does not have a company" });
+      }
+      
+      const company = await storage.getCompany(req.user.companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Return the directors array from the company object
+      const directors = company.directors || [];
+      console.log(`Found ${directors.length} directors for company ${company.id}`);
+      
+      res.json(directors);
+    } catch (error) {
+      console.error("Error fetching company directors:", error);
+      res.status(500).json({ message: "Failed to fetch company directors" });
+    }
+  });
 
   // Business Document Routes
   app.get("/api/business-documents", isAuthenticated, async (req, res) => {
