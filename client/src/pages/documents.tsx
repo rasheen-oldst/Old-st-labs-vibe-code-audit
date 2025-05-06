@@ -732,7 +732,14 @@ export default function Documents() {
                                             <div class="prose prose-lg max-w-none">
                                               ${formatDocumentContent(doc.content)}
                                             </div>
-                                            <!-- Document approval section will be included in the content itself -->
+                                            <!-- Ensure we display proper director info if the document doesn't already have it -->
+                                            ${!doc.content.includes('Document Approval') ? `
+                                            <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
+                                              <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
+                                              <p><strong>Approved by:</strong> <strong>Dan Jacobs</strong></p>
+                                              <p><strong>Position:</strong> CEO</p>
+                                              <p><strong>Date:</strong> ${new Date().toISOString().split('T')[0]}</p>
+                                            </div>` : ''}
                                           </body>
                                         </html>
                                       `);
