@@ -190,14 +190,23 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
 
   // Handle form submission
   const onSubmit = (data: FormValues) => {
-    // Ensure the document has an approver section (if it doesn't already)
-    if (data.content && !data.content.includes("Document Approval")) {
-      const approverSection = generateDocumentApprover();
-      const updatedContent = data.content + approverSection;
+    // First check if there's an existing approval section that needs to be updated
+    if (data.content) {
+      if (data.content.includes("Document Approval")) {
+        // If an approval section exists, update it with the latest director info
+        const approvalRegex = /<div[^>]*>[\s\S]*?Document\s+Approval[\s\S]*?<\/div>/i;
+        const newApproverSection = generateDocumentApprover();
+        
+        // Replace the existing approval section with updated information
+        data.content = data.content.replace(approvalRegex, newApproverSection);
+      } else {
+        // If no approval section exists, add one
+        const approverSection = generateDocumentApprover();
+        data.content = data.content + approverSection;
+      }
       
-      // Update the form value with the approver section
-      form.setValue("content", updatedContent);
-      data.content = updatedContent;
+      // Update the form value with the new content
+      form.setValue("content", data.content);
     }
     
     updateBusinessDocument.mutate(data);
