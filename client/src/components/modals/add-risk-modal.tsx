@@ -63,11 +63,11 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
       title: "",
       description: "",
       category: "quality",
-      aspectOrHazard: "",
       impact: 3,
       likelihood: 3,
-      mitigation: "",
-      responsiblePerson: "",
+      currentControls: "",
+      actionPlan: "",
+      owner: "",
       status: "open",
       reviewDate: undefined,
     },
@@ -220,23 +220,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                 )}
               />
 
-              {/* Aspect or Hazard */}
-              <FormField
-                control={form.control}
-                name="aspectOrHazard"
-                render={({ field }) => (
-                  <FormItem className="md:col-span-2">
-                    <FormLabel>Aspect or Hazard</FormLabel>
-                    <FormControl>
-                      <Input placeholder="E.g., Chemical spill, Data breach" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      The specific hazard (quality) or environmental aspect
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+
 
               {/* Impact */}
               <FormField
@@ -302,37 +286,59 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
                 )}
               />
 
-              {/* Mitigation */}
+              {/* Current Controls */}
               <FormField
                 control={form.control}
-                name="mitigation"
+                name="currentControls"
                 render={({ field }) => (
                   <FormItem className="md:col-span-2">
-                    <FormLabel>Mitigation</FormLabel>
+                    <FormLabel>Current Controls</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Describe mitigation measures"
+                        placeholder="Describe current control measures"
                         rows={3}
                         {...field}
                       />
                     </FormControl>
                     <FormDescription>
-                      How can this risk be reduced or controlled?
+                      What controls are currently in place for this risk?
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              {/* Responsible Person */}
+              {/* Action Plan */}
               <FormField
                 control={form.control}
-                name="responsiblePerson"
+                name="actionPlan"
+                render={({ field }) => (
+                  <FormItem className="md:col-span-2">
+                    <FormLabel>Action Plan</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Describe planned mitigation measures"
+                        rows={3}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      What actions will be taken to address this risk?
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Owner */}
+              <FormField
+                control={form.control}
+                name="owner"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Responsible Person</FormLabel>
+                    <FormLabel>Risk Owner</FormLabel>
                     <FormControl>
-                      <Input placeholder="Who is responsible?" {...field} />
+                      <Input placeholder="Who is responsible for this risk?" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

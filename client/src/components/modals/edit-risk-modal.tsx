@@ -70,11 +70,11 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
       title: risk.title,
       description: risk.description || "",
       category: risk.category,
-      aspectOrHazard: risk.aspectOrHazard || "",
       impact: risk.impact,
       likelihood: risk.likelihood,
-      mitigation: risk.mitigation || "",
-      responsiblePerson: risk.responsiblePerson || "",
+      currentControls: risk.currentControls || "",
+      actionPlan: risk.actionPlan || "",
+      owner: risk.owner || "",
       status: risk.status,
       reviewDate: risk.reviewDate ? new Date(risk.reviewDate) : undefined,
     },
@@ -86,11 +86,11 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
       title: risk.title,
       description: risk.description || "",
       category: risk.category,
-      aspectOrHazard: risk.aspectOrHazard || "",
       impact: risk.impact,
       likelihood: risk.likelihood,
-      mitigation: risk.mitigation || "",
-      responsiblePerson: risk.responsiblePerson || "",
+      currentControls: risk.currentControls || "",
+      actionPlan: risk.actionPlan || "",
+      owner: risk.owner || "",
       status: risk.status,
       reviewDate: risk.reviewDate ? new Date(risk.reviewDate) : undefined,
     });
@@ -245,27 +245,7 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
                 )}
               />
 
-              {/* Aspect or Hazard */}
-              <FormField
-                control={form.control}
-                name="aspectOrHazard"
-                render={({ field }) => (
-                  <FormItem className="md:col-span-2">
-                    <FormLabel>Aspect or Hazard</FormLabel>
-                    <FormControl>
-                      <Input 
-                        placeholder="E.g., Chemical spill, Data breach" 
-                        {...field} 
-                        value={field.value || ""}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      The specific hazard (quality) or environmental aspect
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+
 
               {/* Impact */}
               <FormField
