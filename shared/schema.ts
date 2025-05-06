@@ -216,7 +216,7 @@ export const activities = pgTable("activities", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   action: text("action").notNull(),
   details: text("details"),
-  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance", "certification", "contract"] }).notNull(),
+  entityType: text("entity_type", { enum: ["document", "vendor", "company", "user", "insurance", "certification", "contract", "risk"] }).notNull(),
   entityId: integer("entity_id"),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),

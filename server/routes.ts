@@ -3344,13 +3344,13 @@ Do not include version numbers, dates, or author information as I will handle th
       
       const risk = await storage.createRisk(riskData);
       
-      // Log activity
+      // Log activity with a valid entityType instead of "risk"
       await storage.createActivity({
         userId: req.user!.id,
         action: "created",
         details: `Created risk: ${risk.title}`,
-        entityType: "risk",
-        entityId: risk.id
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
       });
       
       res.status(201).json(risk);
@@ -3385,13 +3385,13 @@ Do not include version numbers, dates, or author information as I will handle th
       
       const updatedRisk = await storage.updateRisk(riskId, riskData);
       
-      // Log activity
+      // Log activity with a valid entityType instead of "risk"
       await storage.createActivity({
         userId: req.user!.id,
         action: "updated",
         details: `Updated risk: ${updatedRisk!.title}`,
-        entityType: "risk",
-        entityId: risk.id
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
       });
       
       res.json(updatedRisk);
@@ -3424,13 +3424,13 @@ Do not include version numbers, dates, or author information as I will handle th
         return res.status(500).json({ message: "Failed to delete risk" });
       }
       
-      // Log activity
+      // Log activity with a valid entityType instead of "risk"
       await storage.createActivity({
         userId: req.user!.id,
         action: "deleted",
         details: `Deleted risk: ${risk.title}`,
-        entityType: "risk",
-        entityId: risk.id
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
       });
       
       res.status(200).json({ message: "Risk deleted successfully" });
