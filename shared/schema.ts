@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric, date, uuid, smallint } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -274,6 +274,38 @@ export const directorSchema = z.object({
   position: z.string().optional()
 });
 
+// Risk register model
+export const risks = pgTable("risks", {
+  riskId: uuid("risk_id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  category: text("category", { enum: ["quality", "environmental"] }).notNull(),
+  description: text("description").notNull(),
+  
+  likelihood: smallint("likelihood").notNull(),
+  impact: smallint("impact").notNull(),
+  
+  currentControls: text("current_controls"),
+  actionPlan: text("action_plan"),
+  
+  owner: text("owner").notNull(),
+  status: text("status", { enum: ["open", "mitigating", "closed", "accepted"] }).default("open").notNull(),
+  
+  reviewDate: date("review_date"),
+  
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  createdBy: integer("created_by").references(() => users.id),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow()
+});
+
+export const insertRiskSchema = createInsertSchema(risks)
+  .omit({ riskId: true })
+  .extend({
+    // Add calculated risk score as a virtual field for frontend use
+    riskScore: z.number().optional(),
+  });
+
 // Type definitions
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -289,6 +321,8 @@ export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 export type Insurance = typeof insurances.$inferSelect;
 export type InsertInsurance = z.infer<typeof insertInsuranceSchema>;
+export type Risk = typeof risks.$inferSelect & { riskScore?: number };
+export type InsertRisk = z.infer<typeof insertRiskSchema>;
 // Certification model
 export const certifications = pgTable("certifications", {
   id: serial("id").primaryKey(),
