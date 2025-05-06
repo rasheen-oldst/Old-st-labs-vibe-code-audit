@@ -105,9 +105,12 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
         title: "Risk created",
         description: `Risk "${data.title}" has been successfully created.`,
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/risks"] });
       
-      // Reset form and close modal
+      // Force immediate refresh of risks
+      queryClient.invalidateQueries({ queryKey: ["/api/risks"] });
+      queryClient.refetchQueries({ queryKey: ["/api/risks"] });
+      
+      // Reset form
       setFormData({
         title: "",
         description: "",
@@ -121,6 +124,7 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
         reviewDate: undefined
       });
       
+      // Close the modal last, after all other operations are done
       onClose();
     },
     onError: (error: Error) => {
@@ -176,43 +180,8 @@ const AddRiskModal = ({ open, onClose }: AddRiskModalProps) => {
     if (validateForm()) {
       console.log("Form is valid, submitting to API");
       
-      // Add more extensive debugging
-      console.log("Making direct fetch request to test API");
-      
-      // First, let's see if a direct fetch works
-      fetch("/api/risks", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...formData,
-          impact: typeof formData.impact === 'string' ? parseInt(formData.impact as string, 10) : formData.impact,
-          likelihood: typeof formData.likelihood === 'string' ? parseInt(formData.likelihood as string, 10) : formData.likelihood,
-          reviewDate: formData.reviewDate ? new Date(formData.reviewDate) : undefined
-        }),
-      })
-      .then(response => {
-        console.log("Direct fetch response status:", response.status);
-        return response.json().then(data => {
-          console.log("Direct fetch response data:", data);
-          
-          if (!response.ok) {
-            throw new Error(data.message || "Error creating risk directly");
-          }
-          
-          // Now let's try the mutation after we know the direct fetch works
-          createRiskMutation.mutate(formData);
-        });
-      })
-      .catch(error => {
-        console.error("Direct fetch error:", error);
-        toast({
-          title: "API Error",
-          description: `Failed to create risk: ${error.message}`,
-          variant: "destructive",
-        });
-      });
+      // Use the mutation to create the risk (don't make a direct fetch call)
+      createRiskMutation.mutate(formData);
     } else {
       console.error("Form validation failed:", errors);
       toast({

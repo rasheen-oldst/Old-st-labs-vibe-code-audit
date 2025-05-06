@@ -47,9 +47,11 @@ const RiskRegisterPage = () => {
     data: risks,
     isLoading,
     error,
+    refetch
   } = useQuery<Risk[]>({
     queryKey: ["/api/risks"],
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5000, // Refetch every 5 seconds
   });
 
   // Function to handle sorting

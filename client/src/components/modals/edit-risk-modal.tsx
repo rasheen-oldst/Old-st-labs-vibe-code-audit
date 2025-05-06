@@ -101,12 +101,18 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
     mutationFn: async (riskData: FormValues) => {
       setIsSubmitting(true);
       try {
+        console.log("Updating risk with ID:", risk.riskId);
+        
         const response = await fetch(`/api/risks/${risk.riskId}`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(riskData),
+          body: JSON.stringify({
+            ...riskData,
+            // Ensure we keep the formatted ID
+            formattedId: risk.formattedId
+          }),
         });
 
         if (!response.ok) {
@@ -120,11 +126,15 @@ const EditRiskModal = ({ open, onClose, risk }: EditRiskModalProps) => {
       }
     },
     onSuccess: (data: Risk) => {
+      console.log("Risk successfully updated:", data);
       toast({
         title: "Risk updated",
         description: `Risk "${data.title}" has been successfully updated.`,
       });
+      // Force immediate refresh of risks data
       queryClient.invalidateQueries({ queryKey: ["/api/risks"] });
+      queryClient.refetchQueries({ queryKey: ["/api/risks"] });
+      // Close the modal last
       onClose();
     },
     onError: (error: Error) => {
