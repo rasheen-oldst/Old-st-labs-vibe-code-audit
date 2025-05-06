@@ -292,6 +292,9 @@ export const risks = pgTable("risks", {
   
   reviewDate: date("review_date"),
   
+  // Human-readable formatted risk ID (e.g. R-Q-001 for Quality risk)
+  formattedId: text("formatted_id"),
+  
   companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
   createdBy: integer("created_by").references(() => users.id),
   
@@ -300,7 +303,7 @@ export const risks = pgTable("risks", {
 });
 
 export const insertRiskSchema = createInsertSchema(risks)
-  .omit({ riskId: true })
+  .omit({ riskId: true, formattedId: true }) // Omit both riskId and formattedId as they're generated server-side
   .extend({
     // Add calculated risk score as a virtual field for frontend use
     riskScore: z.number().optional(),

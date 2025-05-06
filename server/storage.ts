@@ -33,6 +33,10 @@ const pool = new Pool({
 // Counter for company ID, starting at 30
 let companyIdCounter = 30;
 
+// Counters for risk IDs
+let qualityRiskCounter = 1;
+let environmentalRiskCounter = 1;
+
 // Utility function to generate unique company ID in format A0000030, A0000031, etc.
 export function generateUniqueId(): string {
   // Increment counter for each new ID
@@ -40,6 +44,16 @@ export function generateUniqueId(): string {
   
   // Format as A followed by 7 digits with leading zeros
   return `A${String(currentCounter).padStart(7, '0')}`;
+}
+
+// Utility function to generate formatted risk ID in format R-Q-001 or R-E-001
+export async function generateRiskId(category: string): Promise<string> {
+  // Get the correct counter based on risk category
+  const categoryPrefix = category === "quality" ? "Q" : "E";
+  const counter = category === "quality" ? qualityRiskCounter++ : environmentalRiskCounter++;
+  
+  // Format as R-Q-001 or R-E-001
+  return `R-${categoryPrefix}-${String(counter).padStart(3, '0')}`;
 }
 
 // Storage interface with all required CRUD methods
@@ -2804,10 +2818,16 @@ export class DatabaseStorage implements IStorage {
     // Add calculated risk score
     const riskScore = insertRisk.likelihood * insertRisk.impact;
     
-    // Insert the risk and return the created record
+    // Generate a formatted risk ID (e.g., R-Q-001 for Quality risks)
+    const formattedId = await generateRiskId(insertRisk.category);
+    
+    // Insert the risk with the formatted ID and return the created record
     const [risk] = await db
       .insert(risks)
-      .values(insertRisk)
+      .values({
+        ...insertRisk,
+        formattedId
+      })
       .returning();
     
     return { ...risk, riskScore };
