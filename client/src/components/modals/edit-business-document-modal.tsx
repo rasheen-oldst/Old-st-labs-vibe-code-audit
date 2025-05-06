@@ -124,10 +124,14 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
 
   // Generate document approver section for the footer
   const generateDocumentApprover = () => {
+    // Get the first director's full name and position if available
+    const directorName = firstDirector ? firstDirector.name : 'Director';
+    const directorPosition = firstDirector ? firstDirector.position : '';
+    
     return `<div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
       <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
-      <p><strong>Approved by:</strong> ${firstDirector ? `<strong>${firstDirector.name}</strong>` : 'Director'}</p>
-      ${firstDirector ? `<p><strong>Position:</strong> ${firstDirector.position}</p>` : ''}
+      <p><strong>Approved by:</strong> <strong>${directorName}</strong></p>
+      ${directorPosition ? `<p><strong>Position:</strong> ${directorPosition}</p>` : ''}
       <p><strong>Date:</strong> ${todayFormatted}</p>
     </div>`;
   };
