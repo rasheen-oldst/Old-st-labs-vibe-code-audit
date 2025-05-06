@@ -367,11 +367,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       // includes creator information without duplicating the title
       const documentControl = `<div style="font-size: 12px; color: #555; margin-bottom: 20px;">
         <p><strong>Document Control Information</strong></p>
-        <p>Version: 1.0</p>
-        <p>Date: ${todayFormatted}</p>
-        <p>Review date: ${reviewDateFormatted}</p>
-        ${company ? `<p>Company: ${company.name}</p>` : ''}
-        <p>Creator: ${creatorName}</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p>Version: 1.0</p>
+          <p>Date created: ${todayFormatted}</p>
+          <p>Review date: ${reviewDateFormatted}</p>
+          ${company ? `<p>Company: ${company.name}</p>` : ''}
+          <p>Creator: ${creatorName}</p>
+        </div>
       </div>`;
       
       // Add document approver section at the bottom
