@@ -15,6 +15,7 @@ import Customers from "@/pages/customers";
 import Settings from "@/pages/settings";
 import CentralPlexus from "@/pages/admin-portal";
 import AskSusan from "@/pages/ask-susan";
+import CarbonEmissions from "@/pages/carbon-emissions";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
 import { AuthProvider } from "./hooks/use-auth";

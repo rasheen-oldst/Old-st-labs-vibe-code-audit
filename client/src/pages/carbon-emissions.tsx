@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/select";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import MainLayout from "@/components/layout/main-layout";
+import Layout from "@/components/layout/layout";
 import { 
   LineChart, 
   Line, 
@@ -319,7 +319,7 @@ export default function CarbonEmissionsPage() {
   };
   
   return (
-    <MainLayout>
+    <Layout>
       <div className="container mx-auto py-6">
         <div className="flex justify-between items-center mb-6">
           <div>
@@ -986,6 +986,6 @@ export default function CarbonEmissionsPage() {
           </Form>
         </DialogContent>
       </Dialog>
-    </MainLayout>
+    </Layout>
   );
 }
