@@ -309,6 +309,49 @@ export const insertRiskSchema = createInsertSchema(risks)
     riskScore: z.number().optional(),
   });
 
+// Carbon emissions tracking model
+export const carbonEmissions = pgTable("carbon_emissions", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  // Record keeping
+  year: integer("year").notNull(),
+  month: integer("month").notNull(),
+  // Scope 1 - Direct emissions
+  // Vehicle fleet
+  vehicleFuelDiesel: numeric("vehicle_fuel_diesel"), // liters
+  vehicleFuelPetrol: numeric("vehicle_fuel_petrol"), // liters
+  // Natural gas consumption
+  naturalGas: numeric("natural_gas"), // kWh
+  // Other fuels
+  lpgConsumption: numeric("lpg_consumption"), // kg
+  refrigerantLeakage: numeric("refrigerant_leakage"), // kg
+  
+  // Additional fields for scope 2 (for future expansion)
+  electricityConsumption: numeric("electricity_consumption"), // kWh
+  
+  // Calculated total emissions
+  scope1Emissions: numeric("scope1_emissions"), // tCO2e
+  scope2Emissions: numeric("scope2_emissions"), // tCO2e
+  scope3Emissions: numeric("scope3_emissions"), // tCO2e
+  totalEmissions: numeric("total_emissions"), // tCO2e
+  
+  // Metadata
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+  updatedBy: integer("updated_by").references(() => users.id)
+});
+
+export const insertCarbonEmissionsSchema = createInsertSchema(carbonEmissions)
+  .omit({ 
+    id: true, 
+    scope1Emissions: true, 
+    scope2Emissions: true, 
+    scope3Emissions: true, 
+    totalEmissions: true 
+  }); // Omit calculated fields and id as they're generated server-side
+
 // Type definitions
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -326,6 +369,8 @@ export type Insurance = typeof insurances.$inferSelect;
 export type InsertInsurance = z.infer<typeof insertInsuranceSchema>;
 export type Risk = typeof risks.$inferSelect & { riskScore?: number };
 export type InsertRisk = z.infer<typeof insertRiskSchema>;
+export type CarbonEmissions = typeof carbonEmissions.$inferSelect;
+export type InsertCarbonEmissions = z.infer<typeof insertCarbonEmissionsSchema>;
 // Certification model
 export const certifications = pgTable("certifications", {
   id: serial("id").primaryKey(),
