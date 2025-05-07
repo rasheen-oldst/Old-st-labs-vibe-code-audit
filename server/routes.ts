@@ -215,9 +215,15 @@ async function incrementAiUsageCounter(companyId: number) {
   }
 }
 
+// Import carbon emissions routes
+import { setupCarbonEmissionsRoutes } from './routes/carbon-emissions-routes';
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication routes
   setupAuth(app);
+  
+  // Setup carbon emissions routes
+  setupCarbonEmissionsRoutes(app, db);
   
   // Serve static files from the uploads directory
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
