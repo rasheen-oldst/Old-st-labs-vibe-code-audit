@@ -131,13 +131,6 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
     },
   ];
 
-  // Settings item (moved to the end but before Logout)
-  const settingsItem: NavItem = {
-    path: "/settings",
-    label: "Settings",
-    icon: <Settings className="h-5 w-5" />,
-  };
-
   // Additional navigation items only for administrators
   const adminNavItems: NavItem[] = [
     {
@@ -155,9 +148,6 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
   if (isBuybillAdmin) {
     navItems = [...navItems, ...adminNavItems];
   }
-  
-  // Add settings at the end (but before logout)
-  navItems = [...navItems, settingsItem];
 
   return (
     <>
@@ -209,7 +199,21 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
               <div className="text-xs text-[#1E1E28]/70 capitalize">{user?.role}</div>
             </div>
           </div>
+          
+          {/* Settings link */}
+          <Link 
+            href="/settings"
+            className={cn(
+              "w-full flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150 mb-2",
+              location === "/settings" && "bg-[#A0F9BE] text-[#1E1E28]"
+            )}
+            onClick={handleNavigation}
+          >
+            <Settings className="h-5 w-5 mr-3" />
+            <span>Settings</span>
+          </Link>
 
+          {/* Logout button */}
           <button
             className="w-full flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150"
             onClick={async () => {
