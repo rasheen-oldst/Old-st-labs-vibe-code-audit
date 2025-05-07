@@ -37,6 +37,7 @@ function Router() {
       <ProtectedRoute path="/vendors" component={() => <Layout><Vendors /></Layout>} />
       <ProtectedRoute path="/supply-chain" component={() => <Layout><SupplyChain /></Layout>} />
       <ProtectedRoute path="/customers" component={() => <Layout><Customers /></Layout>} />
+      <ProtectedRoute path="/carbon-emissions" component={() => <Layout><CarbonEmissions /></Layout>} />
       <ProtectedRoute path="/ask-susan" component={() => <Layout><AskSusan /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
       <ProtectedRoute path="/admin-portal" component={() => <Layout><CentralPlexus /></Layout>} />
