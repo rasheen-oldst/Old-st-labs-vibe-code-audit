@@ -13,7 +13,7 @@ import Vendors from "@/pages/vendors";
 import SupplyChain from "@/pages/supply-chain";
 import Customers from "@/pages/customers";
 import Settings from "@/pages/settings";
-import AdminPortal from "@/pages/admin-portal";
+import CentralPlexus from "@/pages/admin-portal";
 import AskSusan from "@/pages/ask-susan";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
@@ -38,7 +38,7 @@ function Router() {
       <ProtectedRoute path="/customers" component={() => <Layout><Customers /></Layout>} />
       <ProtectedRoute path="/ask-susan" component={() => <Layout><AskSusan /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
-      <ProtectedRoute path="/admin-portal" component={() => <Layout><AdminPortal /></Layout>} />
+      <ProtectedRoute path="/admin-portal" component={() => <Layout><CentralPlexus /></Layout>} />
       <Route component={NotFound} />
     </Switch>
   );

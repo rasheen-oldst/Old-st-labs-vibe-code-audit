@@ -107,7 +107,7 @@ export default function AdminPortal() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Master Admin Portal</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Central Plexus</h1>
         <p className="text-muted-foreground mt-2">
           System-wide analytics and monitoring
         </p>

@@ -63,7 +63,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
   const baseNavItems: NavItem[] = [
     {
       path: "/",
-      label: "Dashboard",
+      label: "Control Centre",
       icon: <LayoutDashboard className="h-5 w-5" />,
     },
     {
@@ -129,27 +129,35 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
       label: "Ask Susan",
       icon: <MessageSquareText className="h-5 w-5" />,
     },
-    {
-      path: "/settings",
-      label: "Settings",
-      icon: <Settings className="h-5 w-5" />,
-    },
   ];
+
+  // Settings item (moved to the end but before Logout)
+  const settingsItem: NavItem = {
+    path: "/settings",
+    label: "Settings",
+    icon: <Settings className="h-5 w-5" />,
+  };
 
   // Additional navigation items only for administrators
   const adminNavItems: NavItem[] = [
     {
       path: "/admin-portal",
-      label: "Master Admin Portal",
+      label: "Central Plexus",
       icon: <ChartBarBig className="h-5 w-5" />,
     }
   ];
 
   // Combine all nav items based on user role
   let navItems = [...baseNavItems];
-  if (user?.role === "administrator" && user?.username === "admin") {
+  
+  // Add Central Plexus only for Buybill's admin on their own profile
+  const isBuybillAdmin = user?.role === "administrator" && user?.username === "admin" && user?.companyId === 1;
+  if (isBuybillAdmin) {
     navItems = [...navItems, ...adminNavItems];
   }
+  
+  // Add settings at the end (but before logout)
+  navItems = [...navItems, settingsItem];
 
   return (
     <>
