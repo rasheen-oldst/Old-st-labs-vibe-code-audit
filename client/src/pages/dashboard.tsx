@@ -6,6 +6,10 @@ import ActionItems from "@/components/dashboard/action-items";
 import RecentActivity from "@/components/dashboard/recent-activity";
 import VendorRequests from "@/components/dashboard/vendor-requests";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import InviteVendorModal from "@/components/modals/invite-vendor-modal";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
 import BusinessDocumentModal from "@/components/modals/business-document-modal";
@@ -23,7 +27,8 @@ import {
   Contract,
   BusinessDocument,
   CustomerConnection,
-  Company
+  Company,
+  Risk
 } from "@shared/schema";
 
 export default function Dashboard() {
@@ -122,10 +127,9 @@ export default function Dashboard() {
     return expiryDate <= thirtyDaysFromNow && expiryDate >= today;
   }) || [];
   
-  // Find expiring insurances (not archived)
+  // Find expiring insurances (non-archived ones)
   const expiringInsurances = insurances?.filter(insurance => 
-    (insurance.status === "renewal_due" || insurance.status === "expired") && 
-    insurance.status !== "archived"
+    (insurance.status === "renewal_due" || insurance.status === "expired")
   ) || [];
   
   // Combine expiring documents and insurances for the expiring documents card
@@ -155,6 +159,14 @@ export default function Dashboard() {
   
   // Get image count for profile completion
   const imageCount = useCompanyImagesCount(company?.id);
+  
+  // Fetch risks data for sustainability dashboard
+  const { 
+    data: risks,
+    isLoading: risksLoading 
+  } = useQuery<Risk[]>({
+    queryKey: ["/api/risks"],
+  });
 
   return (
     <div className="w-full max-w-full">
@@ -166,97 +178,276 @@ export default function Dashboard() {
       {/* Profile Completion Alert */}
       {company && <ProfileCompletionAlert company={company} imageCount={imageCount} />}
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {documentsLoading || vendorsLoading || connectionsLoading || supplierConnectionsLoading ? (
-          <>
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </>
-        ) : (
-          <>
-            <StatsCard
-              title="Suppliers"
-              value={approvedSuppliers.length}
-              icon="team"
-              color="primary"
+      {/* Tabbed Interface */}
+      <Tabs defaultValue="general" className="w-full mb-6">
+        <TabsList className="mb-4">
+          <TabsTrigger value="general">General Operations</TabsTrigger>
+          <TabsTrigger value="sustainability">Sustainability</TabsTrigger>
+        </TabsList>
+
+        {/* General Operations Tab */}
+        <TabsContent value="general" className="mt-0">
+          {/* Quick Stats */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            {documentsLoading || vendorsLoading || connectionsLoading || supplierConnectionsLoading ? (
+              <>
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </>
+            ) : (
+              <>
+                <StatsCard
+                  title="Suppliers"
+                  value={approvedSuppliers.length}
+                  icon="team"
+                  color="primary"
+                />
+                <StatsCard
+                  title="Customers"
+                  value={approvedCustomers.length}
+                  icon="building"
+                  color="blue"
+                />
+                <StatsCard
+                  title="Expiring Items"
+                  value={allExpiringItems.length}
+                  icon="file-warning"
+                  label="Within 30 days"
+                  color="red"
+                />
+                <StatsCard
+                  title="Total Documents"
+                  value={totalDocumentsCount}
+                  icon="file-list"
+                  color="blue"
+                />
+              </>
+            )}
+          </div>
+
+          {/* AI Usage and Compliance Summary */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <AiUsageCard />
+            <ComplianceSummaryCard 
+              certifications={certifications}
+              insurances={insurances}
+              isLoading={certificationsLoading || insurancesLoading}
             />
-            <StatsCard
-              title="Customers"
-              value={approvedCustomers.length}
-              icon="building"
-              color="blue"
+          </div>
+
+          {/* Action Items and Recent Activity */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            {/* Action Items */}
+            <div className="lg:col-span-2">
+              <ActionItems 
+                expiringDocuments={expiringDocuments}
+                pendingVendors={pendingVendors}
+                expiringInsurances={expiringInsurances}
+                isLoading={documentsLoading || vendorsLoading || insurancesLoading}
+                onOpenUploadModal={() => setIsUploadModalOpen(true)}
+                onOpenInviteModal={() => setIsInviteModalOpen(true)}
+              />
+            </div>
+
+            {/* Recent Activity */}
+            <div className="lg:col-span-1">
+              <RecentActivity 
+                activities={activities?.slice(0, 5)} 
+                isLoading={activitiesLoading}
+              />
+            </div>
+          </div>
+
+          {/* Recent Documents */}
+          <div className="mb-8 grid grid-cols-1">
+            <RecentDocumentsCard 
+              businessDocuments={businessDocuments}
+              contracts={contracts}
+              isLoading={businessDocsLoading || contractsLoading}
+              onCreateDocument={() => setIsBusinessDocModalOpen(true)}
             />
-            <StatsCard
-              title="Expiring Items"
-              value={allExpiringItems.length}
-              icon="file-warning"
-              label="Within 30 days"
-              color="red"
+          </div>
+
+          {/* Vendor Approval Requests */}
+          <div className="mb-8">
+            <VendorRequests 
+              vendorRequests={pendingVendors} 
+              isLoading={vendorsLoading}
+              onInviteVendor={() => setIsInviteModalOpen(true)}
             />
-            <StatsCard
-              title="Total Documents"
-              value={totalDocumentsCount}
-              icon="file-list"
-              color="blue"
-            />
-          </>
-        )}
-      </div>
+          </div>
+        </TabsContent>
 
-      {/* AI Usage and Compliance Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-        <AiUsageCard />
-        <ComplianceSummaryCard 
-          certifications={certifications}
-          insurances={insurances}
-          isLoading={certificationsLoading || insurancesLoading}
-        />
-      </div>
+        {/* Sustainability Tab */}
+        <TabsContent value="sustainability" className="mt-0">
+          {/* We'll create the component directly here for now */}
+          <div className="space-y-6">
+            {risksLoading || certificationsLoading || !company ? (
+              <div className="space-y-4">
+                <Skeleton className="h-40 w-full" />
+                <Skeleton className="h-40 w-full" />
+                <Skeleton className="h-40 w-full" />
+              </div>
+            ) : (
+              <>
+                {/* Organization Context Section */}
+                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
+                  <h3 className="text-lg font-semibold mb-3">Organizational Context</h3>
+                  <p className="text-neutral-700">
+                    {company.description || "No company description available. Add a description to define your organizational context."}
+                  </p>
+                </div>
 
-      {/* Action Items and Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        {/* Action Items */}
-        <div className="lg:col-span-2">
-          <ActionItems 
-            expiringDocuments={expiringDocuments}
-            pendingVendors={pendingVendors}
-            expiringInsurances={expiringInsurances}
-            isLoading={documentsLoading || vendorsLoading || insurancesLoading}
-            onOpenUploadModal={() => setIsUploadModalOpen(true)}
-            onOpenInviteModal={() => setIsInviteModalOpen(true)}
-          />
-        </div>
+                {/* Sustainability Policy */}
+                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
+                  <h3 className="text-lg font-semibold mb-3">Sustainability Policy</h3>
+                  <p className="text-neutral-700 mb-4">
+                    Your sustainability policy outlines your commitment to environmental protection and resource efficiency.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    className="border-green-600 text-green-600 hover:bg-green-50"
+                    onClick={() => setIsBusinessDocModalOpen(true)}
+                  >
+                    Create Sustainability Policy
+                  </Button>
+                </div>
 
-        {/* Recent Activity */}
-        <div className="lg:col-span-1">
-          <RecentActivity 
-            activities={activities?.slice(0, 5)} 
-            isLoading={activitiesLoading}
-          />
-        </div>
-      </div>
+                {/* Environmental Impacts Section */}
+                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
+                  <h3 className="text-lg font-semibold mb-3">Environmental Impacts & Aspects</h3>
+                  <div className="mb-4">
+                    <p className="text-neutral-700 mb-4">
+                      Manage your environmental impacts through the risk register. Identify, assess, and control environmental aspects of your operations.
+                    </p>
 
-      {/* Recent Documents */}
-      <div className="mb-8 grid grid-cols-1">
-        <RecentDocumentsCard 
-          businessDocuments={businessDocuments}
-          contracts={contracts}
-          isLoading={businessDocsLoading || contractsLoading}
-          onCreateDocument={() => setIsBusinessDocModalOpen(true)}
-        />
-      </div>
+                    {/* Environmental Risks Table */}
+                    <div className="border rounded-md overflow-hidden">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Risk ID</TableHead>
+                            <TableHead>Title</TableHead>
+                            <TableHead>Risk Score</TableHead>
+                            <TableHead>Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {risks?.filter(risk => risk.category === "environmental").length ? (
+                            risks.filter(risk => risk.category === "environmental").map(risk => (
+                              <TableRow key={risk.riskId}>
+                                <TableCell className="font-medium">{risk.formattedId || '-'}</TableCell>
+                                <TableCell>{risk.title}</TableCell>
+                                <TableCell>
+                                  {risk.likelihood * risk.impact}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant={risk.status === "open" ? "destructive" : 
+                                    risk.status === "mitigating" ? "warning" : 
+                                    risk.status === "accepted" ? "outline" : "default"}>
+                                    {risk.status}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={4} className="text-center py-4 text-neutral-500">
+                                No environmental risks found. Add risks to track your environmental impacts.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                </div>
 
-      {/* Vendor Approval Requests */}
-      <div className="mb-8">
-        <VendorRequests 
-          vendorRequests={pendingVendors} 
-          isLoading={vendorsLoading}
-          onInviteVendor={() => setIsInviteModalOpen(true)}
-        />
-      </div>
+                {/* Carbon Tracking Section */}
+                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
+                  <h3 className="text-lg font-semibold mb-3">Carbon Footprint</h3>
+                  <p className="text-neutral-700 mb-4">
+                    Track your organization's carbon emissions and progress toward reduction targets.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="border rounded-lg p-4 text-center">
+                      <h4 className="text-sm text-neutral-500 mb-1">Scope 1 Emissions</h4>
+                      <p className="text-xl font-semibold">0 tCO₂e</p>
+                      <p className="text-xs text-neutral-500 mt-1">Direct emissions</p>
+                    </div>
+                    <div className="border rounded-lg p-4 text-center">
+                      <h4 className="text-sm text-neutral-500 mb-1">Scope 2 Emissions</h4>
+                      <p className="text-xl font-semibold">0 tCO₂e</p>
+                      <p className="text-xs text-neutral-500 mt-1">Indirect emissions from energy</p>
+                    </div>
+                    <div className="border rounded-lg p-4 text-center">
+                      <h4 className="text-sm text-neutral-500 mb-1">Scope 3 Emissions</h4>
+                      <p className="text-xl font-semibold">0 tCO₂e</p>
+                      <p className="text-xs text-neutral-500 mt-1">Value chain emissions</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Supply Chain Analytics */}
+                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
+                  <h3 className="text-lg font-semibold mb-3">Supply Chain Analytics</h3>
+                  <p className="text-neutral-700 mb-4">
+                    Analyze the sustainability performance of your supply chain.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <h4 className="text-md font-medium mb-2">Carbon Neutral Suppliers</h4>
+                      <div className="border rounded-lg p-4 h-40 flex items-center justify-center">
+                        {approvedSuppliers.length > 0 ? (
+                          <div>
+                            <div className="flex justify-center mb-4">
+                              <div className="w-32 h-32 rounded-full border-8 border-green-100 flex items-center justify-center">
+                                <span className="text-xl font-semibold">
+                                  {/* Placeholder for supplier carbon neutral percentage */}
+                                  0%
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-center text-sm text-neutral-500">
+                              0 out of {approvedSuppliers.length} suppliers
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-center text-neutral-500">No supplier data available</p>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <h4 className="text-md font-medium mb-2">ISO 14001 Certified Suppliers</h4>
+                      <div className="border rounded-lg p-4 h-40 flex items-center justify-center">
+                        {approvedSuppliers.length > 0 ? (
+                          <div>
+                            <div className="flex justify-center mb-4">
+                              <div className="w-32 h-32 rounded-full border-8 border-blue-100 flex items-center justify-center">
+                                <span className="text-xl font-semibold">
+                                  {/* Placeholder for ISO 14001 certified percentage */}
+                                  0%
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-center text-sm text-neutral-500">
+                              0 out of {approvedSuppliers.length} suppliers
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-center text-neutral-500">No supplier data available</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Modals */}
       <InviteVendorModal 
