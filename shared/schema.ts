@@ -350,7 +350,16 @@ export const insertCarbonEmissionsSchema = createInsertSchema(carbonEmissions)
     scope2Emissions: true, 
     scope3Emissions: true, 
     totalEmissions: true 
-  }); // Omit calculated fields and id as they're generated server-side
+  }) // Omit calculated fields and id as they're generated server-side
+  .extend({
+    // Override the schema to accept numbers rather than strings for numeric fields
+    vehicleFuelDiesel: z.coerce.number().min(0).optional(),
+    vehicleFuelPetrol: z.coerce.number().min(0).optional(),
+    naturalGas: z.coerce.number().min(0).optional(),
+    lpgConsumption: z.coerce.number().min(0).optional(),
+    refrigerantLeakage: z.coerce.number().min(0).optional(),
+    electricityConsumption: z.coerce.number().min(0).optional()
+  });
 
 // Type definitions
 export type User = typeof users.$inferSelect;
