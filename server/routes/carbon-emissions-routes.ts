@@ -90,22 +90,23 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       
-      let query = db
-        .select()
-        .from(carbonEmissions)
-        .where(eq(carbonEmissions.companyId, companyId));
-        
+      // Build the base query conditions
+      const conditions = [eq(carbonEmissions.companyId, companyId)];
+      
       // Add filters if provided
       if (year !== undefined) {
-        query = query.where(eq(carbonEmissions.year, year));
+        conditions.push(eq(carbonEmissions.year, year));
       }
       
       if (month !== undefined) {
-        query = query.where(eq(carbonEmissions.month, month));
+        conditions.push(eq(carbonEmissions.month, month));
       }
       
-      // Sort by year and month (newest first)
-      const result = await query
+      // Execute query with all conditions and sorting
+      const result = await db
+        .select()
+        .from(carbonEmissions)
+        .where(and(...conditions))
         .orderBy(desc(carbonEmissions.year), desc(carbonEmissions.month));
         
       res.json(result);
@@ -232,7 +233,7 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
       // Insert data into database
       const [result] = await db
         .insert(carbonEmissions)
-        .values(insertData)
+        .values([insertData])
         .returning();
       
       res.status(201).json(result);
