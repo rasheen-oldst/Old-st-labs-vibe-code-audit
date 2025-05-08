@@ -75,18 +75,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-// Schema for carbon emissions data input
-const carbonEmissionsFormSchema = z.object({
-  year: z.coerce.number().int().min(2020).max(2030),
-  month: z.coerce.number().int().min(1).max(12),
-  vehicleFuelDiesel: z.coerce.number().min(0).optional(),
-  vehicleFuelPetrol: z.coerce.number().min(0).optional(),
-  naturalGas: z.coerce.number().min(0).optional(),
-  lpgConsumption: z.coerce.number().min(0).optional(),
-  refrigerantLeakage: z.coerce.number().min(0).optional(),
-  electricityConsumption: z.coerce.number().min(0).optional(),
-  notes: z.string().optional(),
-});
+// Import the form schema from shared/schema
+import { carbonEmissionsFormSchema } from "@shared/schema";
 
 type CarbonEmissionsFormValues = z.infer<typeof carbonEmissionsFormSchema>;
 

@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
-import { carbonEmissions, insertCarbonEmissionsSchema, CarbonEmissions } from "@shared/schema";
+import { carbonEmissions, insertCarbonEmissionsSchema, carbonEmissionsFormSchema, CarbonEmissions } from "@shared/schema";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { PgDatabase } from "drizzle-orm/pg-core";
 import * as schema from "@shared/schema";
@@ -202,8 +202,8 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
         return res.status(401).json({ message: "Unauthorized" });
       }
       
-      // Validate input using zod schema
-      const validatedData = insertCarbonEmissionsSchema.parse(req.body);
+      // Validate input using the form schema (no companyId required)
+      const validatedData = carbonEmissionsFormSchema.parse(req.body);
       
       // Set companyId from authenticated user
       const companyId = req.user?.companyId;
@@ -217,7 +217,7 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
       const scope3Emissions = 0; // Not calculated yet, placeholder for future
       const totalEmissions = scope1Emissions + scope2Emissions + scope3Emissions;
       
-      // Prepare data for insertion
+      // Prepare data for insertion with companyId added
       const insertData = {
         ...validatedData,
         companyId,

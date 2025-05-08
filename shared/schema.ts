@@ -343,6 +343,20 @@ export const carbonEmissions = pgTable("carbon_emissions", {
   updatedBy: integer("updated_by").references(() => users.id)
 });
 
+// Define a form schema for carbon emissions (without companyId)
+export const carbonEmissionsFormSchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2030),
+  month: z.coerce.number().int().min(1).max(12),
+  vehicleFuelDiesel: z.coerce.number().min(0).optional(),
+  vehicleFuelPetrol: z.coerce.number().min(0).optional(),
+  naturalGas: z.coerce.number().min(0).optional(),
+  lpgConsumption: z.coerce.number().min(0).optional(),
+  refrigerantLeakage: z.coerce.number().min(0).optional(),
+  electricityConsumption: z.coerce.number().min(0).optional(),
+  notes: z.string().optional(),
+});
+
+// Database schema for carbon emissions (includes companyId as required)
 export const insertCarbonEmissionsSchema = createInsertSchema(carbonEmissions)
   .omit({ 
     id: true, 
