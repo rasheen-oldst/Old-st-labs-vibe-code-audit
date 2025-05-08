@@ -16,6 +16,7 @@ import BusinessDocumentModal from "@/components/modals/business-document-modal";
 import AiUsageCard from "@/components/dashboard/ai-usage-card";
 import ComplianceSummaryCard from "@/components/dashboard/compliance-summary-card";
 import RecentDocumentsCard from "@/components/dashboard/recent-documents-card";
+import CarbonEmissionsPanel from "@/components/dashboard/carbon-emissions-panel";
 import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 
@@ -386,30 +387,8 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                {/* Carbon Tracking Section */}
-                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3">Carbon Footprint</h3>
-                  <p className="text-neutral-700 mb-4">
-                    Track your organization's carbon emissions and progress toward reduction targets.
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="border rounded-lg p-4 text-center">
-                      <h4 className="text-sm text-neutral-500 mb-1">Scope 1 Emissions</h4>
-                      <p className="text-xl font-semibold">0 tCO₂e</p>
-                      <p className="text-xs text-neutral-500 mt-1">Direct emissions</p>
-                    </div>
-                    <div className="border rounded-lg p-4 text-center">
-                      <h4 className="text-sm text-neutral-500 mb-1">Scope 2 Emissions</h4>
-                      <p className="text-xl font-semibold">0 tCO₂e</p>
-                      <p className="text-xs text-neutral-500 mt-1">Indirect emissions from energy</p>
-                    </div>
-                    <div className="border rounded-lg p-4 text-center">
-                      <h4 className="text-sm text-neutral-500 mb-1">Scope 3 Emissions</h4>
-                      <p className="text-xl font-semibold">0 tCO₂e</p>
-                      <p className="text-xs text-neutral-500 mt-1">Value chain emissions</p>
-                    </div>
-                  </div>
-                </div>
+                {/* Carbon Emissions Tracking Section */}
+                <CarbonEmissionsPanel />
 
                 {/* Sustainability Analytics */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
