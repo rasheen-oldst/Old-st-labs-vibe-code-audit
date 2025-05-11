@@ -161,12 +161,12 @@ export default function AskSusanPage() {
   // Handle witty responses for inappropriate messages
   const handleInappropriateMessage = (): string => {
     const wittyResponses = [
-      "As your AI Operations Director, I'd prefer to focus on helping your business thrive. Let's keep our conversations professional and constructive!",
-      "I'm designed to help with business operations, not that type of content. Perhaps we can discuss your business challenges instead?",
-      "I'm your professional AI Operations Director, not your drinking buddy! Let's stick to business topics where I can be most helpful.",
-      "That's not really in my wheelhouse as an Operations Director. I excel at business strategy and compliance - shall we focus there?",
-      "I'm afraid my expertise is in operations, not entertaining that type of request. How about we discuss something that can help your business grow?",
-      "As your virtual Operations Director, I need to maintain professional standards. Let's redirect to business matters where I can provide real value."
+      "Now, dear, that's hardly appropriate conversation! Let's stick to proper business matters, shall we?",
+      "I'm Susan, Ops Director, not your drinking buddy! Let's maintain standards and focus on business topics where I can be most helpful.",
+      "That's not the sort of thing we discuss in polite company. I'm here to help with your business operations, not... whatever that was.",
+      "My word! In all my years as an Ops Director, I've never! Let's redirect to proper business matters where I can provide real value.",
+      "It's not proper to discuss such things with a lady! Now, shall we focus on how I can help your business grow instead?",
+      "We simply don't entertain that sort of talk here. Back to business matters at once, if you please!"
     ];
     
     // Return a random witty response
@@ -191,8 +191,8 @@ export default function AskSusanPage() {
         
         // Display a toast to inform the user
         toast({
-          title: "Let's keep it professional",
-          description: "I'm your AI Operations Director. Let's focus on business topics.",
+          title: "Mind your manners!",
+          description: "Susan expects proper decorum. Let's focus on business topics.",
           variant: "default"
         });
         
@@ -301,7 +301,7 @@ export default function AskSusanPage() {
             <div>
               <h1 className="text-2xl font-bold">Hello {userFirstName}, what can I do for you?</h1>
               <p className="text-muted-foreground">
-                I'm your AI Operations Director, let's get your organisation growing
+                I'm Susan, your Ops Director, let's get your organisation growing
               </p>
             </div>
           </div>
@@ -320,7 +320,7 @@ export default function AskSusanPage() {
             <AlertCircle className="h-4 w-4 text-amber-500" />
             <AlertTitle>Notice</AlertTitle>
             <AlertDescription>
-              You're starting a new conversation with your AI Operations Director. Your previous messages will appear in the sidebar.
+              You're starting a new conversation with Susan, your Ops Director. Your previous messages will appear in the sidebar.
             </AlertDescription>
           </Alert>
         )}
@@ -357,7 +357,7 @@ export default function AskSusanPage() {
                       <span className="text-primary font-bold text-2xl">S</span>
                     </div>
                     <h3 className="text-xl font-semibold">
-                      Hi {userFirstName}, I'm your AI Operations Director
+                      Hi {userFirstName}, I'm Susan, your Ops Director
                     </h3>
                     <p className="text-muted-foreground max-w-md">
                       I can help you with business operations advice, compliance
