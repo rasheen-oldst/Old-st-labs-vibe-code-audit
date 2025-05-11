@@ -396,8 +396,8 @@ export default function AskSusanPage() {
                         <div className="flex items-start gap-2">
                           <div className="flex-1 bg-primary/10 p-3 rounded-lg">
                             <div className="font-medium text-primary">
-                              {/* Changed from "Susan" to "AI Operations Director" */}
-                              AI Operations Director
+                              {/* Changed back to "Susan, Ops Director" */}
+                              Susan, Ops Director
                             </div>
                             <div 
                               className="mt-1 prose prose-sm max-w-none"
@@ -418,8 +418,8 @@ export default function AskSusanPage() {
                         <div className="flex items-start gap-2">
                           <div className="flex-1 bg-primary/10 p-3 rounded-lg">
                             <div className="font-medium text-primary">
-                              {/* Changed from "Susan" to "AI Operations Director" */}
-                              AI Operations Director
+                              {/* Changed back to "Susan, Ops Director" */}
+                              Susan, Ops Director
                             </div>
                             <div className="flex items-center mt-2">
                               <Loader2 className="h-4 w-4 animate-spin mr-2" />
