@@ -585,9 +585,9 @@ export default function AuthPage() {
         {/* Right section - Hero */}
         <div className="hidden md:block md:w-1/2 bg-primary p-8 text-white">
           <div className="h-full flex flex-col justify-center">
-            <h2 className="text-3xl font-bold mb-4">Your Personal Operations Director</h2>
+            <h2 className="text-3xl font-bold mb-4">Smart Operations for Modern Businesses</h2>
             <p className="mb-6">
-              Buybill empowers your business with powerful frameworks, seamless risk management, and sustainability solutions that give you a competitive edge.
+              Buybill equips your organisation with proven frameworks, integrated risk controls and the help to take your business to the next level.
             </p>
             <ul className="space-y-3">
               <li className="flex items-center">
@@ -597,7 +597,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Access powerful operational frameworks that reduce complexity</span>
+                <span>Operational Excellence in your pocket</span>
               </li>
               <li className="flex items-center">
                 <div className="mr-3 bg-white/20 rounded-full p-1">
@@ -606,7 +606,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Implement comprehensive sustainability systems for your business</span>
+                <span>Embed full-spectrum sustainability practices across the business</span>
               </li>
               <li className="flex items-center">
                 <div className="mr-3 bg-white/20 rounded-full p-1">
@@ -615,16 +615,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Proactively identify and mitigate business risks</span>
-              </li>
-              <li className="flex items-center">
-                <div className="mr-3 bg-white/20 rounded-full p-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                  </svg>
-                </div>
-                <span>Demonstrate environmental responsibility to customers and partners</span>
+                <span>Just ask Susan - your AI Operations Director - for instant answers and expert guidance</span>
               </li>
             </ul>
           </div>
