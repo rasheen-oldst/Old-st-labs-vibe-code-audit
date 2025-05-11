@@ -155,6 +155,47 @@ export default function AuthPage() {
     }
   }, [invitationToken, registerForm]);
 
+  // Password reset email form
+  const resetPasswordForm = useForm({
+    resolver: zodResolver(
+      z.object({
+        email: z.string().email({ message: "Please enter a valid email address" }),
+      })
+    ),
+    defaultValues: {
+      email: "",
+    },
+  });
+
+  // Request password reset
+  async function onRequestPasswordReset(data: { email: string }) {
+    try {
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+      
+      if (response.ok) {
+        setResetEmailSent(true);
+      } else {
+        const errorData = await response.json();
+        resetPasswordForm.setError('email', { 
+          type: 'manual', 
+          message: errorData.message || 'Failed to send reset email' 
+        });
+      }
+    } catch (error) {
+      console.error('Reset password error:', error);
+      resetPasswordForm.setError('email', { 
+        type: 'manual', 
+        message: 'An error occurred. Please try again later.' 
+      });
+    }
+  }
+
   // Form submission handlers
   function onLoginSubmit(data: LoginFormValues) {
     loginMutation.mutate(data);
@@ -191,99 +232,182 @@ export default function AuthPage() {
 
             <TabsContent value="login">
               <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl">Welcome back</CardTitle>
-                  <CardDescription>
-                    Login to access your business operations dashboard
-                  </CardDescription>
-                  
-                  {loginError && (
-                    <Alert className="mt-4 bg-red-50 border-red-200">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                      </svg>
-                      <AlertTitle className="text-red-700">Login Error</AlertTitle>
-                      <AlertDescription className="text-red-600">
-                        {loginError}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <Form {...loginForm}>
-                    <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
-                      <FormField
-                        control={loginForm.control}
-                        name="username"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Username</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Enter your username" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={loginForm.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                              <div className="relative">
-                                <Input 
-                                  type={showPassword ? "text" : "password"} 
-                                  placeholder="Enter your password" 
-                                  {...field} 
-                                />
-                                <button
-                                  type="button"
-                                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-500"
-                                  onClick={() => setShowPassword(!showPassword)}
-                                >
-                                  {showPassword ? (
-                                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                                  ) : (
-                                    <Eye className="h-4 w-4" aria-hidden="true" />
-                                  )}
-                                </button>
-                              </div>
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                {!forgotPassword ? (
+                  <>
+                    <CardHeader>
+                      <CardTitle className="text-xl">Welcome back</CardTitle>
+                      <CardDescription>
+                        Login to access your business operations dashboard
+                      </CardDescription>
+                      
+                      {loginError && (
+                        <Alert className="mt-4 bg-red-50 border-red-200">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                          </svg>
+                          <AlertTitle className="text-red-700">Login Error</AlertTitle>
+                          <AlertDescription className="text-red-600">
+                            {loginError}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      <Form {...loginForm}>
+                        <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
+                          <FormField
+                            control={loginForm.control}
+                            name="username"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Username</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="Enter your username" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={loginForm.control}
+                            name="password"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Password</FormLabel>
+                                <FormControl>
+                                  <div className="relative">
+                                    <Input 
+                                      type={showPassword ? "text" : "password"} 
+                                      placeholder="Enter your password" 
+                                      {...field} 
+                                    />
+                                    <button
+                                      type="button"
+                                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-500"
+                                      onClick={() => setShowPassword(!showPassword)}
+                                    >
+                                      {showPassword ? (
+                                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                      ) : (
+                                        <Eye className="h-4 w-4" aria-hidden="true" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <div className="flex justify-end">
+                            <Button 
+                              type="button" 
+                              variant="link" 
+                              className="h-auto p-0 text-sm"
+                              onClick={() => setForgotPassword(true)}
+                            >
+                              Forgot password?
+                            </Button>
+                          </div>
+                          <Button 
+                            type="submit" 
+                            className="w-full" 
+                            disabled={loginMutation.isPending}
+                          >
+                            {loginMutation.isPending ? (
+                              <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Logging in...
+                              </>
+                            ) : (
+                              "Login"
+                            )}
+                          </Button>
+                        </form>
+                      </Form>
+                    </CardContent>
+                    <CardFooter className="flex justify-center text-sm">
+                      <span className="text-gray-500">Don't have an account? </span>
                       <Button 
-                        type="submit" 
-                        className="w-full" 
-                        disabled={loginMutation.isPending}
+                        variant="link" 
+                        className="pl-1 h-auto p-0"
+                        onClick={() => setActiveTab("register")}
                       >
-                        {loginMutation.isPending ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Logging in...
-                          </>
-                        ) : (
-                          "Login"
-                        )}
+                        Register now
                       </Button>
-                    </form>
-                  </Form>
-                </CardContent>
-                <CardFooter className="flex justify-center text-sm">
-                  <span className="text-gray-500">Don't have an account?</span>
-                  <Button 
-                    variant="link" 
-                    className="pl-1 h-auto p-0"
-                    onClick={() => setActiveTab("register")}
-                  >
-                    Register now
-                  </Button>
-                </CardFooter>
+                    </CardFooter>
+                  </>
+                ) : (
+                  <>
+                    <CardHeader>
+                      <CardTitle className="text-xl">Reset Password</CardTitle>
+                      <CardDescription>
+                        Enter your email to receive a password reset link
+                      </CardDescription>
+                      
+                      {resetEmailSent && (
+                        <Alert className="mt-4 bg-green-50 border-green-200">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                          </svg>
+                          <AlertTitle className="text-green-700">Email Sent</AlertTitle>
+                          <AlertDescription className="text-green-600">
+                            If an account exists with that email, a password reset link has been sent.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      <Form {...resetPasswordForm}>
+                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4">
+                          <FormField
+                            control={resetPasswordForm.control}
+                            name="email"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Email</FormLabel>
+                                <FormControl>
+                                  <Input type="email" placeholder="Enter your email address" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <div className="flex flex-col space-y-2">
+                            <Button 
+                              type="submit" 
+                              className="w-full"
+                              disabled={resetPasswordForm.formState.isSubmitting}
+                            >
+                              {resetPasswordForm.formState.isSubmitting ? (
+                                <>
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Sending...
+                                </>
+                              ) : (
+                                "Send Reset Link"
+                              )}
+                            </Button>
+                            <Button 
+                              type="button" 
+                              variant="outline" 
+                              className="w-full"
+                              onClick={() => {
+                                setForgotPassword(false);
+                                setResetEmailSent(false);
+                                resetPasswordForm.reset();
+                              }}
+                            >
+                              Back to Login
+                            </Button>
+                          </div>
+                        </form>
+                      </Form>
+                    </CardContent>
+                  </>
+                )}
               </Card>
             </TabsContent>
 
@@ -389,7 +513,24 @@ export default function AuthPage() {
                             <FormItem>
                               <FormLabel>Password</FormLabel>
                               <FormControl>
-                                <Input type="password" placeholder="Create a password" {...field} />
+                                <div className="relative">
+                                  <Input 
+                                    type={showRegisterPassword ? "text" : "password"} 
+                                    placeholder="Create a password" 
+                                    {...field} 
+                                  />
+                                  <button
+                                    type="button"
+                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-500"
+                                    onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                                  >
+                                    {showRegisterPassword ? (
+                                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                    ) : (
+                                      <Eye className="h-4 w-4" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </div>
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -444,9 +585,9 @@ export default function AuthPage() {
         {/* Right section - Hero */}
         <div className="hidden md:block md:w-1/2 bg-primary p-8 text-white">
           <div className="h-full flex flex-col justify-center">
-            <h2 className="text-3xl font-bold mb-4">Streamline Your Business Operations</h2>
+            <h2 className="text-3xl font-bold mb-4">Your Personal Operations Director</h2>
             <p className="mb-6">
-              Buybill helps small businesses manage documents, vendors, and supply chain connections with role-based access control.
+              Buybill empowers your business with powerful frameworks, seamless risk management, and sustainability solutions that give you a competitive edge.
             </p>
             <ul className="space-y-3">
               <li className="flex items-center">
@@ -456,7 +597,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Manage company documents and certifications</span>
+                <span>Access powerful operational frameworks that reduce complexity</span>
               </li>
               <li className="flex items-center">
                 <div className="mr-3 bg-white/20 rounded-full p-1">
@@ -465,7 +606,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Track vendors and supply chain connections</span>
+                <span>Implement comprehensive sustainability systems for your business</span>
               </li>
               <li className="flex items-center">
                 <div className="mr-3 bg-white/20 rounded-full p-1">
@@ -474,7 +615,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Role-based access for team collaboration</span>
+                <span>Proactively identify and mitigate business risks</span>
               </li>
               <li className="flex items-center">
                 <div className="mr-3 bg-white/20 rounded-full p-1">
@@ -483,7 +624,7 @@ export default function AuthPage() {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                 </div>
-                <span>Secure document storage and management</span>
+                <span>Demonstrate environmental responsibility to customers and partners</span>
               </li>
             </ul>
           </div>
