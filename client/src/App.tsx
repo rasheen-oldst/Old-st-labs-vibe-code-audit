@@ -1,6 +1,7 @@
 import { Switch, Route } from "wouter";
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
+import ResetPasswordPage from "@/pages/reset-password";
 import Dashboard from "@/pages/dashboard";
 import CompanyProfile from "@/pages/company-profile";
 import PublicProfile from "@/pages/public-profile";
@@ -25,6 +26,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/auth" component={AuthPage} />
+      <Route path="/reset-password" component={ResetPasswordPage} />
       <Route path="/public/companies/:uniqueId" component={PublicProfile} />
       <Route path="/companies/:uniqueId" component={PublicProfile} />
       <ProtectedRoute path="/" component={() => <Layout><Dashboard /></Layout>} />

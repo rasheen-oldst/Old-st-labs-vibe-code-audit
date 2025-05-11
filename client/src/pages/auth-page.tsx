@@ -170,7 +170,7 @@ export default function AuthPage() {
   // Request password reset
   async function onRequestPasswordReset(data: { email: string }) {
     try {
-      const response = await fetch('/api/forgot-password', {
+      const response = await fetch('/api/reset-password-request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -537,9 +537,60 @@ export function setupAuth(app: Express) {
         resetTokenExpiry: expiry
       });
       
-      // In a real application, send an email with the reset link
-      // For demo purposes, just log the token
-      console.log(`Password reset token for ${email}: ${token}`);
+      // Send email with reset link via SendGrid
+      const baseUrl = process.env.APP_URL || 'http://localhost:3000';
+      const resetLink = `${baseUrl}/reset-password?token=${token}`;
+      
+      try {
+        // Import from email.ts without changing the structure
+        const { sendEmail } = require('./email');
+        
+        await sendEmail({
+          to: email,
+          subject: "Reset Your Buybill Password",
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <div style="background-color: #F6F9FC; padding: 20px; border-bottom: 3px solid #5469D4;">
+                <h1 style="color: #2E3748; margin: 0;">Buybill</h1>
+              </div>
+              <div style="padding: 20px; background-color: #ffffff;">
+                <h2 style="color: #2E3748;">Password Reset Request</h2>
+                <p>Hello,</p>
+                <p>We received a request to reset your password for your Buybill account. If you didn't make this request, you can safely ignore this email.</p>
+                
+                <div style="margin: 30px 0; text-align: center;">
+                  <a href="${resetLink}" style="background-color: #5469D4; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: bold;">Reset Password</a>
+                </div>
+                
+                <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+                <p style="word-break: break-all; color: #5469D4;">${resetLink}</p>
+                
+                <p>This link will expire in 24 hours.</p>
+              </div>
+              <div style="padding: 20px; background-color: #F6F9FC; color: #6B7280; font-size: 12px; text-align: center;">
+                <p>This is an automated message from Buybill. Please do not reply to this email.</p>
+              </div>
+            </div>
+          `,
+          text: `
+            Hello,
+            
+            We received a request to reset your password for your Buybill account. If you didn't make this request, you can safely ignore this email.
+            
+            To reset your password, please visit this link:
+            ${resetLink}
+            
+            This link will expire in 24 hours.
+            
+            This is an automated message from Buybill. Please do not reply to this email.
+          `
+        });
+        
+        console.log(`Password reset email sent to ${email}`);
+      } catch (error) {
+        console.error(`Failed to send password reset email to ${email}:`, error);
+        // Continue execution even if email fails - don't expose to user that the account exists
+      }
       
       // Create activity record for password reset request
       await storage.createActivity({
