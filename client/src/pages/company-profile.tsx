@@ -1100,6 +1100,27 @@ export default function CompanyProfile() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Save Button */}
+                  {canEdit && (
+                    <div className="flex justify-end mt-4">
+                      <Button
+                        type="button"
+                        onClick={() => onSubmit(form.getValues())}
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" /> Save
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               )}
             </Card>
@@ -1354,7 +1375,7 @@ export default function CompanyProfile() {
                           <FormControl>
                             <div className="flex">
                               <YoutubeIcon className="h-4 w-4 mt-3 mr-2 text-muted-foreground" />
-                              <Input placeholder="https://www.youtube.com/..." {...field} />
+                              <Input placeholder="https://www.youtube.com/..." {...field} value={field.value || ''} />
                             </div>
                           </FormControl>
                           <FormMessage />
@@ -1421,7 +1442,7 @@ export default function CompanyProfile() {
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
                           <FormControl>
                             <Checkbox
-                              checked={field.value}
+                              checked={!!field.value}
                               onCheckedChange={field.onChange}
                             />
                           </FormControl>
