@@ -1538,7 +1538,7 @@ export default function CompanyProfile() {
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
                           <FormControl>
                             <Checkbox
-                              checked={field.value}
+                              checked={!!field.value}
                               onCheckedChange={field.onChange}
                             />
                           </FormControl>
@@ -1586,7 +1586,7 @@ export default function CompanyProfile() {
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
                           <FormControl>
                             <Checkbox
-                              checked={field.value}
+                              checked={!!field.value}
                               onCheckedChange={field.onChange}
                             />
                           </FormControl>
@@ -1610,7 +1610,7 @@ export default function CompanyProfile() {
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
                           <FormControl>
                             <Checkbox
-                              checked={field.value}
+                              checked={!!field.value}
                               onCheckedChange={field.onChange}
                             />
                           </FormControl>
@@ -1634,7 +1634,7 @@ export default function CompanyProfile() {
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 border p-4 rounded-md">
                           <FormControl>
                             <Checkbox
-                              checked={field.value}
+                              checked={!!field.value}
                               onCheckedChange={field.onChange}
                             />
                           </FormControl>
