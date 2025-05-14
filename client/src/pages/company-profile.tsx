@@ -793,8 +793,7 @@ export default function CompanyProfile() {
               </CardHeader>
               
               {expandOrgInfo && (
-                <CardContent>
-                  <div className="space-y-4">
+                <CardContent className="space-y-4">
                     {/* Organisation Name */}
                     <FormField
                       control={form.control}
@@ -1116,9 +1115,6 @@ export default function CompanyProfile() {
                         title="Add your Leadership Team" 
                         tooltipText={getTooltipText("leadership")} 
                         className="mb-0"
-                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
-                        canSave={canEdit}
-                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
@@ -1207,6 +1203,27 @@ export default function CompanyProfile() {
                       </div>
                     </div>
                   ))}
+
+                  {/* Save Button */}
+                  {canEdit && (
+                    <div className="flex justify-end mt-4">
+                      <Button
+                        type="button"
+                        onClick={() => onSubmit(form.getValues())}
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" /> Save
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               )}
             </Card>
@@ -1222,9 +1239,6 @@ export default function CompanyProfile() {
                         title="Enhance your Digital Presence" 
                         tooltipText={getTooltipText("socialMedia")} 
                         className="mb-0"
-                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
-                        canSave={canEdit}
-                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
