@@ -1613,7 +1613,8 @@ export default function CompanyProfile() {
                       <SectionHeader 
                         title="Add your Visual Portfolio" 
                         tooltipText={getTooltipText("images")} 
-                        className="mb-0" 
+                        className="mb-0"
+                        showSaveButton={false}
                       />
                     </div>
                   </CardTitle>
@@ -1662,7 +1663,10 @@ export default function CompanyProfile() {
                       <SectionHeader 
                         title="Industry Classification (SIC Codes)" 
                         tooltipText={getTooltipText("sicCodes")} 
-                        className="mb-0" 
+                        className="mb-0"
+                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
+                        canSave={canEdit}
+                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
