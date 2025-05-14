@@ -39,7 +39,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   // Use the alerts hook to get total alerts
   const { alertInsurances, alertCertifications, alertContracts, totalAlerts } = useAlerts();
   
-  // Fetch company data
+  // Fetch company data with no stale time to ensure we have fresh data after logo updates
   const { data: companyData, isLoading: isCompanyLoading } = useQuery({
     queryKey: ["/api/companies", user?.companyId],
     queryFn: async () => {
@@ -54,7 +54,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       return data;
     },
     enabled: !!user?.companyId,
-    staleTime: 60000, // Cache for 1 minute
+    staleTime: 0, // No cache to always fetch fresh data when logo changes
   });
 
   // Update page title based on current location
