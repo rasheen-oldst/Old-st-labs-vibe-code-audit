@@ -780,9 +780,6 @@ export default function CompanyProfile() {
                         title="Add your Organisation Information" 
                         tooltipText={getTooltipText("organizationInfo")} 
                         className="mb-0"
-                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
-                        canSave={canEdit}
-                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
@@ -796,11 +793,12 @@ export default function CompanyProfile() {
               </CardHeader>
               
               {expandOrgInfo && (
-                <CardContent className="space-y-4">
-                  {/* Organisation Name */}
-                  <FormField
-                    control={form.control}
-                    name="name"
+                <CardContent>
+                  <div className="space-y-4">
+                    {/* Organisation Name */}
+                    <FormField
+                      control={form.control}
+                      name="name"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Organisation Name</FormLabel>
