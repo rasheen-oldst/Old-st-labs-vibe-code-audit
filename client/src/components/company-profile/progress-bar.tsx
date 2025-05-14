@@ -45,7 +45,7 @@ export function ProfileProgressBar({ company, imageCount }: ProfileProgressBarPr
       complete: hasESG(company)
     },
     { 
-      name: "Visual Portfolio", 
+      name: "Image Gallery", 
       complete: imageCount > 0
     },
     { 

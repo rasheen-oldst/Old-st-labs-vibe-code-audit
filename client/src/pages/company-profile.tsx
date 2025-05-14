@@ -1683,7 +1683,7 @@ export default function CompanyProfile() {
                     <ImageIcon className="h-5 w-5" />
                     <div className="flex-1">
                       <SectionHeader 
-                        title="Add your Visual Portfolio" 
+                        title="Add your Image Gallery" 
                         tooltipText={getTooltipText("images")} 
                         className="mb-0"
                         showSaveButton={false}

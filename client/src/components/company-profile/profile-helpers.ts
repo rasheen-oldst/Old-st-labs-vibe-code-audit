@@ -7,16 +7,17 @@ export const TOTAL_SECTIONS = 6;
  * Check if company has basic information
  */
 export function hasBasicInfo(company: Company): boolean {
-  return !!(
-    company.name &&
-    company.organizationType &&
-    company.description &&
-    company.industry &&
-    company.phone &&
-    company.address &&
-    company.city &&
-    company.country
-  );
+  // Count how many basic info fields are filled
+  const requiredFields = ["name", "organizationType", "description", "industry", "phone", "website", "address", "city"];
+  let count = 0;
+  
+  for (const field of requiredFields) {
+    if (company[field as keyof Company]) {
+      count++;
+    }
+  }
+  
+  return count >= 3; // Consider complete if at least 3 fields are filled
 }
 
 /**
@@ -103,7 +104,7 @@ export function getTooltipText(section: string): string {
     case "sicCodes":
       return "Standard Industrial Classification (SIC) codes help categorize your business activities and make your organization more discoverable.";
     case "images":
-      return "Upload images that showcase your products, services, projects, or team to create a visual representation of your organization.";
+      return "Upload images to your Image Gallery that showcase your products, services, projects, or team to create a visual representation of your organization.";
     default:
       return "";
   }
