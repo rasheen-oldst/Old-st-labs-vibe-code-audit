@@ -1117,7 +1117,10 @@ export default function CompanyProfile() {
                       <SectionHeader 
                         title="Add your Leadership Team" 
                         tooltipText={getTooltipText("leadership")} 
-                        className="mb-0" 
+                        className="mb-0"
+                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
+                        canSave={canEdit}
+                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
@@ -1220,7 +1223,10 @@ export default function CompanyProfile() {
                       <SectionHeader 
                         title="Enhance your Digital Presence" 
                         tooltipText={getTooltipText("socialMedia")} 
-                        className="mb-0" 
+                        className="mb-0"
+                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
+                        canSave={canEdit}
+                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
@@ -1358,7 +1364,10 @@ export default function CompanyProfile() {
                       <SectionHeader 
                         title="Add your Sustainability & Diversity Credentials" 
                         tooltipText={getTooltipText("esg")} 
-                        className="mb-0" 
+                        className="mb-0"
+                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
+                        canSave={canEdit}
+                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
