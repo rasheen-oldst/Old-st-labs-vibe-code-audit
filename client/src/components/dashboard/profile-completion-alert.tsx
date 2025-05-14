@@ -35,7 +35,7 @@ export function ProfileCompletionAlert({ company, imageCount }: ProfileCompletio
           )}
         </p>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/company-profile" className="flex items-center gap-1 border-amber-400 text-amber-700 hover:text-amber-800 hover:bg-amber-100">
+          <Link to="/company" className="flex items-center gap-1 border-amber-400 text-amber-700 hover:text-amber-800 hover:bg-amber-100">
             <span>Complete your profile</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
