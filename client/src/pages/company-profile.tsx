@@ -393,8 +393,9 @@ export default function CompanyProfile() {
       return await res.json();
     },
     onSuccess: (updatedData) => {
-      // Invalidate the cache using the same query key format as the company query
+      // Invalidate all company queries to refresh the logo in the header
       queryClient.invalidateQueries({ queryKey: [companyQuery] });
+      queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       
       // Explicitly refetch to ensure we have the latest data
       refetch();
@@ -407,9 +408,14 @@ export default function CompanyProfile() {
       setExpandESG(false);
       setExpandImageGallery(false);
       
+      // Check if logo was updated
+      const logoWasUpdated = data.logoFile !== undefined || data.logo !== company?.logo;
+      
       toast({
         title: "Organisation profile updated",
-        description: "Your organisation information has been successfully updated.",
+        description: logoWasUpdated 
+          ? "Your organisation information and logo have been successfully updated."
+          : "Your organisation information has been successfully updated.",
       });
     },
     onError: (error) => {
