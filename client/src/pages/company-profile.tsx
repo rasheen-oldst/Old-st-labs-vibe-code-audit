@@ -1362,6 +1362,27 @@ export default function CompanyProfile() {
                       )}
                     />
                   </div>
+
+                  {/* Save Button */}
+                  {canEdit && (
+                    <div className="flex justify-end mt-4">
+                      <Button
+                        type="button"
+                        onClick={() => onSubmit(form.getValues())}
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" /> Save
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               )}
             </Card>
@@ -1377,9 +1398,6 @@ export default function CompanyProfile() {
                         title="Add your Sustainability & Diversity Credentials" 
                         tooltipText={getTooltipText("esg")} 
                         className="mb-0"
-                        onSave={canEdit ? onSubmit.bind(null, form.getValues()) : undefined}
-                        canSave={canEdit}
-                        isSaving={updateCompany.isPending}
                       />
                     </div>
                   </CardTitle>
@@ -1611,6 +1629,27 @@ export default function CompanyProfile() {
                       )}
                     />
                   </div>
+
+                  {/* Save Button */}
+                  {canEdit && (
+                    <div className="flex justify-end mt-4">
+                      <Button
+                        type="button"
+                        onClick={() => onSubmit(form.getValues())}
+                        disabled={updateCompany.isPending}
+                      >
+                        {updateCompany.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" /> Save
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               )}
             </Card>
