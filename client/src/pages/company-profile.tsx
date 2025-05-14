@@ -824,7 +824,7 @@ export default function CompanyProfile() {
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="Limited Company">Limited Company</SelectItem>
-                            <SelectItem value="Sole Trader">Sole Trader</SelectItem>
+                            <SelectItem value="Sole trader">Sole Trader</SelectItem>
                             <SelectItem value="Partnership">Partnership</SelectItem>
                             <SelectItem value="LLP">Limited Liability Partnership (LLP)</SelectItem>
                             <SelectItem value="Charity">Charity or Non-profit</SelectItem>

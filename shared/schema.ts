@@ -52,7 +52,8 @@ export const companies = pgTable("companies", {
   name: text("name").notNull(),
   organizationType: text("organization_type", { 
     enum: ["Sole trader", "Limited Company", "Charity", "Community Interest Company", 
-           "Housing Association", "NHS Trust", "Local Authority", "School", "Academy", "University"] 
+           "Housing Association", "NHS Trust", "Local Authority", "School", "Academy", "University",
+           "Partnership", "LLP", "Public Limited Company", "Government", "Educational", "Other"] 
   }),
   companyNumber: text("company_number"), // Company registration number
   description: text("description"),
