@@ -166,7 +166,11 @@ export default function AskSusanPage() {
       "That's not the sort of thing we discuss in polite company. I'm here to help with your business operations, not... whatever that was.",
       "My word! In all my years as an Ops Director, I've never! Let's redirect to proper business matters where I can provide real value.",
       "It's not proper to discuss such things with a lady! Now, shall we focus on how I can help your business grow instead?",
-      "We simply don't entertain that sort of talk here. Back to business matters at once, if you please!"
+      "We simply don't entertain that sort of talk here. Back to business matters at once, if you please!",
+      "Good heavens! What would the headmaster say? Let's return to professional matters immediately.",
+      "I'm clutching my pearls in shock! In my day, we discussed inventory management, not... this.",
+      "Oh my! I'm afraid my boarding school education hasn't prepared me for such questions. Let's discuss your supply chain instead.",
+      "I must say, that's quite enough of that! Let's focus on helping your business thrive, shall we?"
     ];
     
     // Return a random witty response

@@ -408,8 +408,9 @@ export default function CompanyProfile() {
       setExpandESG(false);
       setExpandImageGallery(false);
       
-      // Check if logo was updated
-      const logoWasUpdated = data.logoFile !== undefined || data.logo !== company?.logo;
+      // Check if form has logoFile set or if the logo is different from current company logo
+      const formData = form.getValues();
+      const logoWasUpdated = formData.logoFile !== undefined || formData.logo !== company?.logo;
       
       toast({
         title: "Organisation profile updated",
