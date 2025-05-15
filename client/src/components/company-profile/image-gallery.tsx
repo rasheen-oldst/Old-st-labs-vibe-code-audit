@@ -85,10 +85,16 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({ companyId, isPublic 
   console.log('Image Gallery queryKey:', imageQueryKey);
   console.log('isPublic:', isPublic, 'companyId:', companyId, 'uniqueId:', uniqueId);
   
-  const { data: images = [], isLoading } = useQuery<CompanyImage[]>({
+  const { data: images = [], isLoading, error } = useQuery<CompanyImage[]>({
     queryKey: imageQueryKey,
     refetchOnWindowFocus: false,
     enabled: isPublic ? !!(uniqueId || companyId) : !!companyId,
+    onError: (error) => {
+      console.error("Error fetching images:", error);
+    },
+    onSuccess: (data) => {
+      console.log(`Successfully loaded ${data.length} images:`, data);
+    }
   });
 
   const deleteMutation = useMutation({

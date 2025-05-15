@@ -86,13 +86,16 @@ const storage_config = multer.diskStorage({
     
     // Create directory if it doesn't exist
     fs.mkdirSync(destination, { recursive: true });
+    console.log(`Saving file to directory: ${destination}`);
     cb(null, destination);
   },
   filename: function (req, file, cb) {
     // Generate a unique filename with timestamp and original extension
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
     const ext = path.extname(file.originalname);
-    cb(null, uniqueSuffix + ext);
+    const fileName = uniqueSuffix + ext;
+    console.log(`Generated filename: ${fileName}`);
+    cb(null, fileName);
   }
 });
 
@@ -3039,10 +3042,20 @@ Do not include version numbers, dates, or author information as I will handle th
         });
       }
       
+      // Properly format the image path to be consistent
+      let imagePath = req.file.path;
+      
+      // Ensure path is properly formatted for web access
+      if (!imagePath.startsWith('/')) {
+        imagePath = '/' + imagePath;
+      }
+      
+      console.log("Formatted image path:", imagePath);
+      
       // Create the image record
       const imageData = insertCompanyImageSchema.parse({
         companyId: companyId,
-        imagePath: req.file.path,
+        imagePath: imagePath,
         caption: req.body.caption || null,
         displayOrder: parseInt(req.body.displayOrder || '0'),
         uploadedAt: new Date(),

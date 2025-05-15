@@ -60,17 +60,29 @@ export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({
       console.log('Uploading image for company ID:', companyId);
       console.log('FormData contains companyId:', formData.get('companyId'));
       
-      const response = await fetch('/api/company-images', {
-        method: 'POST',
-        body: formData,
-      });
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to upload image');
+      // Debug what's inside the FormData
+      for (const pair of (formData as any).entries()) {
+        console.log(`FormData contains: ${pair[0]}: ${pair[1]}`);
       }
       
-      return response.json();
+      try {
+        const response = await fetch('/api/company-images', {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to upload image');
+        }
+        
+        const result = await response.json();
+        console.log('Upload response:', result);
+        return result;
+      } catch (error) {
+        console.error('Upload fetch error:', error);
+        throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/company-images'] });
