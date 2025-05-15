@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { CompanyImage } from '@shared/schema';
 
 interface CompanyImageFormProps {
+  companyId: number;
   onSuccess: () => void;
   existingImage?: CompanyImage;
   isEdit?: boolean;
@@ -20,53 +21,33 @@ interface CompanyImageFormProps {
 
 // Form schema for image upload
 const imageUploadSchema = z.object({
-  image: z.instanceof(FileList).refine(
-    (files) => !files || files.length === 1, 
-    {
-      message: "Please select one image file",
-    }
-  ).refine(
-    (files) => {
-      if (!files || files.length === 0) return true;
-      return files[0].size <= 1024 * 1024; // 1MB max
-    },
-    {
-      message: "Image must be less than 1MB",
-    }
-  ).refine(
-    (files) => {
-      if (!files || files.length === 0) return true;
-      return files[0].type.startsWith('image/');
-    },
-    {
-      message: "File must be an image",
-    }
-  ).optional(),
   caption: z.string().max(100, "Caption must be 100 characters or less").optional().nullable(),
-  displayOrder: z.number().int().min(0).max(99).optional(),
+  displayOrder: z.number().int().min(0).max(99).default(0),
 });
 
 // Form schema for editing image (no file upload)
 const imageEditSchema = z.object({
   caption: z.string().max(100, "Caption must be 100 characters or less").optional().nullable(),
-  displayOrder: z.number().int().min(0).max(99).optional(),
+  displayOrder: z.number().int().min(0).max(99).default(0),
 });
 
-type ImageUploadValues = z.infer<typeof imageUploadSchema>;
-type ImageEditValues = z.infer<typeof imageEditSchema>;
+type FormValues = z.infer<typeof imageUploadSchema>;
 
 export const CompanyImageForm = ({ 
+  companyId,
   onSuccess,
   existingImage,
   isEdit = false,
   maxImages = 10,
   currentCount = 0
 }: CompanyImageFormProps) => {
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(existingImage?.imagePath || null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const form = useForm<ImageUploadValues | ImageEditValues>({
+  // Initialize the form with Zod validation
+  const form = useForm<FormValues>({
     resolver: zodResolver(isEdit ? imageEditSchema : imageUploadSchema),
     defaultValues: {
       caption: existingImage?.caption || '',
@@ -75,10 +56,10 @@ export const CompanyImageForm = ({
   });
 
   const uploadMutation = useMutation({
-    mutationFn: async (data: FormData) => {
+    mutationFn: async (formData: FormData) => {
       const response = await fetch('/api/company-images', {
         method: 'POST',
-        body: data,
+        body: formData,
       });
       
       if (!response.ok) {
@@ -141,7 +122,46 @@ export const CompanyImageForm = ({
     }
   });
 
-  const onSubmit = (values: ImageUploadValues | ImageEditValues) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // File size validation
+      if (file.size > 1024 * 1024) { // 1MB
+        toast({
+          title: "File too large",
+          description: "Image must be less than 1MB",
+          variant: "destructive",
+        });
+        e.target.value = ''; // Clear the input
+        return;
+      }
+      
+      // File type validation
+      if (!file.type.startsWith('image/')) {
+        toast({
+          title: "Invalid file type",
+          description: "Please select an image file",
+          variant: "destructive",
+        });
+        e.target.value = ''; // Clear the input
+        return;
+      }
+      
+      setImageFile(file);
+      
+      // Create preview URL
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreviewUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setImageFile(null);
+      setPreviewUrl(null);
+    }
+  };
+
+  const onSubmit = (values: FormValues) => {
     if (isEdit) {
       // Edit existing image (caption and display order only)
       updateMutation.mutate({
@@ -150,7 +170,7 @@ export const CompanyImageForm = ({
       });
     } else {
       // Upload new image
-      if (!values.image || values.image.length === 0) {
+      if (!imageFile) {
         toast({
           title: "No image selected",
           description: "Please select an image file to upload.",
@@ -160,24 +180,13 @@ export const CompanyImageForm = ({
       }
       
       const formData = new FormData();
-      formData.append('image', values.image[0]);
+      formData.append('image', imageFile);
+      formData.append('companyId', companyId.toString());
       if (values.caption) formData.append('caption', values.caption);
       if (values.displayOrder !== undefined) formData.append('displayOrder', values.displayOrder.toString());
       
+      console.log('Uploading image for company ID:', companyId);
       uploadMutation.mutate(formData);
-    }
-  };
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviewUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      setPreviewUrl(null);
     }
   };
 
@@ -189,45 +198,34 @@ export const CompanyImageForm = ({
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         {/* Image Upload Field (only for new images) */}
         {!isEdit && (
-          <FormField
-            control={form.control}
-            name="image"
-            render={({ field: { onChange, onBlur, value, ...field } }) => (
-              <FormItem>
-                <FormLabel>Image</FormLabel>
-                <FormControl>
-                  <div className="space-y-2">
-                    <Input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadMutation.isPending || isLimitReached}
-                      onBlur={onBlur}
-                      onChange={(e) => {
-                        onChange(e.target.files);
-                        handleImageChange(e);
-                      }}
-                      {...field}
+          <FormItem>
+            <FormLabel>Image</FormLabel>
+            <FormControl>
+              <div className="space-y-2">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadMutation.isPending || isLimitReached}
+                  onChange={handleImageChange}
+                />
+                {isLimitReached && (
+                  <p className="text-destructive text-sm">
+                    Maximum number of images reached ({maxImages})
+                  </p>
+                )}
+                {previewUrl && (
+                  <div className="mt-2 h-[200px] w-full flex justify-center border rounded-md overflow-hidden">
+                    <img
+                      src={previewUrl}
+                      alt="Preview"
+                      className="object-contain h-full"
                     />
-                    {isLimitReached && (
-                      <p className="text-destructive text-sm">
-                        Maximum number of images reached ({maxImages})
-                      </p>
-                    )}
-                    {previewUrl && (
-                      <div className="mt-2 h-[200px] w-full flex justify-center border rounded-md overflow-hidden">
-                        <img
-                          src={previewUrl}
-                          alt="Preview"
-                          className="object-contain h-full"
-                        />
-                      </div>
-                    )}
                   </div>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                )}
+              </div>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
         )}
 
         {/* Image Caption Field */}

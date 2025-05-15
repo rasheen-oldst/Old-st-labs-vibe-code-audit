@@ -187,6 +187,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                 </DialogDescription>
               </DialogHeader>
               <CompanyImageForm 
+                companyId={companyId}
                 onSuccess={() => setIsUploading(false)}
                 maxImages={10}
                 currentCount={0}
@@ -291,6 +292,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
               </DialogDescription>
             </DialogHeader>
             <CompanyImageForm 
+              companyId={companyId}
               onSuccess={() => setIsUploading(false)}
               maxImages={10}
               currentCount={images.length}
@@ -310,6 +312,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
               </DialogDescription>
             </DialogHeader>
             <CompanyImageForm 
+              companyId={companyId}
               onSuccess={() => setIsEditing(false)}
               existingImage={selectedImage}
               isEdit={true}
