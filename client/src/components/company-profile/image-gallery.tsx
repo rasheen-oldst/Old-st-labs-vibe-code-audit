@@ -44,7 +44,7 @@ interface ImageGalleryProps {
   isPublic?: boolean;
 }
 
-export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = ({ companyId, isPublic = false }) => {
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
   const [count, setCount] = useState(0);
@@ -56,7 +56,6 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
   const queryClient = useQueryClient();
 
   // For public view, we need to get the company's uniqueId from the route URL
-  // For non-public view, we use the company ID directly
   const getPublicCompanyUniqueId = () => {
     if (isPublic) {
       // Get uniqueId from the current URL path if viewing a public profile
@@ -86,19 +85,10 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
   console.log('Image Gallery queryKey:', imageQueryKey);
   console.log('isPublic:', isPublic, 'companyId:', companyId, 'uniqueId:', uniqueId);
   
-  const { data: images = [], isLoading, error } = useQuery<CompanyImage[]>({
+  const { data: images = [], isLoading } = useQuery<CompanyImage[]>({
     queryKey: imageQueryKey,
     refetchOnWindowFocus: false,
     enabled: isPublic ? !!(uniqueId || companyId) : !!companyId,
-    onError: (error) => {
-      console.error('Error fetching images:', error);
-    },
-    onSuccess: (data) => {
-      console.log('Successfully fetched images:', data.length, 'images found');
-      if (data.length > 0) {
-        console.log('First image path:', data[0].imagePath);
-      }
-    }
   });
 
   const deleteMutation = useMutation({
@@ -114,7 +104,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
       setIsDeleting(false);
       setSelectedImage(null);
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({
         title: "Failed to delete image",
         description: error.message,
@@ -161,9 +151,6 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
     );
   }
 
-  // We'll skip rendering the error state since we handle it in onError
-  // and we just want to show empty state when there's an error
-
   if (!images || images.length === 0) {
     return (
       <div className="text-center p-8 border rounded-md bg-secondary/50">
@@ -183,7 +170,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
               <DialogHeader>
                 <DialogTitle>Upload Company Image</DialogTitle>
                 <DialogDescription>
-                  Add images to showcase your company. You can upload up to 10 images (max 1MB each).
+                  Add images to showcase your company. You can upload up to 10 images (max 5MB each).
                 </DialogDescription>
               </DialogHeader>
               <CompanyImageForm 
@@ -211,7 +198,9 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                     <img 
                       src={
                         // Always ensure we have a leading slash for consistent path resolution
-                        image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`
+                        image.imagePath && image.imagePath.startsWith('/') 
+                          ? image.imagePath 
+                          : `/${image.imagePath}`
                       } 
                       alt={image.caption || 'Company image'} 
                       className="object-cover w-full h-[300px]"
@@ -219,7 +208,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                         console.error("Image failed to load:", image.imagePath);
                         // Log more details to help debug
                         console.log("Full image URL attempted:", window.location.origin + (image.imagePath.startsWith('/') ? image.imagePath : `/${image.imagePath}`));
-                        e.currentTarget.src = "https://placehold.co/600x400/jpeg?text=Image+Unavailable";
+                        (e.target as HTMLImageElement).src = "https://placehold.co/600x400/jpeg?text=Image+Unavailable";
                       }}
                     />
                     {!isPublic && (
@@ -288,7 +277,7 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
             <DialogHeader>
               <DialogTitle>Upload Company Image</DialogTitle>
               <DialogDescription>
-                Add images to showcase your company. You can upload up to 10 images (max 1MB each).
+                Add images to showcase your company. You can upload up to 10 images (max 5MB each).
               </DialogDescription>
             </DialogHeader>
             <CompanyImageForm 
@@ -336,6 +325,9 @@ export const ImageGallery = ({ companyId, isPublic = false }: ImageGalleryProps)
                 src={selectedImage.imagePath} 
                 alt="To delete" 
                 className="h-32 object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "https://placehold.co/600x400/jpeg?text=Image+Unavailable";
+                }}
               />
             </div>
             <div className="flex justify-end gap-2">

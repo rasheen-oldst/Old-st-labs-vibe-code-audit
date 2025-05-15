@@ -22,25 +22,25 @@ interface CompanyImageFormProps {
 // Form schema for image upload
 const imageUploadSchema = z.object({
   caption: z.string().max(100, "Caption must be 100 characters or less").optional().nullable(),
-  displayOrder: z.number().int().min(0).max(99).default(0),
+  displayOrder: z.coerce.number().int().min(0).max(99).default(0),
 });
 
 // Form schema for editing image (no file upload)
 const imageEditSchema = z.object({
   caption: z.string().max(100, "Caption must be 100 characters or less").optional().nullable(),
-  displayOrder: z.number().int().min(0).max(99).default(0),
+  displayOrder: z.coerce.number().int().min(0).max(99).default(0),
 });
 
 type FormValues = z.infer<typeof imageUploadSchema>;
 
-export const CompanyImageForm = ({ 
+export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({ 
   companyId,
   onSuccess,
   existingImage,
   isEdit = false,
   maxImages = 10,
   currentCount = 0
-}: CompanyImageFormProps) => {
+}) => {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(existingImage?.imagePath || null);
   const { toast } = useToast();
@@ -57,6 +57,9 @@ export const CompanyImageForm = ({
 
   const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
+      console.log('Uploading image for company ID:', companyId);
+      console.log('FormData contains companyId:', formData.get('companyId'));
+      
       const response = await fetch('/api/company-images', {
         method: 'POST',
         body: formData,
@@ -76,8 +79,13 @@ export const CompanyImageForm = ({
         description: "Your image has been added to the gallery."
       });
       onSuccess();
+      // Clear form data
+      form.reset();
+      setImageFile(null);
+      setPreviewUrl(null);
     },
-    onError: (error) => {
+    onError: (error: Error) => {
+      console.error('Upload error:', error);
       toast({
         title: "Upload failed",
         description: error.message,
@@ -113,7 +121,8 @@ export const CompanyImageForm = ({
       });
       onSuccess();
     },
-    onError: (error) => {
+    onError: (error: Error) => {
+      console.error('Update error:', error);
       toast({
         title: "Update failed",
         description: error.message,
@@ -126,10 +135,10 @@ export const CompanyImageForm = ({
     const file = e.target.files?.[0];
     if (file) {
       // File size validation
-      if (file.size > 1024 * 1024) { // 1MB
+      if (file.size > 5 * 1024 * 1024) { // 5MB
         toast({
           title: "File too large",
-          description: "Image must be less than 1MB",
+          description: "Image must be less than 5MB",
           variant: "destructive",
         });
         e.target.value = ''; // Clear the input
@@ -182,10 +191,13 @@ export const CompanyImageForm = ({
       const formData = new FormData();
       formData.append('image', imageFile);
       formData.append('companyId', companyId.toString());
-      if (values.caption) formData.append('caption', values.caption);
-      if (values.displayOrder !== undefined) formData.append('displayOrder', values.displayOrder.toString());
       
-      console.log('Uploading image for company ID:', companyId);
+      if (values.caption) {
+        formData.append('caption', values.caption);
+      }
+      
+      formData.append('displayOrder', values.displayOrder.toString());
+      
       uploadMutation.mutate(formData);
     }
   };
@@ -262,8 +274,7 @@ export const CompanyImageForm = ({
                   max={99}
                   disabled={uploadMutation.isPending || updateMutation.isPending}
                   {...field}
-                  value={field.value || 0}
-                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                  onChange={(e) => field.onChange(e.target.value)}
                 />
               </FormControl>
               <FormMessage />

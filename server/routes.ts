@@ -3019,8 +3019,18 @@ Do not include version numbers, dates, or author information as I will handle th
         return res.status(400).json({ message: "No image file provided" });
       }
       
+      console.log("Image upload request body:", req.body);
+      console.log("File information:", req.file);
+      
+      // Allow specifying company ID in the form or use the user's company ID
+      const companyId = req.body.companyId 
+        ? parseInt(req.body.companyId) 
+        : req.user!.companyId!;
+        
+      console.log("Using company ID for image upload:", companyId);
+      
       // Count existing images for this company
-      const existingImages = await storage.getCompanyImagesByCompany(req.user!.companyId!);
+      const existingImages = await storage.getCompanyImagesByCompany(companyId);
       
       // Limit to 10 images per company
       if (existingImages.length >= 10) {
@@ -3031,7 +3041,7 @@ Do not include version numbers, dates, or author information as I will handle th
       
       // Create the image record
       const imageData = insertCompanyImageSchema.parse({
-        companyId: req.user!.companyId!,
+        companyId: companyId,
         imagePath: req.file.path,
         caption: req.body.caption || null,
         displayOrder: parseInt(req.body.displayOrder || '0'),
