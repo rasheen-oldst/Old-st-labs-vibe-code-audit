@@ -1709,24 +1709,32 @@ export default function CompanyProfile() {
               {expandImageGallery && (
                 <CardContent>
                   {company && (
-                    <Tabs defaultValue="gallery" className="w-full">
-                      <TabsList className="mb-4">
-                        <TabsTrigger value="gallery">Gallery</TabsTrigger>
-                        <TabsTrigger value="upload">Upload</TabsTrigger>
-                      </TabsList>
-                      <TabsContent value="gallery">
-                        <ImageGallery companyId={company.id} />
-                      </TabsContent>
-                      <TabsContent value="upload">
-                        <CompanyImageForm companyId={company.id} onSuccess={() => {
-                          // After successful upload, show a message
-                          toast({
-                            title: "Image uploaded",
-                            description: "Your image has been successfully uploaded.",
-                          });
-                        }} />
-                      </TabsContent>
-                    </Tabs>
+                    <div className="relative" style={{ zIndex: 10 }}>
+                      <Tabs defaultValue="gallery" className="w-full">
+                        <TabsList className="mb-4">
+                          <TabsTrigger value="gallery">Gallery</TabsTrigger>
+                          <TabsTrigger value="upload">Upload</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="gallery">
+                          <ImageGallery companyId={company.id} />
+                        </TabsContent>
+                        <TabsContent value="upload">
+                          {/* We add this div to create a separate stacking context */}
+                          <CompanyImageForm 
+                            companyId={company.id} 
+                            onSuccess={() => {
+                              // After successful upload, show a message
+                              toast({
+                                title: "Image uploaded",
+                                description: "Your image has been successfully uploaded and will appear in the gallery.",
+                              });
+                              // Refresh the gallery data
+                              queryClient.invalidateQueries({ queryKey: ['/api/company-images'] });
+                            }} 
+                          />
+                        </TabsContent>
+                      </Tabs>
+                    </div>
                   )}
                 </CardContent>
               )}

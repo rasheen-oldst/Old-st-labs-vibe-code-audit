@@ -3048,52 +3048,74 @@ Do not include version numbers, dates, or author information as I will handle th
   // Upload company image route - simplified version
   app.post("/api/company-images", isUser, uploadMiddleware.single('image'), async (req, res) => {
     try {
+      console.log("Image upload request received with body:", req.body);
+      
       if (!req.file) {
+        console.error("No image file in request");
         return res.status(400).json({ message: "No image file provided" });
       }
       
-      console.log("Image upload request received");
+      console.log("Image file received:", req.file.filename, "Size:", req.file.size);
       
       // Get the company ID from the request or user
       const companyId = req.body.companyId 
         ? parseInt(req.body.companyId) 
         : req.user!.companyId!;
+      
+      console.log("Using company ID:", companyId);
         
       if (!companyId) {
+        console.error("No company ID provided");
         return res.status(400).json({ message: "Company ID is required" });
       }
       
       // Get company info for uniqueId
       const company = await storage.getCompany(companyId);
       if (!company) {
+        console.error("Company not found for ID:", companyId);
         return res.status(404).json({ message: "Company not found" });
       }
       
+      console.log("Found company:", company.name, "ID:", company.id, "UniqueId:", company.uniqueId);
+      
       // Create the image record
-      const imageData = insertCompanyImageSchema.parse({
+      const imageData = {
         companyId: companyId,
         imagePath: req.file.path.startsWith('/') ? req.file.path : '/' + req.file.path,
         caption: req.body.caption || null,
         displayOrder: parseInt(req.body.displayOrder || '0'),
         uploadedAt: new Date(),
         uploadedBy: req.user!.id
-      });
+      };
+      
+      console.log("Creating image record with data:", imageData);
       
       const image = await storage.createCompanyImage(imageData);
+      console.log("Image record created successfully:", image);
       
       // Log activity  
       await storage.createActivity({
         userId: req.user!.id,
         action: "uploaded",
-        details: `Uploaded company image`,
+        details: `Uploaded company image: ${req.file.filename}`,
         entityType: "company",
         entityId: companyId
       });
       
+      console.log("Upload completed successfully");
       res.status(201).json(image);
     } catch (error) {
       console.error("Error uploading company image:", error);
-      res.status(500).json({ message: "Failed to upload image" });
+      // Send more detailed error message
+      if (error instanceof Error) {
+        res.status(500).json({ 
+          message: "Failed to upload image", 
+          error: error.message,
+          stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+      } else {
+        res.status(500).json({ message: "Failed to upload image: Unknown error" });
+      }
     }
   });
   

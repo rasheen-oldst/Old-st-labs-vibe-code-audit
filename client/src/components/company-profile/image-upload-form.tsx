@@ -121,8 +121,14 @@ export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({
   };
 
   // Submit handler
-  const handleSubmit = useCallback((e: React.FormEvent) => {
-    e.preventDefault(); // Prevent form submission from causing page reload
+  const handleSubmit = useCallback((e?: React.FormEvent) => {
+    // If event exists, prevent form submission from causing page reload
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation(); // Also stop propagation to parent elements
+    }
+    
+    console.log("Image upload form submit triggered");
     
     if (isEdit && existingImage) {
       // Edit functionality would go here
@@ -153,16 +159,24 @@ export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({
       
       formData.append('displayOrder', displayOrder.toString());
       
+      console.log("Submitting image upload with formData:", {
+        imageFile: imageFile.name,
+        companyId,
+        caption,
+        displayOrder
+      });
+      
+      // Perform the upload
       uploadMutation.mutate(formData);
     }
-  }, [isEdit, existingImage, imageFile, companyId, caption, displayOrder, uploadMutation]);
+  }, [isEdit, existingImage, imageFile, companyId, caption, displayOrder, uploadMutation, toast]);
 
   // Check if upload limit reached
   const isLimitReached = !isEdit && currentCount >= maxImages;
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-4">
         {/* Image Upload Field (only for new images) */}
         {!isEdit && (
           <div className="space-y-2">
@@ -217,7 +231,7 @@ export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({
         {/* Submit Button */}
         <div className="flex justify-end pt-2">
           <Button
-            type="submit"
+            onClick={handleSubmit}
             disabled={isUploading || (!isEdit && isLimitReached)}
           >
             {isUploading ? (
@@ -242,7 +256,7 @@ export const CompanyImageForm: React.FC<CompanyImageFormProps> = ({
             )}
           </Button>
         </div>
-      </form>
+      </div>
     </div>
   );
 };
