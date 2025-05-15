@@ -9,6 +9,16 @@ import { sendInvitationEmail } from "./email";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { type SelectCompany } from "@shared/schema";
+
+// Extend Express Request type to include company info
+declare global {
+  namespace Express {
+    interface Request {
+      companyInfo?: SelectCompany;
+    }
+  }
+}
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { analyzeContract, ContractAnalysisProvider } from './contract-analysis-service';
@@ -69,20 +79,32 @@ function safelyConvertToDate(dateString: string, fieldName: string, res: Respons
 // Configure multer storage for file uploads
 const storage_config = multer.diskStorage({
   destination: function (req, file, cb) {
-    // Determine the destination folder based on the endpoint
-    let destination = 'uploads/';
+    // Determine the base destination folder based on the endpoint
+    let baseDestination = 'uploads/';
+    let subfolder = '';
     
     if (req.path.includes('certifications')) {
-      destination += 'certifications/';
+      baseDestination += 'certifications/';
     } else if (req.path.includes('insurances')) {
-      destination += 'insurances/';
+      baseDestination += 'insurances/';
     } else if (req.path.includes('contracts')) {
-      destination += 'contracts/';
+      baseDestination += 'contracts/';
     } else if (req.path.includes('company-images')) {
-      destination += 'company-images/';
+      baseDestination += 'company-images/';
+      
+      // For image uploads, create a company-specific subfolder if available
+      if (req.companyInfo && req.companyInfo.uniqueId) {
+        subfolder = req.companyInfo.uniqueId + '/';
+        console.log(`Using company subfolder from pre-processed info: ${subfolder}`);
+      } else {
+        console.log('Company info not found in request, using default image storage path');
+      }
     } else {
-      destination += 'general/';
+      baseDestination += 'general/';
     }
+    
+    // Combine base destination with company subfolder
+    const destination = baseDestination + subfolder;
     
     // Create directory if it doesn't exist
     fs.mkdirSync(destination, { recursive: true });
@@ -90,10 +112,18 @@ const storage_config = multer.diskStorage({
     cb(null, destination);
   },
   filename: function (req, file, cb) {
-    // Generate a unique filename with timestamp and original extension
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
-    const fileName = uniqueSuffix + ext;
+    // Clean the original filename to remove spaces and special characters
+    const originalName = path.parse(file.originalname).name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .substring(0, 40); // Limit length
+    
+    // Generate a unique filename with timestamp, cleaned original name and extension
+    const timestamp = Date.now();
+    const uniqueSuffix = timestamp + '-' + Math.round(Math.random() * 1E6);
+    const ext = path.extname(file.originalname).toLowerCase();
+    const fileName = `${originalName}-${uniqueSuffix}${ext}`;
+    
     console.log(`Generated filename: ${fileName}`);
     cb(null, fileName);
   }
@@ -3016,7 +3046,31 @@ Do not include version numbers, dates, or author information as I will handle th
   });
   
   // Upload company image route
-  app.post("/api/company-images", isUser, uploadMiddleware.single('image'), async (req, res) => {
+  app.post("/api/company-images", isUser, async (req, res, next) => {
+    try {
+      // Get company ID before the upload to organize files
+      const companyId = req.body.companyId 
+        ? parseInt(req.body.companyId) 
+        : req.user!.companyId!;
+        
+      // Get company data to use uniqueId in folder structure
+      const company = await storage.getCompany(companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      console.log(`Processing upload for company: ${company.name} (ID: ${companyId}, UniqueID: ${company.uniqueId})`);
+      
+      // Store the company info in a custom property for use in the multer configuration
+      req.companyInfo = company;
+      
+      // Continue to multer middleware
+      next();
+    } catch (error) {
+      console.error("Error in company image pre-processing:", error);
+      res.status(500).json({ message: "Failed to prepare for image upload" });
+    }
+  }, uploadMiddleware.single('image'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No image file provided" });
