@@ -9,13 +9,13 @@ import { sendInvitationEmail } from "./email";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import { type SelectCompany } from "@shared/schema";
+import { type Company } from "@shared/schema";
 
 // Extend Express Request type to include company info
 declare global {
   namespace Express {
     interface Request {
-      companyInfo?: SelectCompany;
+      companyInfo?: Company;
     }
   }
 }
