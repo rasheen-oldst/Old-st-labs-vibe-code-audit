@@ -157,32 +157,9 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({ companyId, isPublic 
       <div className="text-center p-8 border rounded-md bg-secondary/50">
         <div className="flex flex-col items-center justify-center gap-4">
           <ImageIcon className="h-10 w-10 text-muted-foreground" />
-          <p className="text-muted-foreground">No images to display</p>
-          {!isPublic && (
-            <Button onClick={() => setIsUploading(true)}>
-              <ImagePlus className="mr-2 h-4 w-4" />
-              Upload First Image
-            </Button>
-          )}
+          <p className="text-muted-foreground">No images available</p>
+          <p className="text-sm text-muted-foreground">Use the "Upload" tab to add images</p>
         </div>
-        {isUploading && (
-          <Dialog open={isUploading} onOpenChange={setIsUploading}>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Upload Company Image</DialogTitle>
-                <DialogDescription>
-                  Add images to showcase your company. You can upload up to 10 images (max 5MB each).
-                </DialogDescription>
-              </DialogHeader>
-              <CompanyImageForm 
-                companyId={companyId}
-                onSuccess={() => setIsUploading(false)}
-                maxImages={10}
-                currentCount={0}
-              />
-            </DialogContent>
-          </Dialog>
-        )}
       </div>
     );
   }
@@ -257,38 +234,14 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({ companyId, isPublic 
       </Carousel>
 
       {!isPublic && (
-        <div className="flex justify-center">
-          <Button 
-            onClick={() => setIsUploading(true)} 
-            disabled={images.length >= 10}
-          >
-            <ImagePlus className="mr-2 h-4 w-4" />
+        <div className="flex justify-center py-4">
+          <p className="text-sm text-muted-foreground">
             {images.length >= 10 
               ? "Maximum images reached (10)" 
-              : "Upload New Image"
+              : "Use the Upload tab to add more images"
             }
-          </Button>
+          </p>
         </div>
-      )}
-
-      {/* Upload Dialog */}
-      {isUploading && (
-        <Dialog open={isUploading} onOpenChange={setIsUploading}>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Upload Company Image</DialogTitle>
-              <DialogDescription>
-                Add images to showcase your company. You can upload up to 10 images (max 5MB each).
-              </DialogDescription>
-            </DialogHeader>
-            <CompanyImageForm 
-              companyId={companyId}
-              onSuccess={() => setIsUploading(false)}
-              maxImages={10}
-              currentCount={images.length}
-            />
-          </DialogContent>
-        </Dialog>
       )}
 
       {/* Edit Dialog */}
