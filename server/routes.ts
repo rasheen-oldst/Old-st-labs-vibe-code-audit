@@ -3045,71 +3045,34 @@ Do not include version numbers, dates, or author information as I will handle th
     }
   });
   
-  // Upload company image route
-  app.post("/api/company-images", isUser, async (req, res, next) => {
-    try {
-      // Get company ID before the upload to organize files
-      const companyId = req.body.companyId 
-        ? parseInt(req.body.companyId) 
-        : req.user!.companyId!;
-        
-      // Get company data to use uniqueId in folder structure
-      const company = await storage.getCompany(companyId);
-      if (!company) {
-        return res.status(404).json({ message: "Company not found" });
-      }
-      
-      console.log(`Processing upload for company: ${company.name} (ID: ${companyId}, UniqueID: ${company.uniqueId})`);
-      
-      // Store the company info in a custom property for use in the multer configuration
-      req.companyInfo = company;
-      
-      // Continue to multer middleware
-      next();
-    } catch (error) {
-      console.error("Error in company image pre-processing:", error);
-      res.status(500).json({ message: "Failed to prepare for image upload" });
-    }
-  }, uploadMiddleware.single('image'), async (req, res) => {
+  // Upload company image route - simplified version
+  app.post("/api/company-images", isUser, uploadMiddleware.single('image'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No image file provided" });
       }
       
-      console.log("Image upload request body:", req.body);
-      console.log("File information:", req.file);
+      console.log("Image upload request received");
       
-      // Allow specifying company ID in the form or use the user's company ID
+      // Get the company ID from the request or user
       const companyId = req.body.companyId 
         ? parseInt(req.body.companyId) 
         : req.user!.companyId!;
         
-      console.log("Using company ID for image upload:", companyId);
-      
-      // Count existing images for this company
-      const existingImages = await storage.getCompanyImagesByCompany(companyId);
-      
-      // Limit to 10 images per company
-      if (existingImages.length >= 10) {
-        return res.status(400).json({ 
-          message: "Maximum number of images reached (10). Please delete some images before uploading more." 
-        });
+      if (!companyId) {
+        return res.status(400).json({ message: "Company ID is required" });
       }
       
-      // Properly format the image path to be consistent
-      let imagePath = req.file.path;
-      
-      // Ensure path is properly formatted for web access
-      if (!imagePath.startsWith('/')) {
-        imagePath = '/' + imagePath;
+      // Get company info for uniqueId
+      const company = await storage.getCompany(companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
       }
-      
-      console.log("Formatted image path:", imagePath);
       
       // Create the image record
       const imageData = insertCompanyImageSchema.parse({
         companyId: companyId,
-        imagePath: imagePath,
+        imagePath: req.file.path.startsWith('/') ? req.file.path : '/' + req.file.path,
         caption: req.body.caption || null,
         displayOrder: parseInt(req.body.displayOrder || '0'),
         uploadedAt: new Date(),
@@ -3118,22 +3081,19 @@ Do not include version numbers, dates, or author information as I will handle th
       
       const image = await storage.createCompanyImage(imageData);
       
-      // Log activity
+      // Log activity  
       await storage.createActivity({
         userId: req.user!.id,
         action: "uploaded",
-        details: `Uploaded company image: ${image.caption || 'Untitled image'}`,
-        entityType: "company_image",
-        entityId: image.id
+        details: `Uploaded company image`,
+        entityType: "company",
+        entityId: companyId
       });
       
       res.status(201).json(image);
     } catch (error) {
       console.error("Error uploading company image:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Validation failed", errors: error.errors });
-      }
-      res.status(500).json({ message: "Failed to upload company image" });
+      res.status(500).json({ message: "Failed to upload image" });
     }
   });
   

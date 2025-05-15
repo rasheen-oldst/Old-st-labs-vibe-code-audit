@@ -1,0 +1,3971 @@
+import type { Express, Request, Response } from "express";
+import express from "express";
+import { createServer, type Server } from "http";
+import { storage, generateUniqueId } from "./storage";
+import { setupAuth } from "./auth";
+import { z } from "zod";
+import { randomBytes } from "crypto";
+import { sendInvitationEmail } from "./email";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { type Company } from "@shared/schema";
+
+// Extend Express Request type to include company info
+declare global {
+  namespace Express {
+    interface Request {
+      companyInfo?: Company;
+    }
+  }
+}
+import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
+import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
+import { analyzeContract, ContractAnalysisProvider } from './contract-analysis-service';
+import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
+import { db } from "./db";
+import { aiChatUsage } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
+import { 
+  insertCompanySchema, 
+  insertDocumentSchema, 
+  insertVendorSchema,
+  insertActivitySchema,
+  insertUserSchema,
+  insertInsuranceSchema,
+  insertCertificationSchema,
+  insertContractSchema,
+  insertContractAnalysisSchema,
+  insertBusinessDocumentSchema,
+  insertCompanyImageSchema,
+  insertCustomerConnectionSchema,
+  insertRiskSchema,
+  User,
+  BusinessDocument,
+  CompanyImage,
+  CustomerConnection,
+  ContractAnalysis,
+  Risk
+} from "@shared/schema";
+
+/**
+ * Helper function to safely convert a string to a Date object
+ * @param dateString The date string to convert
+ * @param fieldName Name of the field for error reporting
+ * @param res Express Response object for returning errors
+ * @returns The Date object or null if conversion failed and response was sent
+ */
+function safelyConvertToDate(dateString: string, fieldName: string, res: Response): Date | null {
+  try {
+    if (!dateString) return null;
+    
+    const date = new Date(dateString);
+    // Validate that it's a valid date
+    if (isNaN(date.getTime())) {
+      console.error(`Invalid ${fieldName} format:`, dateString);
+      res.status(400).json({ message: `Invalid ${fieldName} format` });
+      return null;
+    }
+    
+    console.log(`Converted ${fieldName}:`, date);
+    return date;
+  } catch (error) {
+    console.error(`Error parsing ${fieldName}:`, error);
+    res.status(400).json({ message: `Error parsing ${fieldName}` });
+    return null;
+  }
+}
+
+// Configure multer storage for file uploads
+const storage_config = multer.diskStorage({
+  destination: function (req, file, cb) {
+    // Determine the base destination folder based on the endpoint
+    let baseDestination = 'uploads/';
+    let subfolder = '';
+    
+    if (req.path.includes('certifications')) {
+      baseDestination += 'certifications/';
+    } else if (req.path.includes('insurances')) {
+      baseDestination += 'insurances/';
+    } else if (req.path.includes('contracts')) {
+      baseDestination += 'contracts/';
+    } else if (req.path.includes('company-images')) {
+      baseDestination += 'company-images/';
+      
+      // For image uploads, create a company-specific subfolder if available
+      if (req.companyInfo && req.companyInfo.uniqueId) {
+        subfolder = req.companyInfo.uniqueId + '/';
+        console.log(`Using company subfolder from pre-processed info: ${subfolder}`);
+      } else {
+        console.log('Company info not found in request, using default image storage path');
+      }
+    } else {
+      baseDestination += 'general/';
+    }
+    
+    // Combine base destination with company subfolder
+    const destination = baseDestination + subfolder;
+    
+    // Create directory if it doesn't exist
+    fs.mkdirSync(destination, { recursive: true });
+    console.log(`Saving file to directory: ${destination}`);
+    cb(null, destination);
+  },
+  filename: function (req, file, cb) {
+    // Clean the original filename to remove spaces and special characters
+    const originalName = path.parse(file.originalname).name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .substring(0, 40); // Limit length
+    
+    // Generate a unique filename with timestamp, cleaned original name and extension
+    const timestamp = Date.now();
+    const uniqueSuffix = timestamp + '-' + Math.round(Math.random() * 1E6);
+    const ext = path.extname(file.originalname).toLowerCase();
+    const fileName = `${originalName}-${uniqueSuffix}${ext}`;
+    
+    console.log(`Generated filename: ${fileName}`);
+    cb(null, fileName);
+  }
+});
+
+// Create multer middleware for handling multipart/form-data
+const uploadMiddleware = multer({
+  storage: storage_config,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // Limit file size to 10MB
+  },
+  fileFilter: function (req, file, cb) {
+    // Accept only PDF files for certifications, insurances, and contracts
+    if (req.path.includes('certifications') || req.path.includes('insurances') || req.path.includes('contracts')) {
+      if (file.mimetype === 'application/pdf') {
+        return cb(null, true);
+      }
+      return cb(new Error('Only PDF files are allowed for certifications, insurances, and contracts'));
+    }
+    // Accept only image files for company images
+    if (req.path.includes('company-images')) {
+      if (file.mimetype.startsWith('image/')) {
+        return cb(null, true);
+      }
+      return cb(new Error('Only image files are allowed for company images'));
+    }
+    // Accept more file types for other uploads
+    cb(null, true);
+  }
+});
+
+// Middleware to check user authentication
+function isAuthenticated(req: Request, res: Response, next: Function) {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.status(401).json({ message: "Unauthorized" });
+}
+
+// Middleware to check user is an administrator
+function isAdmin(req: Request, res: Response, next: Function) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  // Check if user is the master admin (id 1) or has administrator role
+  if (req.user && (req.user.id === 1 || req.user.role === 'administrator')) {
+    return next();
+  }
+  
+  return res.status(403).json({ message: "Forbidden: Admin access required" });
+}
+
+// Middleware to check if user has at least user privileges (admin or user)
+function isUser(req: Request, res: Response, next: Function) {
+  if (req.isAuthenticated() && (req.user.role === "administrator" || req.user.role === "user")) {
+    return next();
+  }
+  res.status(403).json({ message: "Forbidden: User access required" });
+}
+
+/**
+ * Increment the monthly AI usage counter for a company
+ * This is used for billing purposes to track usage of document generation API
+ */
+async function incrementAiUsageCounter(companyId: number) {
+  try {
+    console.log("=== INCREMENTING AI USAGE COUNTER FOR DOCUMENT GENERATION ===");
+    console.log("Company ID:", companyId);
+    
+    // Get the current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    console.log(`Current period: ${currentYear}-${currentMonth}`);
+    
+    // Check if there's an existing record for this company/month/year
+    const [existingRecord] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    if (existingRecord) {
+      // Update the existing record
+      console.log(`Found existing record with ID ${existingRecord.id}, count: ${existingRecord.requestCount}`);
+      
+      await db
+        .update(aiChatUsage)
+        .set({ 
+          requestCount: existingRecord.requestCount + 1,
+          lastUpdated: now
+        })
+        .where(eq(aiChatUsage.id, existingRecord.id));
+      
+      console.log(`Updated usage counter to ${existingRecord.requestCount + 1}`);
+    } else {
+      // Create a new record
+      console.log("No existing record found, creating new one");
+      
+      await db
+        .insert(aiChatUsage)
+        .values({
+          companyId,
+          year: currentYear,
+          month: currentMonth,
+          requestCount: 1,
+          lastUpdated: now
+        });
+      
+      console.log("Created new usage record with count 1");
+    }
+  } catch (error) {
+    console.error("Error incrementing AI usage counter:", error);
+    // Don't throw the error - we don't want to fail the whole operation if tracking fails
+  }
+}
+
+// Import carbon emissions routes
+import { setupCarbonEmissionsRoutes } from './routes/carbon-emissions-routes';
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Set up authentication routes
+  setupAuth(app);
+  
+  // Setup carbon emissions routes
+  setupCarbonEmissionsRoutes(app, db);
+  
+  // Serve static files from the uploads directory
+  app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+  
+  // Document view route
+  app.get("/api/documents/view", async (req, res) => {
+    try {
+      const filePath = req.query.path as string;
+      
+      if (!filePath) {
+        return res.status(400).json({ message: "No file path provided" });
+      }
+      
+      console.log("Requested document path:", filePath);
+      
+      // Security check to prevent directory traversal
+      const normalizedPath = path.normalize(filePath);
+      console.log("Normalized path:", normalizedPath);
+      
+      if (normalizedPath.includes('..')) {
+        console.error("Security violation attempt - directory traversal detected");
+        return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
+      }
+      
+      // Try multiple paths to find the file
+      // Starting with the path as provided
+      const pathsToTry = [];
+      
+      // First path to try - use the normalized path as is
+      pathsToTry.push(normalizedPath);
+      
+      // Second path - if it doesn't start with uploads/, add it
+      if (!normalizedPath.startsWith('uploads/')) {
+        pathsToTry.push(`uploads/${normalizedPath}`);
+      }
+      
+      // Third path - check specific subdirectories for well-known document types
+      const fileName = path.basename(normalizedPath);
+      
+      // If it might be a contract
+      if (normalizedPath.includes('contract') || req.query.type === 'contract') {
+        pathsToTry.push(`uploads/contracts/${fileName}`);
+      }
+      
+      // If it might be a certification
+      if (normalizedPath.includes('certification') || normalizedPath.includes('certificate') || req.query.type === 'certification') {
+        pathsToTry.push(`uploads/certifications/${fileName}`);
+      }
+      
+      // If it might be an insurance document
+      if (normalizedPath.includes('insurance') || req.query.type === 'insurance') {
+        pathsToTry.push(`uploads/insurances/${fileName}`);
+      }
+      
+      // Log paths we're going to try
+      console.log("Trying the following paths to find the file:", pathsToTry);
+      
+      // Try each path in order
+      let finalPath = null;
+      for (const tryPath of pathsToTry) {
+        if (fs.existsSync(tryPath)) {
+          finalPath = tryPath;
+          console.log("Found file at path:", finalPath);
+          break;
+        }
+      }
+      
+      // If no valid path was found
+      if (!finalPath) {
+        console.error("File not found on disk. Tried paths:", pathsToTry);
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // Get file stats to verify it's accessible
+      const stats = fs.statSync(finalPath);
+      console.log(`File exists: ${stats.isFile()}, size: ${stats.size} bytes`);
+      
+      if (!stats.isFile()) {
+        console.error("Path exists but is not a file:", finalPath);
+        return res.status(400).json({ message: "Path is not a file" });
+      }
+      
+      // For PDF files, serve them directly
+      if (finalPath.toLowerCase().endsWith('.pdf')) {
+        console.log("Serving PDF file:", finalPath);
+        res.setHeader('Content-Type', 'application/pdf');
+        return res.sendFile(path.resolve(finalPath));
+      }
+      
+      // For other file types, handle appropriately
+      console.log("Serving file:", finalPath);
+      res.sendFile(path.resolve(finalPath));
+    } catch (error) {
+      console.error("Error viewing document:", error);
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+  
+  // Document download route
+  app.get("/api/documents/download", async (req, res) => {
+    try {
+      const filePath = req.query.path as string;
+      
+      if (!filePath) {
+        return res.status(400).json({ message: "No file path provided" });
+      }
+      
+      console.log("Requested document download path:", filePath);
+      
+      // Security check to prevent directory traversal
+      const normalizedPath = path.normalize(filePath);
+      console.log("Normalized download path:", normalizedPath);
+      
+      if (normalizedPath.includes('..')) {
+        console.error("Security violation attempt - directory traversal detected");
+        return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
+      }
+      
+      // Try multiple paths to find the file
+      // Starting with the path as provided
+      const pathsToTry = [];
+      
+      // First path to try - use the normalized path as is
+      pathsToTry.push(normalizedPath);
+      
+      // Second path - if it doesn't start with uploads/, add it
+      if (!normalizedPath.startsWith('uploads/')) {
+        pathsToTry.push(`uploads/${normalizedPath}`);
+      }
+      
+      // Third path - check specific subdirectories for well-known document types
+      const fileName = path.basename(normalizedPath);
+      
+      // If it might be a contract
+      if (normalizedPath.includes('contract') || req.query.type === 'contract') {
+        pathsToTry.push(`uploads/contracts/${fileName}`);
+      }
+      
+      // If it might be a certification
+      if (normalizedPath.includes('certification') || normalizedPath.includes('certificate') || req.query.type === 'certification') {
+        pathsToTry.push(`uploads/certifications/${fileName}`);
+      }
+      
+      // If it might be an insurance document
+      if (normalizedPath.includes('insurance') || req.query.type === 'insurance') {
+        pathsToTry.push(`uploads/insurances/${fileName}`);
+      }
+      
+      // Log paths we're going to try
+      console.log("Trying the following download paths to find the file:", pathsToTry);
+      
+      // Try each path in order
+      let finalPath = null;
+      for (const tryPath of pathsToTry) {
+        if (fs.existsSync(tryPath)) {
+          finalPath = tryPath;
+          console.log("Found file for download at path:", finalPath);
+          break;
+        }
+      }
+      
+      // If no valid path was found
+      if (!finalPath) {
+        console.error("Download file not found on disk. Tried paths:", pathsToTry);
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // Get file stats to verify it's accessible
+      const stats = fs.statSync(finalPath);
+      console.log(`Download file exists: ${stats.isFile()}, size: ${stats.size} bytes`);
+      
+      if (!stats.isFile()) {
+        console.error("Download path exists but is not a file:", finalPath);
+        return res.status(400).json({ message: "Path is not a file" });
+      }
+      
+      // Get filename from path (using different variable name to avoid conflict)
+      const downloadFileName = path.basename(finalPath);
+      
+      // Set headers for download
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadFileName}"`);
+      res.sendFile(path.resolve(finalPath));
+    } catch (error) {
+      console.error("Error downloading document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+  
+  // Search companies endpoint (accessible without authentication)
+  app.get("/api/public/companies/search", async (req, res) => {
+    try {
+      const { query } = req.query;
+      
+      // Allow empty queries to return all companies (for carousel display)
+      // But convert empty string to a very generic search like 'a' to return most companies
+      const searchQuery = (!query || typeof query !== 'string') ? 'a' : query;
+      
+      // For now, let's fetch all companies and filter in memory to avoid SQL issues
+      const allCompanies = await storage.getCompanies();
+      
+      // Simple filtering based on name containing the query (case insensitive)
+      const filteredResults = allCompanies.filter(company => 
+        company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (company.uniqueId && company.uniqueId.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (company.city && company.city.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+      
+      // Map results to only include public information
+      const publicResults = filteredResults.map(company => ({
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        organizationType: company.organizationType,
+        city: company.city,
+        country: company.country,
+        industry: company.industry,
+        logo: company.logo
+      }));
+      
+      console.log(`Found ${publicResults.length} companies matching query: ${searchQuery}`);
+      res.json(publicResults);
+    } catch (error) {
+      console.error("Error searching companies:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Get compliance data for a specific company (public endpoint)
+  app.get("/api/public/companies/:companyId/compliance", async (req, res) => {
+    try {
+      const companyUniqueId = req.params.companyId;
+      console.log(`Fetching compliance data for company with uniqueId: ${companyUniqueId}`);
+      
+      // Get the company by unique ID
+      const company = await storage.getCompanyByUniqueId(companyUniqueId);
+      if (!company) {
+        console.error(`Company not found with uniqueId: ${companyUniqueId}`);
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      console.log(`Found company: ${company.name} (ID: ${company.id})`);
+      
+      // Get compliance data
+      // 1. Certifications
+      const certifications = await storage.getCertificationsByCompany(company.id);
+      console.log(`Found ${certifications.length} certifications`);
+      
+      // 2. Insurances
+      const insurances = await storage.getInsurancesByCompany(company.id);
+      console.log(`Found ${insurances.length} insurances`);
+      
+      // 3. Company policies (business documents)
+      const businessDocuments = await storage.getBusinessDocumentsByCompany(company.id);
+      console.log(`Found ${businessDocuments.length} business documents`);
+      
+      // Prepare response
+      const complianceData = {
+        company: {
+          id: company.id,
+          name: company.name,
+          uniqueId: company.uniqueId
+        },
+        certifications,
+        insurances,
+        businessDocuments,
+        carbonNeutral: company.isCarbonNeutral || false
+      };
+      
+      res.json(complianceData);
+    } catch (error) {
+      console.error("Error getting company compliance data:", error);
+      res.status(500).json({ message: "Error getting company compliance data" });
+    }
+  });
+  
+  // Public company profile route (accessible without authentication)
+  app.get("/api/public/companies/:uniqueId", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      // Return only public information
+      const publicInfo = {
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        organizationType: company.organizationType,
+        description: company.description,
+        industry: company.industry,
+        website: company.website,
+        address: company.address,
+        city: company.city,
+        state: company.state,
+        zipCode: company.zipCode,
+        country: company.country,
+        linkedin: company.linkedin,
+        facebook: company.facebook,
+        instagram: company.instagram,
+        twitter: company.twitter,
+        tiktok: company.tiktok,
+        logo: company.logo,
+        // Social value attributes
+        isCarbonNeutral: company.isCarbonNeutral,
+        isSmallBusiness: company.isSmallBusiness,
+        isFemaleOwned: company.isFemaleOwned,
+        isLGBTOwned: company.isLGBTOwned,
+        isMinorityOwned: company.isMinorityOwned,
+        isVeteranOwned: company.isVeteranOwned,
+        isSocialValueBusiness: company.isSocialValueBusiness
+      };
+      
+      res.json(publicInfo);
+    } catch (error) {
+      console.error("Error fetching public company profile:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Supplier request API endpoint
+  app.post("/api/public/supplier-requests", async (req, res) => {
+    try {
+      const { supplierUniqueId, customerUniqueId, contactName, contactEmail } = req.body;
+      
+      if (!supplierUniqueId || !customerUniqueId || !contactName || !contactEmail) {
+        return res.status(400).send("Missing required fields");
+      }
+      
+      const supplier = await storage.getCompanyByUniqueId(supplierUniqueId);
+      const customer = await storage.getCompanyByUniqueId(customerUniqueId);
+      
+      if (!supplier || !customer) {
+        return res.status(404).send("One or both companies not found");
+      }
+      
+      // Create a supplier connection request
+      // This would be implemented in storage.ts
+      // const request = await storage.createSupplierRequest({
+      //   supplierCompanyId: supplier.id,
+      //   customerCompanyId: customer.id,
+      //   contactName,
+      //   contactEmail,
+      //   status: "pending",
+      //   createdAt: new Date()
+      // });
+      
+      res.status(200).json({ message: "Supplier connection request submitted" });
+    } catch (error) {
+      console.error("Error creating supplier request:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Company Routes
+  app.get("/api/companies", isAuthenticated, async (req, res) => {
+    try {
+      const companies = await storage.getCompanies();
+      res.json(companies);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch companies" });
+    }
+  });
+  
+  // Get the current user's company - this route must be before :id route to avoid path conflicts
+  app.get("/api/companies/current", isAuthenticated, async (req, res) => {
+    try {
+      if (!req.user || !req.user.companyId) {
+        return res.status(401).json({ message: "Unauthorized: User does not have a company" });
+      }
+      
+      const company = await storage.getCompany(req.user.companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      res.json(company);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch company" });
+    }
+  });
+  
+  // Get company by ID
+  app.get("/api/companies/:id", isAuthenticated, async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.id);
+      const company = await storage.getCompany(companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      res.json(company);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch company" });
+    }
+  });
+
+  app.post("/api/companies", isAdmin, async (req, res) => {
+    try {
+      // Ensure company data has a uniqueId in A0000030 format
+      const companyData = insertCompanySchema.parse({
+        ...req.body,
+        uniqueId: generateUniqueId() // Always generate a new uniqueId in A0000030 format
+      });
+      
+      const company = await storage.createCompany(companyData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Created company: ${company.name}`,
+        entityType: "company",
+        entityId: company.id
+      });
+      
+      res.status(201).json(company);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create company" });
+    }
+  });
+  
+  app.put("/api/companies/:id", isUser, async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.id);
+      
+      // Check if this is the user's company
+      if (companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only update your own company" });
+      }
+      
+      // Parse request body but exclude uniqueId to prevent it from being overwritten
+      const requestData = insertCompanySchema.partial().parse(req.body);
+      
+      // Remove uniqueId from the data to be updated
+      const { uniqueId, ...companyData } = requestData;
+      
+      // Get the existing company to check if uniqueId is empty
+      const existingCompany = await storage.getCompany(companyId);
+      
+      if (!existingCompany) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Check if we need to update the uniqueId format
+      const isOldFormat = existingCompany.uniqueId && !existingCompany.uniqueId.startsWith('A');
+      
+      // If uniqueId is empty or using old format, generate a new one using A0000030 format
+      if (!existingCompany.uniqueId || existingCompany.uniqueId.trim() === '' || isOldFormat) {
+        companyData.uniqueId = generateUniqueId();
+      }
+      
+      const updatedCompany = await storage.updateCompany(companyId, companyData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated organization details: ${updatedCompany.name}`,
+        entityType: "company",
+        entityId: updatedCompany.id
+      });
+      
+      res.json(updatedCompany);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update company" });
+    }
+  });
+  
+  // Document Routes
+  app.get("/api/documents", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see documents for their company
+      const documents = await storage.getDocumentsByCompany(req.user.companyId);
+      res.json(documents);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+  
+  app.get("/api/documents/:id", isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Users can only view documents from their company
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      res.json(document);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+  
+  app.post("/api/documents", isUser, async (req, res) => {
+    try {
+      const documentData = insertDocumentSchema.parse({
+        ...req.body,
+        uploadedBy: req.user.id,
+        companyId: req.user.companyId
+      });
+      
+      const document = await storage.createDocument(documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "uploaded",
+        details: `Uploaded document: ${document.name}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      res.status(201).json(document);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create document" });
+    }
+  });
+  
+  app.put("/api/documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Check if user has permission to update this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
+      }
+      
+      const documentData = insertDocumentSchema.partial().parse(req.body);
+      const updatedDocument = await storage.updateDocument(documentId, documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated document: ${updatedDocument!.name}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(updatedDocument);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update document" });
+    }
+  });
+  
+  app.delete("/api/documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Check if user has permission to delete this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this document" });
+      }
+      
+      await storage.deleteDocument(documentId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted document: ${document.name}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+  
+  // Vendor Routes
+  app.get("/api/vendors", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see vendors for their company
+      const vendors = await storage.getVendorsByCompany(req.user.companyId);
+      res.json(vendors);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch vendors" });
+    }
+  });
+  
+  app.get("/api/vendors/:id", isAuthenticated, async (req, res) => {
+    try {
+      const vendorId = parseInt(req.params.id);
+      const vendor = await storage.getVendor(vendorId);
+      
+      if (!vendor) {
+        return res.status(404).json({ message: "Vendor not found" });
+      }
+      
+      // Users can only view vendors from their company
+      if (vendor.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this vendor" });
+      }
+      
+      res.json(vendor);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch vendor" });
+    }
+  });
+  
+  app.post("/api/vendors", isUser, async (req, res) => {
+    try {
+      const vendorData = insertVendorSchema.parse({
+        ...req.body,
+        invitedBy: req.user.id,
+        companyId: req.user.companyId
+      });
+      
+      const vendor = await storage.createVendor(vendorData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "invited",
+        details: `Invited vendor: ${vendor.name}`,
+        entityType: "vendor",
+        entityId: vendor.id
+      });
+      
+      res.status(201).json(vendor);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create vendor" });
+    }
+  });
+  
+  app.put("/api/vendors/:id", isUser, async (req, res) => {
+    try {
+      const vendorId = parseInt(req.params.id);
+      const vendor = await storage.getVendor(vendorId);
+      
+      if (!vendor) {
+        return res.status(404).json({ message: "Vendor not found" });
+      }
+      
+      // Check if user has permission to update this vendor
+      if (vendor.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this vendor" });
+      }
+      
+      const vendorData = insertVendorSchema.partial().parse(req.body);
+      const updatedVendor = await storage.updateVendor(vendorId, vendorData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated vendor: ${updatedVendor!.name}`,
+        entityType: "vendor",
+        entityId: vendorId
+      });
+      
+      res.json(updatedVendor);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update vendor" });
+    }
+  });
+  
+  app.delete("/api/vendors/:id", isUser, async (req, res) => {
+    try {
+      const vendorId = parseInt(req.params.id);
+      const vendor = await storage.getVendor(vendorId);
+      
+      if (!vendor) {
+        return res.status(404).json({ message: "Vendor not found" });
+      }
+      
+      // Check if user has permission to delete this vendor
+      if (vendor.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this vendor" });
+      }
+      
+      await storage.deleteVendor(vendorId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted vendor: ${vendor.name}`,
+        entityType: "vendor",
+        entityId: vendorId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete vendor" });
+    }
+  });
+  
+  // Activity Routes
+  app.get("/api/activities", isAuthenticated, async (req, res) => {
+    try {
+      if (req.user.role === "administrator") {
+        // Admin can see all company activities
+        const activities = await storage.getActivitiesByCompany(req.user.companyId);
+        return res.json(activities);
+      } else {
+        // Regular users can see only their activities
+        const activities = await storage.getActivitiesByUser(req.user.id);
+        return res.json(activities);
+      }
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+  
+  // Insurance Routes
+  app.get("/api/insurances", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see insurances for their company
+      const insurances = await storage.getInsurancesByCompany(req.user.companyId);
+      res.json(insurances);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch insurances" });
+    }
+  });
+  
+  app.get("/api/insurances/:id", isAuthenticated, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Users can only view insurances from their company
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this insurance" });
+      }
+      
+      res.json(insurance);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch insurance" });
+    }
+  });
+  
+  app.post("/api/insurances", isUser, async (req, res) => {
+    try {
+      // Manually convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Combine request body with user and company information
+      const insuranceData = insertInsuranceSchema.parse({
+        ...parsedBody,
+        createdBy: req.user.id,
+        updatedBy: req.user.id,
+        companyId: req.user.companyId
+      });
+      
+      const insurance = await storage.createInsurance(insuranceData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Added insurance: ${insurance.type} (${insurance.issuer})`,
+        entityType: "insurance" as any, // Type cast to avoid type error
+        entityId: insurance.id
+      });
+      
+      res.status(201).json(insurance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create insurance" });
+    }
+  });
+  
+  app.put("/api/insurances/:id", isUser, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Check if user has permission to update this insurance
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this insurance" });
+      }
+      
+      // Manually convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Add updatedBy field
+      // Create a partial schema that makes all fields optional
+      const partialInsuranceSchema = z.object({
+        companyId: z.number().optional(),
+        type: z.string().optional(),
+        issuer: z.string().optional(),
+        policyNumber: z.string().optional().nullable(),
+        value: z.string().optional(),
+        expiryDate: z.date().optional(),
+        certificateFile: z.string().optional(),
+        status: z.string().optional(),
+        createdBy: z.number().optional(),
+        updatedBy: z.number().optional()
+      });
+
+      const insuranceData = partialInsuranceSchema.parse({
+        ...parsedBody,
+        updatedBy: req.user.id
+      });
+      
+      const updatedInsurance = await storage.updateInsurance(insuranceId, insuranceData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated insurance: ${updatedInsurance!.type} (${updatedInsurance!.issuer})`,
+        entityType: "insurance",
+        entityId: insuranceId
+      });
+      
+      res.json(updatedInsurance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update insurance" });
+    }
+  });
+  
+  app.delete("/api/insurances/:id", isUser, async (req, res) => {
+    try {
+      const insuranceId = parseInt(req.params.id);
+      const insurance = await storage.getInsurance(insuranceId);
+      
+      if (!insurance) {
+        return res.status(404).json({ message: "Insurance not found" });
+      }
+      
+      // Check if user has permission to delete this insurance
+      if (insurance.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this insurance" });
+      }
+      
+      await storage.deleteInsurance(insuranceId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted insurance: ${insurance.type} (${insurance.issuer})`,
+        entityType: "insurance",
+        entityId: insuranceId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete insurance" });
+    }
+  });
+  
+  // Certification Routes
+  app.get("/api/certifications", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see certifications for their company
+      const certifications = await storage.getCertificationsByCompany(req.user.companyId);
+      res.json(certifications);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch certifications" });
+    }
+  });
+  
+  app.get("/api/certifications/:id", isAuthenticated, async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to view this certification
+      if (certification.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this certification" });
+      }
+      
+      res.json(certification);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch certification" });
+    }
+  });
+  
+  app.post("/api/certifications", isUser, uploadMiddleware.single('certificateFile'), async (req, res) => {
+    try {
+      // Convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Calculate status based on expiry date if status not explicitly set
+      // or if not archived
+      if (parsedBody.expiryDate && parsedBody.status !== 'archived') {
+        const today = new Date();
+        const expiryDate = new Date(parsedBody.expiryDate);
+        const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry < 0) {
+          parsedBody.status = 'expired';
+        } else if (daysUntilExpiry <= 30) {
+          parsedBody.status = 'renewal_due';
+        } else {
+          parsedBody.status = 'current';
+        }
+      }
+      
+      // Get the uploaded file path if present
+      let filePath = null;
+      if (req.file) {
+        filePath = req.file.path;
+      }
+      
+      // Ensure status is a valid enum value
+      let status: "current" | "renewal_due" | "expired" | "archived";
+      if (parsedBody.status === "current" || parsedBody.status === "renewal_due" || 
+          parsedBody.status === "expired" || parsedBody.status === "archived") {
+        status = parsedBody.status;
+      } else {
+        // Default to current if invalid status
+        status = "current";
+      }
+      
+      // Create a certification record for the user's company
+      const certificationData = {
+        ...parsedBody,
+        status, // Use the validated status
+        certificateFile: filePath,
+        companyId: req.user!.companyId,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id
+      };
+      
+      const certification = await storage.createCertification(certificationData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Added certification: ${certification.type} (${certification.issuer})`,
+        entityType: "certification",
+        entityId: certification.id
+      });
+      
+      res.status(201).json(certification);
+    } catch (error) {
+      console.error("Error creating certification:", error);
+      res.status(500).json({ message: "Failed to create certification" });
+    }
+  });
+  
+  app.put("/api/certifications/:id", isUser, uploadMiddleware.single('certificateFile'), async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to update this certification
+      if (certification.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this certification" });
+      }
+      
+      // Convert date string to Date object if needed
+      let parsedBody = { ...req.body };
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Calculate status based on expiry date if not archived
+      if (parsedBody.expiryDate && parsedBody.status !== 'archived') {
+        const today = new Date();
+        const expiryDate = new Date(parsedBody.expiryDate);
+        const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry < 0) {
+          parsedBody.status = 'expired';
+        } else if (daysUntilExpiry <= 30) {
+          parsedBody.status = 'renewal_due';
+        } else {
+          parsedBody.status = 'current';
+        }
+      }
+      
+      // Handle the uploaded file if present
+      // Ensure status is a valid enum value
+      let status: "current" | "renewal_due" | "expired" | "archived";
+      if (parsedBody.status === "current" || parsedBody.status === "renewal_due" || 
+          parsedBody.status === "expired" || parsedBody.status === "archived") {
+        status = parsedBody.status;
+      } else {
+        // Default to current if invalid status
+        status = "current";
+      }
+      
+      let updateData: any = {
+        ...parsedBody,
+        status, // Use the validated status
+        updatedBy: req.user!.id
+      };
+      
+      if (req.file) {
+        // Add the new file path to the update data
+        updateData.certificateFile = req.file.path;
+        
+        // Delete the old file if it exists
+        if (certification.certificateFile) {
+          try {
+            fs.unlinkSync(certification.certificateFile);
+          } catch (err) {
+            console.warn(`Failed to delete old certification file: ${certification.certificateFile}`, err);
+          }
+        }
+      }
+      
+      // Update the certification
+      const updatedCertification = await storage.updateCertification(certificationId, updateData);
+      
+      if (updatedCertification) {
+        // Log activity
+        await storage.createActivity({
+          userId: req.user!.id,
+          action: "updated",
+          details: `Updated certification: ${updatedCertification.type} (${updatedCertification.issuer})`,
+          entityType: "certification",
+          entityId: certificationId
+        });
+        
+        return res.json(updatedCertification);
+      }
+      
+      res.status(500).json({ message: "Failed to update certification" });
+    } catch (error) {
+      console.error("Error updating certification:", error);
+      res.status(500).json({ message: "Failed to update certification" });
+    }
+  });
+  
+  app.delete("/api/certifications/:id", isUser, async (req, res) => {
+    try {
+      const certificationId = parseInt(req.params.id);
+      const certification = await storage.getCertification(certificationId);
+      
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      // Check if user has permission to delete this certification
+      if (certification.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this certification" });
+      }
+      
+      // Delete the file if it exists
+      if (certification.certificateFile) {
+        try {
+          fs.unlinkSync(certification.certificateFile);
+        } catch (err) {
+          console.warn(`Failed to delete certification file: ${certification.certificateFile}`, err);
+        }
+      }
+      
+      await storage.deleteCertification(certificationId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted certification: ${certification.type} (${certification.issuer})`,
+        entityType: "certification",
+        entityId: certificationId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting certification:", error);
+      res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+  
+  // Contract Routes
+  app.get("/api/contracts", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see contracts for their company
+      const contracts = await storage.getContractsByCompany(req.user!.companyId!);
+      res.json(contracts);
+    } catch (error) {
+      console.error("Error fetching contracts:", error);
+      res.status(500).json({ message: "Failed to fetch contracts" });
+    }
+  });
+  
+  app.get("/api/contracts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Users can only view contracts from their company
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this contract" });
+      }
+      
+      res.json(contract);
+    } catch (error) {
+      console.error("Error fetching contract:", error);
+      res.status(500).json({ message: "Failed to fetch contract" });
+    }
+  });
+  
+  app.post("/api/contracts", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
+    try {
+      console.log("Creating contract with body:", req.body);
+      console.log("File:", req.file);
+      
+      // Parse the form data including any paymentMilestones JSON
+      let parsedBody = { ...req.body };
+      
+      // Handle file upload - ensure proper path for contract files
+      if (req.file) {
+        console.log("File received:", req.file);
+        
+        // Create a standardized path for contract files
+        const uploadsDir = 'uploads';
+        const contractsDir = path.join(uploadsDir, 'contracts');
+        
+        // Create directories if they don't exist
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+          console.log(`Created directory: ${uploadsDir}`);
+        }
+        
+        if (!fs.existsSync(contractsDir)) {
+          fs.mkdirSync(contractsDir, { recursive: true });
+          console.log(`Created directory: ${contractsDir}`);
+        }
+        
+        // Generate consistent filename based on timestamp and keep original extension
+        const originalExt = path.extname(req.file.originalname || '.pdf');
+        const timestamp = Date.now();
+        const randomId = Math.floor(Math.random() * 100000000);
+        const filename = `${timestamp}-${randomId}${originalExt}`;
+        const destPath = path.join(contractsDir, filename);
+        
+        try {
+          // Read the uploaded file
+          const fileData = fs.readFileSync(req.file.path);
+          
+          // Write to destination path
+          fs.writeFileSync(destPath, fileData);
+          console.log(`Contract file saved to: ${destPath}`);
+          
+          // Verify the file was written successfully
+          if (fs.existsSync(destPath)) {
+            const stats = fs.statSync(destPath);
+            console.log(`Verified file written: ${destPath}, size: ${stats.size} bytes`);
+          } else {
+            console.error(`Failed to verify file at: ${destPath}`);
+          }
+          
+          // Delete the original temporary file
+          try {
+            fs.unlinkSync(req.file.path);
+            console.log(`Removed temporary file: ${req.file.path}`);
+          } catch (e) {
+            console.warn(`Could not remove original file: ${req.file.path}`, e);
+          }
+          
+          // Use a path that will work consistently across the application
+          parsedBody.contractFile = destPath;
+          console.log("Contract file path set:", parsedBody.contractFile);
+        } catch (e) {
+          console.error("Error handling contract file:", e);
+          
+          // Fallback to the original path if there's an error
+          parsedBody.contractFile = req.file.path;
+          console.warn("Using original path as fallback:", parsedBody.contractFile);
+        }
+      } else {
+        console.log("No file uploaded with contract");
+      }
+      
+      // Convert date strings to Date objects
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      if (parsedBody.startDate && typeof parsedBody.startDate === 'string') {
+        parsedBody.startDate = new Date(parsedBody.startDate);
+      }
+      
+      // Parse payment milestones if provided as string
+      if (parsedBody.paymentMilestones && typeof parsedBody.paymentMilestones === 'string') {
+        try {
+          parsedBody.paymentMilestones = JSON.parse(parsedBody.paymentMilestones);
+        } catch (e) {
+          console.warn("Failed to parse payment milestones:", e);
+          parsedBody.paymentMilestones = [];
+        }
+      }
+      
+      // Handle boolean values
+      if (parsedBody.autoRenew !== undefined && typeof parsedBody.autoRenew === 'string') {
+        parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
+      }
+      
+      // Handle value field - ensure it's a string for Zod validation
+      if (parsedBody.value !== undefined && parsedBody.value !== '') {
+        try {
+          // Keep value as string for schema validation since that's what the schema expects
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value kept as string:", parsedBody.value);
+        } catch (e) {
+          console.warn("Failed to handle contract value:", e);
+          parsedBody.value = null;
+        }
+      } else {
+        // Set to null if not provided
+        parsedBody.value = null;
+      }
+      
+      if (parsedBody.renewalPeriod !== undefined && parsedBody.renewalPeriod !== '') {
+        try {
+          parsedBody.renewalPeriod = typeof parsedBody.renewalPeriod === 'string'
+            ? parseInt(parsedBody.renewalPeriod)
+            : Number(parsedBody.renewalPeriod);
+        } catch (e) {
+          console.warn("Failed to parse renewal period:", e);
+          parsedBody.renewalPeriod = null;
+        }
+      }
+      
+      if (parsedBody.noticePeriod !== undefined && parsedBody.noticePeriod !== '') {
+        try {
+          parsedBody.noticePeriod = typeof parsedBody.noticePeriod === 'string'
+            ? parseInt(parsedBody.noticePeriod)
+            : Number(parsedBody.noticePeriod);
+        } catch (e) {
+          console.warn("Failed to parse notice period:", e);
+          parsedBody.noticePeriod = null;
+        }
+      }
+      
+      // Handle ID fields - make sure they're converted to numbers
+      if (parsedBody.companyId !== undefined && typeof parsedBody.companyId === 'string') {
+        parsedBody.companyId = parseInt(parsedBody.companyId);
+        console.log("companyId converted to number:", parsedBody.companyId);
+      }
+      
+      if (parsedBody.createdBy !== undefined && typeof parsedBody.createdBy === 'string') {
+        parsedBody.createdBy = parseInt(parsedBody.createdBy);
+      }
+      
+      if (parsedBody.updatedBy !== undefined && typeof parsedBody.updatedBy === 'string') {
+        parsedBody.updatedBy = parseInt(parsedBody.updatedBy);
+      }
+      
+      // Ensure required fields are present with correct types
+      const contractData = {
+        ...parsedBody,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id,
+        companyId: req.user!.companyId
+      };
+      
+      console.log("Prepared contract data:", JSON.stringify(contractData, null, 2));
+      
+      // Validate with the schema
+      const validatedData = insertContractSchema.parse(contractData);
+      
+      // Create the contract
+      const contract = await storage.createContract(validatedData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Added contract: ${contract.name} (${contract.type})`,
+        entityType: "contract",
+        entityId: contract.id
+      });
+      
+      res.status(201).json(contract);
+    } catch (error) {
+      console.error("Error creating contract:", error);
+      if (error instanceof z.ZodError) {
+        console.error("Validation errors:", JSON.stringify(error.errors, null, 2));
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      
+      // More specific error handling
+      if (error instanceof Error) {
+        console.error("Error name:", error.name);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
+      
+      res.status(500).json({ message: "Failed to create contract", error: error.message });
+    }
+  });
+  
+  app.put("/api/contracts/:id", isUser, uploadMiddleware.single('contractFile'), async (req, res) => {
+    try {
+      console.log("Updating contract with body:", req.body);
+      console.log("File:", req.file);
+
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to update this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this contract" });
+      }
+      
+      // Parse the form data
+      let parsedBody = { ...req.body };
+      
+      // Handle file upload - ensure proper path for contract files
+      if (req.file) {
+        console.log("Update with file received:", req.file);
+        
+        // Create a standardized path for contract files
+        const uploadsDir = 'uploads';
+        const contractsDir = path.join(uploadsDir, 'contracts');
+        
+        // Create directories if they don't exist
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+          console.log(`Created directory: ${uploadsDir}`);
+        }
+        
+        if (!fs.existsSync(contractsDir)) {
+          fs.mkdirSync(contractsDir, { recursive: true });
+          console.log(`Created directory: ${contractsDir}`);
+        }
+        
+        // Generate consistent filename based on timestamp and keep original extension
+        const originalExt = path.extname(req.file.originalname || '.pdf');
+        const timestamp = Date.now();
+        const randomId = Math.floor(Math.random() * 100000000);
+        const filename = `${timestamp}-${randomId}${originalExt}`;
+        const destPath = path.join(contractsDir, filename);
+        
+        try {
+          // Read the uploaded file
+          const fileData = fs.readFileSync(req.file.path);
+          
+          // Write to destination path
+          fs.writeFileSync(destPath, fileData);
+          console.log(`Contract file saved to: ${destPath}`);
+          
+          // Verify the file was written successfully
+          if (fs.existsSync(destPath)) {
+            const stats = fs.statSync(destPath);
+            console.log(`Verified file written: ${destPath}, size: ${stats.size} bytes`);
+          } else {
+            console.error(`Failed to verify file at: ${destPath}`);
+          }
+          
+          // Delete the original temporary file
+          try {
+            fs.unlinkSync(req.file.path);
+            console.log(`Removed temporary file: ${req.file.path}`);
+          } catch (e) {
+            console.warn(`Could not remove original file: ${req.file.path}`, e);
+          }
+          
+          // Delete the old contract file if it exists and is different
+          if (contract.contractFile && contract.contractFile !== destPath) {
+            try {
+              // Check if file exists before trying to delete
+              if (fs.existsSync(contract.contractFile)) {
+                fs.unlinkSync(contract.contractFile);
+                console.log(`Deleted old contract file: ${contract.contractFile}`);
+              }
+            } catch (err) {
+              console.warn(`Failed to delete old contract file: ${contract.contractFile}`, err);
+            }
+          }
+          
+          // Use a path that will work consistently across the application
+          parsedBody.contractFile = destPath;
+          console.log("Contract file path set:", parsedBody.contractFile);
+        } catch (e) {
+          console.error("Error handling contract file:", e);
+          
+          // Fallback to the original path if there's an error
+          parsedBody.contractFile = req.file.path;
+          console.warn("Using original path as fallback:", parsedBody.contractFile);
+        }
+      } else {
+        console.log("No new file uploaded with contract update");
+      }
+      
+      // Convert date strings to Date objects
+      if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
+        parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      if (parsedBody.startDate && typeof parsedBody.startDate === 'string') {
+        parsedBody.startDate = new Date(parsedBody.startDate);
+      }
+      
+      // Parse payment milestones if provided as string
+      if (parsedBody.paymentMilestones && typeof parsedBody.paymentMilestones === 'string') {
+        try {
+          parsedBody.paymentMilestones = JSON.parse(parsedBody.paymentMilestones);
+        } catch (e) {
+          // Keep the existing payment milestones if parsing fails
+          parsedBody.paymentMilestones = contract.paymentMilestones;
+        }
+      }
+      
+      // Handle boolean values
+      if (parsedBody.autoRenew && typeof parsedBody.autoRenew === 'string') {
+        parsedBody.autoRenew = parsedBody.autoRenew.toLowerCase() === 'true';
+      }
+      
+      // Handle value field - ensure it's a string for Zod validation
+      if (parsedBody.value !== undefined && parsedBody.value !== '') {
+        try {
+          // Keep value as string for schema validation since that's what the schema expects
+          parsedBody.value = parsedBody.value.toString();
+          console.log("Contract value kept as string:", parsedBody.value);
+        } catch (e) {
+          console.warn("Failed to handle contract value:", e);
+          parsedBody.value = null;
+        }
+      } else {
+        // Set to null if not provided
+        parsedBody.value = null;
+      }
+      
+      // Handle ID fields - make sure they're converted to numbers
+      if (parsedBody.companyId !== undefined && typeof parsedBody.companyId === 'string') {
+        parsedBody.companyId = parseInt(parsedBody.companyId);
+        console.log("companyId converted to number:", parsedBody.companyId);
+      }
+      
+      if (parsedBody.createdBy !== undefined && typeof parsedBody.createdBy === 'string') {
+        parsedBody.createdBy = parseInt(parsedBody.createdBy);
+      }
+      
+      if (parsedBody.updatedBy !== undefined && typeof parsedBody.updatedBy === 'string') {
+        parsedBody.updatedBy = parseInt(parsedBody.updatedBy);
+      } else {
+        // Update updatedBy field with current user's ID
+        parsedBody.updatedBy = req.user!.id;
+      }
+      
+      const contractData = insertContractSchema.partial().parse(parsedBody);
+      const updatedContract = await storage.updateContract(contractId, contractData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated contract: ${updatedContract!.name} (${updatedContract!.type})`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.json(updatedContract);
+    } catch (error) {
+      console.error("Error updating contract:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update contract" });
+    }
+  });
+  
+  app.delete("/api/contracts/:id", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to delete this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this contract" });
+      }
+      
+      // Delete the file if it exists
+      if (contract.contractFile) {
+        try {
+          fs.unlinkSync(contract.contractFile);
+        } catch (err) {
+          console.warn(`Failed to delete contract file: ${contract.contractFile}`, err);
+        }
+      }
+      
+      await storage.deleteContract(contractId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted contract: ${contract.name} (${contract.type})`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting contract:", error);
+      res.status(500).json({ message: "Failed to delete contract" });
+    }
+  });
+  
+  // Contract Analysis routes
+  
+  // Get all contract analyses for the current company
+  app.get("/api/contract-analyses", isUser, async (req, res) => {
+    try {
+      const companyId = req.user!.companyId;
+      const analyses = await storage.getContractAnalysesByCompany(companyId);
+      res.json(analyses);
+    } catch (error) {
+      console.error("Error fetching contract analyses:", error);
+      res.status(500).json({ message: "Failed to fetch contract analyses" });
+    }
+  });
+  
+  // Get analysis for a specific contract
+  app.get("/api/contracts/:id/analysis", isAuthenticated, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Users can only view analyses for contracts from their company
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this contract" });
+      }
+      
+      // Get the analysis
+      const analysis = await storage.getContractAnalysisByContractId(contractId);
+      
+      if (!analysis) {
+        return res.status(404).json({ message: "No analysis found for this contract" });
+      }
+      
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching contract analysis:", error);
+      res.status(500).json({ message: "Failed to fetch contract analysis" });
+    }
+  });
+  
+  // Create a new analysis for a contract
+  app.post("/api/contracts/:id/analyze", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.id);
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to analyze this contract
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to analyze this contract" });
+      }
+      
+      console.log(`Analyzing contract ID ${contractId}...`);
+      
+      // Check if file exists
+      if (!contract.contractFile) {
+        console.log(`Contract ID ${contractId} has no file, continuing with metadata-only analysis`);
+      } else {
+        // Check if file physically exists on disk with comprehensive path resolution
+        console.log(`Checking if contract file exists at: ${contract.contractFile}`);
+      
+        // Get the non-null file path and try multiple path variations
+        const contractFilePath: string = contract.contractFile;
+        const possiblePaths = [
+          contractFilePath,                                          // Original path as stored
+          contractFilePath.startsWith('/') ? contractFilePath.substring(1) : contractFilePath, // Remove leading slash
+          contractFilePath.startsWith('/') ? contractFilePath : `/${contractFilePath}`,        // Add leading slash if missing
+          `uploads/contracts/${path.basename(contractFilePath)}`,    // Just filename in contracts folder
+          path.join('uploads', 'contracts', path.basename(contractFilePath))  // Using path.join for better cross-platform
+        ];
+        
+        let foundPath = null;
+        
+        for (const testPath of possiblePaths) {
+          try {
+            console.log(`Trying path: ${testPath}`);
+            if (fs.existsSync(testPath)) {
+              const stats = fs.statSync(testPath);
+              console.log(`Found file at ${testPath}, size: ${stats.size} bytes`);
+              foundPath = testPath;
+              break;
+            }
+          } catch (e) {
+            console.log(`Error checking path ${testPath}:`, e);
+          }
+        }
+        
+        if (foundPath) {
+          // Update contract record if the path is different from the stored one
+          if (foundPath !== contract.contractFile) {
+            console.log(`Updating contract with correct file path: ${foundPath}`);
+            await storage.updateContract(contractId, { contractFile: foundPath });
+            contract.contractFile = foundPath;
+          }
+        } else {
+          // No file found at any of the tried paths
+          console.error("Contract file not found in any of the following locations:", possiblePaths);
+          console.log("Updating contract record to remove broken file reference");
+          await storage.updateContract(contractId, { contractFile: null });
+        }
+      }
+      
+      // Check if there's an existing analysis
+      const existingAnalysis = await storage.getContractAnalysisByContractId(contractId);
+      
+      // If analysis exists, delete it to allow re-analysis
+      if (existingAnalysis) {
+        console.log(`Deleting existing analysis ID ${existingAnalysis.id} for contract ID ${contractId}`);
+        await storage.deleteContractAnalysis(existingAnalysis.id);
+      }
+      
+      // Perform AI analysis using analyzeContract service
+      try {
+        // Get the provider from the query params or default to xAI
+        const provider = req.query.provider === 'openai' 
+          ? ContractAnalysisProvider.OPENAI 
+          : ContractAnalysisProvider.XAI;
+        
+        console.log(`Using provider: ${provider} for contract analysis`);
+        
+        const analysisData = await analyzeContract(contractId, req.user!.id, provider);
+        
+        if (!analysisData) {
+          return res.status(500).json({ message: "Failed to analyze contract" });
+        }
+        
+        // Store the analysis in the database
+        const analysis = await storage.createContractAnalysis(analysisData);
+        
+        // Log activity
+        await storage.createActivity({
+          userId: req.user!.id,
+          action: "analyzed",
+          details: `Analyzed contract: ${contract.name}`,
+          entityType: "contract",
+          entityId: contractId
+        });
+        
+        res.status(201).json(analysis);
+      } catch (analysisError) {
+        console.error("Error during contract analysis:", analysisError);
+        res.status(500).json({ 
+          message: "Failed to analyze contract", 
+          error: analysisError instanceof Error ? analysisError.message : "Unknown error" 
+        });
+      }
+    } catch (error) {
+      console.error("Error processing contract analysis request:", error);
+      res.status(500).json({ message: "Failed to process contract analysis request" });
+    }
+  });
+  
+  // Delete an analysis
+  app.delete("/api/contracts/:contractId/analysis/:analysisId", isUser, async (req, res) => {
+    try {
+      const contractId = parseInt(req.params.contractId);
+      const analysisId = parseInt(req.params.analysisId);
+      
+      const contract = await storage.getContract(contractId);
+      
+      if (!contract) {
+        return res.status(404).json({ message: "Contract not found" });
+      }
+      
+      // Check if user has permission to delete this analysis
+      if (contract.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this analysis" });
+      }
+      
+      const analysis = await storage.getContractAnalysis(analysisId);
+      
+      if (!analysis) {
+        return res.status(404).json({ message: "Analysis not found" });
+      }
+      
+      // Double check that the analysis belongs to the specified contract
+      if (analysis.contractId !== contractId) {
+        return res.status(400).json({ message: "Analysis does not belong to the specified contract" });
+      }
+      
+      // Delete the analysis
+      await storage.deleteContractAnalysis(analysisId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted contract analysis for: ${contract.name}`,
+        entityType: "contract",
+        entityId: contractId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting contract analysis:", error);
+      res.status(500).json({ message: "Failed to delete contract analysis" });
+    }
+  });
+  
+  // User routes
+  app.get("/api/users", isAdmin, async (req, res) => {
+    try {
+      // Get users for the company, but don't include deleted users
+      const users = await storage.getUsersByCompany(req.user!.companyId!);
+      
+      // Filter out any deleted users 
+      // The storage layer should already filter deleted users,
+      // but this is an extra safeguard
+      const activeUsers = Array.isArray(users) ? users.filter(user => user !== null && user !== undefined) : [];
+      
+      // Don't return passwords
+      const sanitizedUsers = activeUsers.map(user => {
+        const { password, ...userWithoutPassword } = user;
+        return userWithoutPassword;
+      });
+      
+      res.json(sanitizedUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Get a specific user (administrators only)
+  app.get("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Users can only view users from their company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this user's information" });
+      }
+      
+      // Don't return password
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Create a new user (administrators only)
+  app.post("/api/users", isAdmin, async (req, res) => {
+    try {
+      // Validate request body
+      const userData = z.object({
+        email: z.string().email(),
+        firstName: z.string().min(2),
+        lastName: z.string().min(2),
+        role: z.enum(["administrator", "user", "viewer"]),
+        jobTitle: z.string().optional()
+      }).parse(req.body);
+      
+      // Check if email is already in use
+      const existingUsers = await storage.getUsersByEmail(userData.email);
+      if (existingUsers.length > 0) {
+        return res.status(400).json({ message: "Email address is already in use" });
+      }
+      
+      // Generate a unique temporary username
+      const username = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}.${Date.now()}`;
+      
+      // Generate a random reset token for the account setup
+      const resetToken = randomBytes(32).toString('hex');
+      
+      // Create the user record
+      const newUser = await storage.createUser({
+        username,
+        password: 'placeholder-will-be-set-by-user', // Will be reset by the user
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        email: userData.email,
+        role: userData.role,
+        companyId: req.user!.companyId,
+        jobTitle: userData.jobTitle || null,
+        resetToken,
+        resetTokenExpiry: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        failedLoginAttempts: null,
+        lastLogin: null,
+        lastActive: null,
+        isLocked: false,
+        createdAt: new Date()
+      });
+      
+      // Don't return the password in the response
+      const { password, ...userWithoutPassword } = newUser;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Created user: ${newUser.firstName} ${newUser.lastName}`,
+        entityType: "user",
+        entityId: newUser.id
+      });
+      
+      let emailSent = false;
+      
+      // Send invitation email
+      if (process.env.SENDGRID_API_KEY) {
+        // Get company info for the email
+        const company = await storage.getCompany(req.user!.companyId!);
+        
+        if (!company) {
+          console.error("Failed to find organization for invitation email");
+        } else {
+          // Send invitation email via SendGrid
+          emailSent = await sendInvitationEmail(
+            userData.email,
+            userData.firstName,
+            `${req.user!.firstName} ${req.user!.lastName}`,
+            company.name || "your organization",
+            userData.role,
+            resetToken
+          );
+          
+          if (emailSent) {
+            // Log email sent activity
+            await storage.createActivity({
+              userId: req.user!.id,
+              action: "sent invitation",
+              details: `Sent invitation email to ${userData.email}`,
+              entityType: "user",
+              entityId: newUser.id
+            });
+            
+            console.log(`Invitation email sent to ${userData.email}`);
+          } else {
+            console.error(`Failed to send invitation email to ${userData.email}`);
+          }
+        }
+      } else {
+        console.warn("SENDGRID_API_KEY not set, skipping invitation email");
+      }
+      
+      res.status(201).json({
+        ...userWithoutPassword,
+        invitationSent: emailSent
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  // Update user (administrators only, with special rules)
+  app.patch("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Only allow updates to users in the same company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only modify users in your company" });
+      }
+      
+      // Parse and validate the update data
+      const updateSchema = z.object({
+        role: z.enum(["administrator", "user", "viewer"]).optional(),
+        firstName: z.string().min(2).optional(),
+        lastName: z.string().min(2).optional(),
+        email: z.string().email().optional(),
+        jobTitle: z.string().optional(),
+      });
+      
+      const updateData = updateSchema.parse(req.body);
+      
+      // If changing role from admin to something else, ensure there's at least one admin left
+      if (updateData.role && user.role === "administrator" && updateData.role !== "administrator") {
+        const companyUsers = await storage.getUsersByCompany(user.companyId!);
+        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+        
+        if (adminUsers.length <= 1) {
+          return res.status(400).json({ 
+            message: "Cannot change role: There must be at least one administrator in the company" 
+          });
+        }
+      }
+      
+      // Check if we're updating to a new email that already exists
+      if (updateData.email && updateData.email !== user.email) {
+        const existingUsers = await storage.getUsersByEmail(updateData.email);
+        if (existingUsers.length > 0) {
+          return res.status(400).json({ message: "Email address is already in use" });
+        }
+      }
+      
+      // Apply the updates
+      const updatedUser = await storage.updateUser(userId, updateData);
+      
+      if (!updatedUser) {
+        return res.status(500).json({ message: "Failed to update user" });
+      }
+      
+      // Don't return the password
+      const { password, ...userWithoutPassword } = updatedUser;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated user: ${updatedUser.firstName} ${updatedUser.lastName}`,
+        entityType: "user",
+        entityId: updatedUser.id
+      });
+      
+      res.json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Delete user (administrators only, with special rules)
+  app.delete("/api/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      // Prevent self-deletion
+      if (userId === req.user!.id) {
+        return res.status(400).json({ message: "You cannot delete your own account" });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Users can only delete users from their company
+      if (user.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only delete users in your company" });
+      }
+      
+      // If deleting an admin, ensure there's at least one admin left
+      if (user.role === "administrator") {
+        const companyUsers = await storage.getUsersByCompany(user.companyId!);
+        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+        
+        if (adminUsers.length <= 1) {
+          return res.status(400).json({ 
+            message: "Cannot delete user: There must be at least one administrator in the company" 
+          });
+        }
+      }
+      
+      await storage.deleteUser(userId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted user: ${user.firstName} ${user.lastName}`,
+        entityType: "user",
+        entityId: userId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
+  // Static file serving routes
+  app.get("/api/files/:type/:filename", isAuthenticated, async (req, res) => {
+    try {
+      const { type, filename } = req.params;
+      
+      // Determine which folder to look in
+      let folderPath = "uploads/";
+      if (type === "certifications") {
+        folderPath += "certifications/";
+      } else if (type === "insurances") {
+        folderPath += "insurances/";
+      } else if (type === "contracts") {
+        folderPath += "contracts/";
+      } else {
+        folderPath += "general/";
+      }
+      
+      // Construct the full file path
+      const filePath = path.join(folderPath, filename);
+      
+      // Check if the file exists
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // If it's a certification, insurance, or contract file, we need to check if the user has access
+      if (type === "certifications" || type === "insurances" || type === "contracts") {
+        // For certifications, insurances, and contracts, we need to find the entity by file path
+        let entityId: number | null = null;
+        let entityCompanyId: number | null = null;
+        
+        if (type === "certifications") {
+          // Get all certifications for the user's company
+          const allCertifications = await storage.getCertificationsByCompany(req.user!.companyId!);
+          
+          // Find the certification with matching file path
+          const certification = allCertifications.find(cert => cert.certificateFile && cert.certificateFile.includes(filename));
+          
+          if (certification) {
+            entityId = certification.id;
+            entityCompanyId = certification.companyId;
+          }
+        } else if (type === "insurances") {
+          // For insurances, do the same check
+          const allInsurances = await storage.getInsurancesByCompany(req.user!.companyId!);
+          const insurance = allInsurances.find(ins => ins.certificateFile && ins.certificateFile.includes(filename));
+          
+          if (insurance) {
+            entityId = insurance.id;
+            entityCompanyId = insurance.companyId;
+          }
+        } else if (type === "contracts") {
+          // For contracts, do the same check
+          const allContracts = await storage.getContractsByCompany(req.user!.companyId!);
+          const contract = allContracts.find(cont => cont.contractFile && cont.contractFile.includes(filename));
+          
+          if (contract) {
+            entityId = contract.id;
+            entityCompanyId = contract.companyId;
+          }
+        }
+        
+        // If the entity doesn't exist or doesn't belong to the user's company, deny access
+        if (!entityId || entityCompanyId !== req.user!.companyId) {
+          return res.status(403).json({ message: "Forbidden: You don't have access to this file" });
+        }
+      }
+      
+      // Set appropriate content type
+      if (filename.endsWith('.pdf')) {
+        res.setHeader('Content-Type', 'application/pdf');
+      } else if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) {
+        res.setHeader('Content-Type', 'image/jpeg');
+      } else if (filename.endsWith('.png')) {
+        res.setHeader('Content-Type', 'image/png');
+      }
+      
+      // Serve the file
+      res.sendFile(path.resolve(filePath));
+    } catch (error) {
+      console.error("Error serving file:", error);
+      res.status(500).json({ message: "Failed to serve file" });
+    }
+  });
+
+  // Admin routes for analytics
+
+  // Get all users - admin only
+  app.get("/api/admin/users", isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Get user registration count by month - admin only
+  app.get("/api/admin/users/monthly", isAdmin, async (req, res) => {
+    try {
+      const usersByMonth = await storage.getUserCountByMonth();
+      res.json(usersByMonth);
+    } catch (error) {
+      console.error("Error fetching user statistics:", error);
+      res.status(500).json({ message: "Failed to fetch user statistics" });
+    }
+  });
+
+  // Get company registration count by month - admin only
+  app.get("/api/admin/companies/monthly", isAdmin, async (req, res) => {
+    try {
+      const companiesByMonth = await storage.getCompanyCountByMonth();
+      res.json(companiesByMonth);
+    } catch (error) {
+      console.error("Error fetching company statistics:", error);
+      res.status(500).json({ message: "Failed to fetch company statistics" });
+    }
+  });
+
+  // Get login count by month - admin only
+  app.get("/api/admin/logins/monthly", isAdmin, async (req, res) => {
+    try {
+      const loginsByMonth = await storage.getLoginCountByMonth();
+      res.json(loginsByMonth);
+    } catch (error) {
+      console.error("Error fetching login statistics:", error);
+      res.status(500).json({ message: "Failed to fetch login statistics" });
+    }
+  });
+  
+  // Get company directors for current user's company
+  app.get("/api/company-directors", isAuthenticated, async (req, res) => {
+    try {
+      if (!req.user || !req.user.companyId) {
+        return res.status(401).json({ message: "Unauthorized: User does not have a company" });
+      }
+      
+      const company = await storage.getCompany(req.user.companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Return the directors array from the company object
+      const directors = company.directors || [];
+      console.log(`Found ${directors.length} directors for company ${company.id}`);
+      
+      res.json(directors);
+    } catch (error) {
+      console.error("Error fetching company directors:", error);
+      res.status(500).json({ message: "Failed to fetch company directors" });
+    }
+  });
+
+  // Business Document Routes
+  app.get("/api/business-documents", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see business documents for their company
+      const documents = await storage.getBusinessDocumentsByCompany(req.user.companyId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching business documents:", error);
+      res.status(500).json({ message: "Failed to fetch business documents" });
+    }
+  });
+
+  app.get("/api/business-documents/:id", isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Users can only view documents from their company
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      res.json(document);
+    } catch (error) {
+      console.error("Error fetching business document:", error);
+      res.status(500).json({ message: "Failed to fetch business document" });
+    }
+  });
+
+  app.post("/api/business-documents", isUser, async (req, res) => {
+    try {
+      // Auto-generate document ID based on document type
+      const documentType = req.body.type;
+      const documentId = await storage.generateUniqueDocumentId(documentType);
+      
+      // Set isoStandard to "None" if it's empty
+      const isoStandard = req.body.isoStandard === "" ? "None" : req.body.isoStandard;
+      
+      // Ensure dates are properly formatted as Date objects
+      let processedData = {
+        ...req.body,
+        documentId,
+        isoStandard,
+        companyId: req.user.companyId,
+        createdBy: req.user.id,
+        updatedBy: req.user.id
+      };
+      
+      // Convert string dates to Date objects
+      if (typeof processedData.reviewDate === 'string') {
+        processedData.reviewDate = new Date(processedData.reviewDate);
+      }
+      
+      if (typeof processedData.createdAt === 'string') {
+        processedData.createdAt = new Date(processedData.createdAt);
+      }
+      
+      if (typeof processedData.publishedAt === 'string' && processedData.publishedAt) {
+        processedData.publishedAt = new Date(processedData.publishedAt);
+      }
+      
+      if (typeof processedData.archivedAt === 'string' && processedData.archivedAt) {
+        processedData.archivedAt = new Date(processedData.archivedAt);
+      }
+      
+      // Now parse with the schema
+      const documentData = insertBusinessDocumentSchema.parse(processedData);
+      
+      // Log successful validation
+      console.log("Document successfully validated, creating document in database");
+      
+      const document = await storage.createBusinessDocument(documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: `Created business document: ${document.title}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error creating business document:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create business document" });
+    }
+  });
+
+  app.put("/api/business-documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to update this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
+      }
+      
+      // Handle the review date if provided
+      let reviewDate = req.body.reviewDate ? new Date(req.body.reviewDate) : undefined;
+      
+      const documentData = insertBusinessDocumentSchema.partial().parse({
+        ...req.body,
+        reviewDate,
+        updatedBy: req.user.id
+      });
+      
+      const updatedDocument = await storage.updateBusinessDocument(documentId, documentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        details: `Updated business document: ${updatedDocument!.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(updatedDocument);
+    } catch (error) {
+      console.error("Error updating business document:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update business document" });
+    }
+  });
+
+  app.delete("/api/business-documents/:id", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to delete this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this document" });
+      }
+      
+      await storage.deleteBusinessDocument(documentId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting business document:", error);
+      res.status(500).json({ message: "Failed to delete business document" });
+    }
+  });
+
+  // Publish a business document
+  app.post("/api/business-documents/:id/publish", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to publish this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to publish this document" });
+      }
+      
+      // Can only publish documents in draft status
+      if (document.status !== "Draft") {
+        return res.status(400).json({ message: "Only draft documents can be published" });
+      }
+      
+      const publishedDocument = await storage.publishBusinessDocument(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "published",
+        details: `Published business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(publishedDocument);
+    } catch (error) {
+      console.error("Error publishing business document:", error);
+      res.status(500).json({ message: "Failed to publish business document" });
+    }
+  });
+
+  // Archive a business document
+  app.post("/api/business-documents/:id/archive", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to archive this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to archive this document" });
+      }
+      
+      // Can only archive published documents
+      if (document.status !== "Published") {
+        return res.status(400).json({ message: "Only published documents can be archived" });
+      }
+      
+      const archivedDocument = await storage.archiveBusinessDocument(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "archived",
+        details: `Archived business document: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(archivedDocument);
+    } catch (error) {
+      console.error("Error archiving business document:", error);
+      res.status(500).json({ message: "Failed to archive business document" });
+    }
+  });
+
+  // Revert a business document to draft
+  app.post("/api/business-documents/:id/revert", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to revert this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to revert this document" });
+      }
+      
+      const revertedDocument = await storage.revertToDraft(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "reverted",
+        details: `Reverted business document to draft: ${document.title}`,
+        entityType: "document",
+        entityId: documentId
+      });
+      
+      res.json(revertedDocument);
+    } catch (error) {
+      console.error("Error reverting business document:", error);
+      res.status(500).json({ message: "Failed to revert business document" });
+    }
+  });
+
+  // Create a new version of a business document
+  app.post("/api/business-documents/:id/new-version", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Check if user has permission to create a new version of this document
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
+      }
+      
+      const newVersionDocument = await storage.createNewVersion(documentId, req.user.id);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created_version",
+        details: `Created new version of business document: ${document.title}`,
+        entityType: "document",
+        entityId: newVersionDocument!.id
+      });
+      
+      res.json(newVersionDocument);
+    } catch (error) {
+      console.error("Error creating new version:", error);
+      res.status(500).json({ message: "Failed to create new version of business document" });
+    }
+  });
+
+  // AI Document Generation Route
+  app.post("/api/ai/generate-document", isUser, async (req, res) => {
+    try {
+      const { 
+        documentType, 
+        topic, 
+        standards, 
+        title, 
+        creatorName,
+        companyName,
+        currentDate,
+        reviewDate
+      } = req.body;
+      
+      if (!documentType || !topic || !title) {
+        return res.status(400).json({ message: "Document type, topic, and title are required" });
+      }
+      
+      // Check if xAI API key is configured
+      if (!process.env.XAI_API_KEY) {
+        return res.status(500).json({ 
+          message: "XAI_API_KEY is not configured. Document generation is not available." 
+        });
+      }
+      
+      // Get company info for context
+      const company = await storage.getCompany(req.user.companyId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Company information not found" });
+      }
+      
+      // Import OpenAI dynamically
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ 
+        baseURL: "https://api.x.ai/v1", 
+        apiKey: process.env.XAI_API_KEY 
+      });
+      
+      // Get country for legal context
+      const country = company.country || "United Kingdom";
+      
+      // Get user and date information - use values from client if provided
+      const creator = creatorName || `${req.user.firstName} ${req.user.lastName}`;
+      const today = currentDate || new Date().toISOString().split('T')[0];
+      const reviewDue = reviewDate || new Date(new Date().setDate(new Date().getDate() + 364)).toISOString().split('T')[0];
+      
+      // Build a prompt using the company profile as context
+      const prompt = `
+You are an expert at writing professional business documentation with expertise in compliance and standards.
+Create a ${documentType.toLowerCase()} document on the topic of "${topic}" titled "${title}" for ${company.name}.
+
+IMPORTANT: Do NOT include any document control information or headers with dates, approvals, etc. at the beginning. 
+I will handle this information separately.
+
+Use these relevant standards and guidance for reference:
+${standards || "Follow general best practices for this type of document"}
+
+Legal jurisdiction: ${country}
+
+Organization information:
+- Company name: ${company.name}
+- Description: ${company.description || "Not provided"}
+- Industry: ${company.industry || "Not provided"}
+- Organization type: ${company.organizationType || "Not provided"}
+- Website: ${company.website || "Not provided"}
+- Location: ${company.city}, ${country}
+
+For Quality Plans and procedures, follow the format in ISO 10005.
+
+Please format the document in markdown with appropriate heading structure and sections, including:
+1. Introduction - Purpose and context
+2. Scope - Who/what this applies to
+3. Definitions - Any key terms
+4. Responsibilities - Who is responsible for implementing and following this document
+5. Main content - The detailed ${documentType.toLowerCase()} content, structured appropriately for ${topic}
+6. Compliance requirements - Legal and regulatory requirements specific to ${country}
+7. References - Citations of standards and other resources
+
+Never include names like "John Doe" or generic dates. Use proper company information from above.
+Make the content specific to ${company.name} and their industry (${company.industry || "technology"}).
+Keep the content professional, clear, and compliant with relevant standards.
+Format the content to be visually appealing with appropriate headings, lists, and sections.
+Do not include version numbers, dates, or author information as I will handle this separately.
+`;
+
+      // Call the xAI API with Grok
+      const response = await openai.chat.completions.create({
+        model: "grok-2-1212",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 2000,
+      });
+      
+      const generatedContent = response.choices[0].message.content;
+      
+      // Increment the AI usage counter for document generation
+      await incrementAiUsageCounter(req.user.companyId);
+      
+      res.json({ content: generatedContent });
+    } catch (error) {
+      console.error("Error generating document content:", error);
+      res.status(500).json({ 
+        message: "Failed to generate document content", 
+        error: error.message 
+      });
+    }
+  });
+
+  // Generate and download a PDF of a business document
+  app.get("/api/business-documents/:id/pdf", isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getBusinessDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Business document not found" });
+      }
+      
+      // Users can only generate PDFs for documents from their company
+      if (document.companyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      // Generate PDF file
+      const pdfPath = await generateDocumentPdf(document);
+      
+      // Set filename for download
+      const filename = `${document.documentId}-v${document.version}.pdf`;
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "downloaded",
+        details: `Downloaded PDF of document: ${document.title}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      // Send the file
+      res.download(pdfPath, filename);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      res.status(500).json({ message: "Failed to generate PDF" });
+    }
+  });
+  
+  // Public API endpoints (no authentication required)
+  
+  // Public company profile by uniqueId
+  app.get("/api/public/companies/:uniqueId", async (req, res) => {
+    try {
+      const { uniqueId } = req.params;
+      if (!uniqueId) {
+        return res.status(400).json({ message: "Company ID is required" });
+      }
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Return only the public information
+      const publicCompanyInfo = {
+        id: company.id,
+        uniqueId: company.uniqueId,
+        name: company.name,
+        description: company.description,
+        industry: company.industry,
+        website: company.website,
+        address: company.address,
+        city: company.city,
+        state: company.state,
+        zipCode: company.zipCode,
+        country: company.country,
+        linkedin: company.linkedin,
+        facebook: company.facebook,
+        instagram: company.instagram,
+        twitter: company.twitter,
+        tiktok: company.tiktok,
+        logo: company.logo,
+        isCarbonNeutral: company.isCarbonNeutral,
+        isSmallBusiness: company.isSmallBusiness,
+        isSocialValueBusiness: company.isSocialValueBusiness
+      };
+      
+      res.json(publicCompanyInfo);
+    } catch (error) {
+      console.error("Error fetching public company profile:", error);
+      res.status(500).json({ message: "Failed to fetch company profile" });
+    }
+  });
+  
+  // API endpoint to request to become a supplier
+  app.post("/api/public/supplier-request", async (req, res) => {
+    try {
+      const { 
+        name, 
+        email, 
+        phone, 
+        company, 
+        message, 
+        targetCompanyId 
+      } = req.body;
+      
+      if (!name || !email || !company || !targetCompanyId) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      
+      // Store the supplier request
+      await storage.createSupplierRequest({
+        name,
+        email,
+        phone: phone || "",
+        company,
+        message: message || "",
+        targetCompanyId,
+        status: "pending",
+        createdAt: new Date()
+      });
+      
+      res.status(201).json({ message: "Supplier request submitted successfully" });
+    } catch (error) {
+      console.error("Error submitting supplier request:", error);
+      res.status(500).json({ message: "Failed to submit supplier request" });
+    }
+  });
+  
+  // Company Images Routes
+  app.get("/api/company-images", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see images for their company
+      const images = await storage.getCompanyImagesByCompany(req.user!.companyId!);
+      res.json(images || []);
+    } catch (error) {
+      console.error("Error fetching company images:", error);
+      // Return empty array instead of error for better user experience
+      // when handling the case of no images or table not existing yet
+      res.json([]);
+    }
+  });
+  
+  app.get("/api/company-images/:id", isAuthenticated, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Users can only view images from their company
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this image" });
+      }
+      
+      res.json(image);
+    } catch (error) {
+      console.error("Error fetching company image:", error);
+      res.status(500).json({ message: "Failed to fetch company image" });
+    }
+  });
+  
+  // Upload company image route
+  app.post("/api/company-images", isUser, (req, res) => {
+    // Special handling for the Multer uploads
+    uploadMiddleware.single('image')(req, res, async (err) => {
+      if (err) {
+        console.error("Error uploading file with multer:", err);
+        return res.status(500).json({ message: "Error uploading file" });
+      }
+      
+      try {
+        if (!req.file) {
+          return res.status(400).json({ message: "No image file provided" });
+        }
+        
+        console.log("Image upload request received");
+        console.log("File information:", req.file);
+        
+        // Allow specifying company ID in the form or use the user's company ID
+        const companyId = req.body.companyId 
+          ? parseInt(req.body.companyId) 
+          : req.user!.companyId!;
+          
+        if (!companyId) {
+          return res.status(400).json({ message: "Company ID is required" });
+        }
+        
+        console.log("Using company ID for image upload:", companyId);
+        
+        // Get company to use uniqueId in storage path
+        const company = await storage.getCompany(companyId);
+        if (!company) {
+          return res.status(404).json({ message: "Company not found" });
+        }
+        
+        console.log(`Upload for company: ${company.name} (ID: ${companyId}, UniqueID: ${company.uniqueId})`);
+        
+        // Count existing images for this company
+        const existingImages = await storage.getCompanyImagesByCompany(companyId);
+        
+        // Limit to 10 images per company
+        if (existingImages && existingImages.length >= 10) {
+          // Clean up the uploaded file
+          try {
+            fs.unlinkSync(req.file.path);
+          } catch (e) {
+            console.error("Failed to delete uploaded file:", e);
+          }
+          
+          return res.status(400).json({ 
+            message: "Maximum number of images reached (10). Please delete some images before uploading more." 
+          });
+        }
+        
+        // Create company subfolder if it doesn't exist
+        const companyFolder = `uploads/company-images/${company.uniqueId}`;
+        fs.mkdirSync(companyFolder, { recursive: true });
+        
+        // Move the uploaded file to the company folder
+        const originalName = path.parse(req.file.originalname).name
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '-')
+          .substring(0, 40);
+        
+        const timestamp = Date.now();
+        const uniqueSuffix = Math.round(Math.random() * 1E6);
+        const ext = path.extname(req.file.originalname).toLowerCase();
+        const newFilename = `${originalName}-${timestamp}-${uniqueSuffix}${ext}`;
+        const newPath = path.join(companyFolder, newFilename);
+        
+        // Move the file
+        fs.renameSync(req.file.path, newPath);
+        console.log(`Moved file to: ${newPath}`);
+        
+        // Properly format the image path to be consistent
+        let imagePath = newPath;
+        
+        // Ensure path is properly formatted for web access
+        if (!imagePath.startsWith('/')) {
+          imagePath = '/' + imagePath;
+        }
+        
+        console.log("Final image path:", imagePath);
+        
+        // Create the image record
+        const imageData = insertCompanyImageSchema.parse({
+          companyId: companyId,
+          imagePath: imagePath,
+          caption: req.body.caption || null,
+          displayOrder: parseInt(req.body.displayOrder || '0'),
+          uploadedAt: new Date(),
+          uploadedBy: req.user!.id
+        });
+        
+        const image = await storage.createCompanyImage(imageData);
+        
+        // Log activity
+        await storage.createActivity({
+          userId: req.user!.id,
+          action: "uploaded",
+          details: `Uploaded company image: ${image.caption || 'Untitled image'}`,
+          entityType: "company_image",
+          entityId: image.id
+        });
+        
+        res.status(201).json(image);
+      } catch (error) {
+        console.error("Error uploading company image:", error);
+        if (error instanceof z.ZodError) {
+          return res.status(400).json({ message: "Validation failed", errors: error.errors });
+        }
+        res.status(500).json({ message: "Failed to upload company image" });
+      }
+    });
+  });
+  
+  app.put("/api/company-images/:id", isUser, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Check if user has permission to update this image
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this image" });
+      }
+      
+      // Only allow updating caption and displayOrder
+      const imageData = insertCompanyImageSchema.partial().pick({
+        caption: true,
+        displayOrder: true
+      }).parse(req.body);
+      
+      const updatedImage = await storage.updateCompanyImage(imageId, imageData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated company image details: ${updatedImage!.caption || 'Untitled image'}`,
+        entityType: "company_image",
+        entityId: imageId
+      });
+      
+      res.json(updatedImage);
+    } catch (error) {
+      console.error("Error updating company image:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update company image" });
+    }
+  });
+  
+  app.delete("/api/company-images/:id", isUser, async (req, res) => {
+    try {
+      const imageId = parseInt(req.params.id);
+      const image = await storage.getCompanyImage(imageId);
+      
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      
+      // Check if user has permission to delete this image
+      if (image.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this image" });
+      }
+      
+      // Delete the image file from the filesystem
+      try {
+        if (image.imagePath && fs.existsSync(image.imagePath)) {
+          fs.unlinkSync(image.imagePath);
+        }
+      } catch (fsError) {
+        console.error("Error deleting image file:", fsError);
+        // Continue with deletion even if file removal fails
+      }
+      
+      await storage.deleteCompanyImage(imageId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted company image: ${image.caption || 'Untitled image'}`,
+        entityType: "company_image",
+        entityId: imageId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting company image:", error);
+      res.status(500).json({ message: "Failed to delete company image" });
+    }
+  });
+
+  // Add company images to public company profile endpoint
+  app.get("/api/public/companies/:uniqueId/images", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      console.log(`Fetching public images for company with uniqueId: ${uniqueId}`);
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      
+      if (!company) {
+        console.log(`Company not found with uniqueId: ${uniqueId}`);
+        return res.status(404).send("Company not found");
+      }
+      
+      console.log(`Found company with ID: ${company.id}, name: ${company.name}`);
+      
+      // Fetch company images
+      const images = await storage.getCompanyImagesByCompany(company.id);
+      console.log(`Retrieved ${images.length} images for company ID ${company.id}`);
+      
+      if (images.length > 0) {
+        console.log(`Sample image path: ${images[0].imagePath}`);
+      }
+      
+      // Return only necessary public information with normalized paths
+      const publicImages = images.map(image => {
+        // Ensure image paths are properly formatted for the client
+        let imagePath = image.imagePath;
+        
+        // Remove leading slash if present to avoid double slash
+        if (imagePath.startsWith('/')) {
+          imagePath = imagePath.substring(1);
+        }
+        
+        // Ensure it has the proper uploads path prefix
+        if (!imagePath.startsWith('uploads/')) {
+          imagePath = `uploads/${imagePath}`;
+        }
+        
+        console.log(`Processing image path: ${image.imagePath} -> ${imagePath}`);
+        
+        return {
+          id: image.id,
+          imagePath: imagePath,
+          caption: image.caption,
+          displayOrder: image.displayOrder
+        };
+      });
+      
+      console.log(`Sending ${publicImages.length} images to client`);
+      if (publicImages.length > 0) {
+        console.log(`First image path: ${publicImages[0].imagePath}`);
+      }
+      
+      res.json(publicImages);
+    } catch (error) {
+      console.error("Error fetching public company images:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company certifications endpoint
+  app.get("/api/public/companies/:uniqueId/certifications", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const certifications = await storage.getCertificationsByCompany(company.id);
+      
+      res.json(certifications);
+    } catch (error) {
+      console.error("Error fetching public company certifications:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company insurances endpoint
+  app.get("/api/public/companies/:uniqueId/insurances", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const insurances = await storage.getInsurancesByCompany(company.id);
+      
+      res.json(insurances);
+    } catch (error) {
+      console.error("Error fetching public company insurances:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company documents endpoint
+  app.get("/api/public/companies/:uniqueId/documents", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      const documents = await storage.getDocumentsByCompany(company.id);
+      
+      // Log documents for debugging
+      console.log(`Found ${documents.length} documents for company ${company.name}:`, 
+        documents.map(doc => `${doc.name} (status: ${doc.status})`));
+      
+      // Return only active documents for public view (using the correct status enum)
+      const publishedDocuments = documents.filter(doc => doc.status === 'active');
+      console.log(`Returning ${publishedDocuments.length} active documents`);
+      
+      res.json(publishedDocuments);
+    } catch (error) {
+      console.error("Error fetching public company documents:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Public company business documents endpoint (for policies, etc.)
+  app.get("/api/public/companies/:uniqueId/business-documents", async (req, res) => {
+    try {
+      const uniqueId = req.params.uniqueId;
+      
+      const company = await storage.getCompanyByUniqueId(uniqueId);
+      if (!company) {
+        return res.status(404).send("Company not found");
+      }
+      
+      // Get all business documents for this company
+      const documents = await storage.getBusinessDocumentsByCompany(company.id);
+      
+      // Log business documents for debugging
+      console.log(`Found ${documents.length} business documents for company ${company.name}:`, 
+        documents.map(doc => `${doc.title} (status: ${doc.status})`));
+      
+      // For public API, only return published documents and specific fields
+      // We're returning all documents here with their status, and the client will filter based on status
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching public company business documents:", error);
+      res.status(500).send("Server error");
+    }
+  });
+  
+  // Risk Register Routes
+  app.get("/api/risks", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see risks for their company
+      const risks = await storage.getRisksByCompany(req.user!.companyId);
+      res.json(risks);
+    } catch (error) {
+      console.error("Error fetching risks:", error);
+      res.status(500).json({ message: "Failed to fetch risks" });
+    }
+  });
+  
+  app.get("/api/risks/category/:category", isAuthenticated, async (req, res) => {
+    try {
+      const { category } = req.params;
+      // Users can only see risks for their company, filtered by category
+      const risks = await storage.getRisksByCategory(req.user!.companyId, category);
+      res.json(risks);
+    } catch (error) {
+      console.error("Error fetching risks by category:", error);
+      res.status(500).json({ message: "Failed to fetch risks by category" });
+    }
+  });
+  
+  app.get("/api/risks/:riskId", isAuthenticated, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Users can only view risks from their company
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this risk" });
+      }
+      
+      res.json(risk);
+    } catch (error) {
+      console.error("Error fetching risk:", error);
+      res.status(500).json({ message: "Failed to fetch risk" });
+    }
+  });
+  
+  app.post("/api/risks", isUser, async (req, res) => {
+    try {
+      const riskData = insertRiskSchema.parse({
+        ...req.body,
+        companyId: req.user!.companyId,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id
+      });
+      
+      const risk = await storage.createRisk(riskData);
+      
+      // Log activity with a valid entityType instead of "risk"
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "created",
+        details: `Created risk: ${risk.title}`,
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
+      });
+      
+      res.status(201).json(risk);
+    } catch (error) {
+      console.error("Error creating risk:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create risk" });
+    }
+  });
+  
+  app.put("/api/risks/:riskId", isUser, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Check if user has permission to update this risk
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this risk" });
+      }
+      
+      const riskData = insertRiskSchema.partial().parse({
+        ...req.body,
+        updatedBy: req.user!.id,
+        updatedAt: new Date()
+      });
+      
+      const updatedRisk = await storage.updateRisk(riskId, riskData);
+      
+      // Log activity with a valid entityType instead of "risk"
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "updated",
+        details: `Updated risk: ${updatedRisk!.title}`,
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
+      });
+      
+      res.json(updatedRisk);
+    } catch (error) {
+      console.error("Error updating risk:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update risk" });
+    }
+  });
+  
+  app.delete("/api/risks/:riskId", isAdmin, async (req, res) => {
+    try {
+      const { riskId } = req.params;
+      const risk = await storage.getRisk(riskId);
+      
+      if (!risk) {
+        return res.status(404).json({ message: "Risk not found" });
+      }
+      
+      // Check if user has permission to delete this risk
+      if (risk.companyId !== req.user!.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this risk" });
+      }
+      
+      const deleted = await storage.deleteRisk(riskId);
+      
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete risk" });
+      }
+      
+      // Log activity with a valid entityType instead of "risk"
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "deleted",
+        details: `Deleted risk: ${risk.title}`,
+        entityType: "document", // Using "document" as a temporary workaround
+        entityId: null // Set to null since it's not a real document ID
+      });
+      
+      res.status(200).json({ message: "Risk deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting risk:", error);
+      res.status(500).json({ message: "Failed to delete risk" });
+    }
+  });
+  
+  // Customer Connection Routes
+  app.get("/api/customer-connections/as-supplier", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see connections where their company is the supplier
+      const connections = await storage.getCustomerConnectionsBySupplier(req.user.companyId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching customer connections:", error);
+      res.status(500).json({ message: "Failed to fetch customer connections" });
+    }
+  });
+
+  app.get("/api/customer-connections/as-customer", isAuthenticated, async (req, res) => {
+    try {
+      // Users can only see connections where their company is the customer
+      const connections = await storage.getCustomerConnectionsByCustomer(req.user.companyId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching customer connections:", error);
+      res.status(500).json({ message: "Failed to fetch customer connections" });
+    }
+  });
+
+  app.get("/api/customer-connections/:id", isAuthenticated, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Users can only view connections related to their company
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this connection" });
+      }
+      
+      res.json(connection);
+    } catch (error) {
+      console.error("Error fetching customer connection:", error);
+      res.status(500).json({ message: "Failed to fetch customer connection" });
+    }
+  });
+  
+  app.post("/api/customer-connections", isUser, async (req, res) => {
+    try {
+      const connectionData = insertCustomerConnectionSchema.parse({
+        ...req.body,
+        requestedBy: req.user.id
+      });
+      
+      // Check if the user's company is either the supplier or the customer
+      if (connectionData.supplierCompanyId !== req.user.companyId && connectionData.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You can only create connections involving your company" });
+      }
+      
+      // Check if connection already exists
+      const existingConnection = await storage.getCustomerConnectionByCompanies(
+        connectionData.supplierCompanyId, 
+        connectionData.customerCompanyId
+      );
+      
+      if (existingConnection) {
+        // If connection exists but was rejected, allow to reconnect
+        if (existingConnection.status === "rejected") {
+          // Update existing rejected connection to pending
+          const updatedConnection = await storage.updateCustomerConnection(existingConnection.id, {
+            status: "pending",
+            requestMessage: connectionData.requestMessage,
+            requestedBy: req.user.id,
+            processedBy: null,
+            processedAt: null,
+            updatedAt: new Date()
+          });
+          
+          await storage.createActivity({
+            userId: req.user.id,
+            action: "updated",
+            details: "Re-requested customer connection",
+            entityType: "customer_connection",
+            entityId: updatedConnection.id
+          });
+          
+          return res.status(200).json(updatedConnection);
+        }
+        
+        // Return the existing connection with appropriate message
+        return res.status(200).json({
+          ...existingConnection,
+          message: `Connection request already ${existingConnection.status}`
+        });
+      }
+      
+      // Create new connection
+      const connection = await storage.createCustomerConnection(connectionData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        details: "Created customer connection",
+        entityType: "customer_connection",
+        entityId: connection.id
+      });
+      
+      res.status(201).json(connection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error creating customer connection:", error);
+      res.status(500).json({ message: "Failed to create customer connection" });
+    }
+  });
+  
+  app.put("/api/customer-connections/:id", isUser, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Check if user has permission to update this connection
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to update this connection" });
+      }
+      
+      // When approving/rejecting a connection, also set the processor info
+      const connectionData = insertCustomerConnectionSchema.partial().parse(req.body);
+      if (connectionData.status === "approved" || connectionData.status === "rejected") {
+        connectionData.processedBy = req.user.id;
+        connectionData.processedAt = new Date();
+      }
+      
+      const updatedConnection = await storage.updateCustomerConnection(connectionId, connectionData);
+      
+      // Log activity with appropriate action based on status
+      let actionText = "updated";
+      if (connectionData.status === "approved") {
+        actionText = "approved";
+      } else if (connectionData.status === "rejected") {
+        actionText = "rejected";
+      }
+      
+      await storage.createActivity({
+        userId: req.user.id,
+        action: actionText,
+        details: `${actionText.charAt(0).toUpperCase() + actionText.slice(1)} customer connection`,
+        entityType: "customer_connection",
+        entityId: connectionId
+      });
+      
+      res.json(updatedConnection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      console.error("Error updating customer connection:", error);
+      res.status(500).json({ message: "Failed to update customer connection" });
+    }
+  });
+  
+  app.delete("/api/customer-connections/:id", isUser, async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.id);
+      const connection = await storage.getCustomerConnection(connectionId);
+      
+      if (!connection) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+      
+      // Check if user has permission to delete this connection
+      if (connection.supplierCompanyId !== req.user.companyId && connection.customerCompanyId !== req.user.companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to delete this connection" });
+      }
+      
+      await storage.deleteCustomerConnection(connectionId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: "Deleted customer connection",
+        entityType: "customer_connection",
+        entityId: connectionId
+      });
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting customer connection:", error);
+      res.status(500).json({ message: "Failed to delete customer connection" });
+    }
+  });
+
+  // AI Chat endpoints
+  
+  // Get AI chat response
+  app.post("/api/ai-chat", isAuthenticated, async (req, res) => {
+    console.log("=== AI CHAT REQUEST RECEIVED ===");
+    try {
+      const { query } = req.body;
+      console.log("Query received:", query ? "yes" : "no", "Type:", typeof query);
+      
+      if (!query) {
+        console.log("Invalid query format - query is empty or null");
+        return res.status(400).json({ message: "Query is required" });
+      }
+      
+      const userId = req.user?.id;
+      const companyId = req.user?.companyId;
+      console.log("User ID:", userId, "Company ID:", companyId);
+      
+      if (!userId || !companyId) {
+        console.log("Missing user or company ID");
+        return res.status(400).json({ message: "User ID and Company ID are required" });
+      }
+      
+      // Check if XAI_API_KEY is configured
+      if (!process.env.XAI_API_KEY) {
+        console.error("XAI_API_KEY environment variable is not set");
+        return res.status(503).json({ 
+          message: "AI service is not properly configured", 
+          error: "Missing API configuration" 
+        });
+      }
+      
+      console.log("Calling AI service with query:", query.substring(0, 50) + (query.length > 50 ? "..." : ""));
+      const response = await generateAIResponse(query, companyId, userId);
+      console.log("AI response received, length:", response ? response.length : 0);
+      
+      // Ensure the response is a valid string
+      if (typeof response !== 'string') {
+        return res.status(500).json({ 
+          message: "Invalid response format from AI service", 
+          error: "Response formatting error" 
+        });
+      }
+      
+      // If the response contains an error message from the AI service
+      if (response.includes("service is") && (
+          response.includes("temporarily unavailable") || 
+          response.includes("high demand") || 
+          response.includes("error processing")
+      )) {
+        return res.status(503).json({ 
+          message: "AI service error", 
+          error: response 
+        });
+      }
+      
+      // Strip any HTML tags that might have been included in the response
+      const sanitizedResponse = response.replace(/<[^>]*>?/gm, '');
+      
+      try {
+        // Log the sanitized response for debugging
+        console.log("AI Response (sanitized):", sanitizedResponse.substring(0, 100) + "...");
+        
+        // Ensure JSON.stringify works on the response to avoid JSON parsing issues
+        const responseObj = { response: sanitizedResponse };
+        const responseTester = JSON.stringify(responseObj);
+        console.log("Response JSON test succeeded");
+        
+        // Double check the response for any potentially problematic characters
+        let cleanedResponse = sanitizedResponse;
+        if (sanitizedResponse.includes('\u0000') || sanitizedResponse.includes('\u0001')) {
+          console.warn("Response contains control characters that may cause issues");
+          // Remove control characters
+          cleanedResponse = sanitizedResponse.replace(/[\u0000-\u001F]/g, ' ');
+        }
+        
+        // Successfully return the AI response - use explicit content-type header
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-cache');
+        
+        // Use a fully validated approach
+        const jsonResponse = JSON.stringify({ response: cleanedResponse });
+        res.status(200).send(jsonResponse);
+      } catch (jsonError) {
+        console.error("JSON serialization error:", jsonError);
+        return res.status(500).json({ 
+          message: "Error formatting AI response", 
+          error: "JSON serialization failed" 
+        });
+      }
+    } catch (error) {
+      console.error("Error generating AI response:", error);
+      
+      // Better error handling with appropriate status codes
+      if (error instanceof Error && error.message.includes("API key")) {
+        res.status(503).json({ 
+          message: "AI service configuration error", 
+          error: "Authentication error with AI service" 
+        });
+      } else {
+        res.status(500).json({ 
+          message: "Error generating AI response", 
+          error: error instanceof Error ? error.message : "Unknown error" 
+        });
+      }
+    }
+  });
+  
+  // Get chat history for current user
+  app.get("/api/ai-chat/history", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const companyId = req.user?.companyId;
+      
+      if (!userId || !companyId) {
+        return res.status(400).json({ message: "User ID and Company ID are required" });
+      }
+      
+      const history = await getChatHistory(userId, companyId);
+      
+      // Ensure history is an array, even if empty
+      if (!Array.isArray(history)) {
+        return res.json([]);
+      }
+      
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching chat history:", error);
+      // Return an empty array instead of an error, so client can still function
+      res.json([]);
+    }
+  });
+  
+  // Get AI usage stats for current company
+  app.get("/api/ai-usage", isAuthenticated, async (req, res) => {
+    try {
+      const companyId = req.user?.companyId;
+      
+      if (!companyId) {
+        return res.status(400).json({ message: "Company ID is required" });
+      }
+      
+      // Get current month usage
+      const currentMonthUsage = await storage.getCurrentMonthAiUsage(companyId);
+      
+      // Default values if no usage record exists yet
+      const usageData = {
+        currentMonth: {
+          count: currentMonthUsage?.requestCount || 0,
+          year: currentMonthUsage?.year || new Date().getFullYear(),
+          month: currentMonthUsage?.month || (new Date().getMonth() + 1),
+        },
+        isLimitReached: false,
+        isPremium: false, // This would typically come from a subscription service
+        freeLimit: 10, // Free tier limit of 10 AI interactions per month
+      };
+      
+      // Check if the user has reached their limit
+      if (!usageData.isPremium && usageData.currentMonth.count >= usageData.freeLimit) {
+        usageData.isLimitReached = true;
+      }
+      
+      res.json(usageData);
+    } catch (error) {
+      console.error("Error fetching AI usage stats:", error);
+      res.status(500).json({ message: "Failed to fetch AI usage statistics" });
+    }
+  });
+  
+  // Delete a specific chat message
+  app.delete("/api/ai-chat/:messageId", isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      
+      if (!messageId || !userId) {
+        return res.status(400).json({ message: "Message ID and User ID are required" });
+      }
+      
+      const success = await deleteMessage(messageId, userId);
+      
+      if (success) {
+        res.json({ success: true });
+      } else {
+        res.status(404).json({ message: "Message not found or could not be deleted" });
+      }
+    } catch (error) {
+      console.error("Error deleting chat message:", error);
+      res.status(500).json({ message: "Error deleting chat message" });
+    }
+  });
+
+  // Companies House API integration endpoint
+  app.get("/api/companies-house/:companyNumber", isAuthenticated, async (req, res) => {
+    try {
+      const { companyNumber } = req.params;
+      
+      if (!companyNumber) {
+        return res.status(400).json({ message: 'Company number is required' });
+      }
+      
+      console.log(`Fetching Companies House data for company number: ${companyNumber}`);
+      
+      const companyDetails = await fetchCompanyDetails(companyNumber);
+      
+      if (!companyDetails) {
+        return res.status(404).json({ message: 'Company not found or API error occurred' });
+      }
+      
+      // Convert SIC codes to include descriptions
+      const sicCodesWithDescriptions = getSicCodesWithDescriptions(companyDetails.sic_codes);
+      
+      res.status(200).json({
+        companyName: companyDetails.company_name,
+        companyNumber: companyDetails.company_number,
+        companyStatus: companyDetails.company_status,
+        sicCodes: sicCodesWithDescriptions
+      });
+    } catch (error) {
+      console.error('Error in Companies House API endpoint:', error);
+      res.status(500).json({ message: 'Failed to fetch company details' });
+    }
+  });
+  
+  const httpServer = createServer(app);
+  return httpServer;
+}
