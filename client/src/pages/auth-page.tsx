@@ -213,15 +213,12 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 to-secondary/5 flex flex-col md:flex-row items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#00BA5A]/5 to-[#1E1E28]/10 flex flex-col md:flex-row items-center justify-center p-4">
       <div className="flex flex-col md:flex-row w-full max-w-6xl shadow-lg rounded-lg overflow-hidden">
         {/* Left section - Forms */}
         <div className="w-full md:w-1/2 bg-white p-6 md:p-8">
           <div className="mb-8 flex items-center">
-            <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center mr-3">
-              <span className="text-white font-bold text-lg">B</span>
-            </div>
-            <h1 className="text-2xl font-bold text-neutral-800">Buybill</h1>
+            <img src="/BUYBILL_Logo-01.png" alt="Buybill Logo" className="h-10 mr-2" />
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
