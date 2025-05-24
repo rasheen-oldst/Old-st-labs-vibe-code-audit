@@ -19,6 +19,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Eye, EyeOff, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import buybillLogo from "@assets/BUYBILL_Logo-01.png";
 
 const loginSchema = z.object({
   username: z.string().min(3, {
@@ -218,13 +219,13 @@ export default function AuthPage() {
         {/* Left section - Forms */}
         <div className="w-full md:w-1/2 bg-white p-6 md:p-8">
           <div className="mb-8 flex items-center">
-            <img src="/BUYBILL_Logo-01.png" alt="Buybill Logo" className="h-10 mr-2" />
+            <img src={buybillLogo} alt="Buybill Logo" className="h-10 mr-2" />
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6 bg-[#1E1E28]/5">
-              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white" value="login">Login</TabsTrigger>
-              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white" value="register">Register</TabsTrigger>
+              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white border-0" value="login">Login</TabsTrigger>
+              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white border-0" value="register">Register</TabsTrigger>
             </TabsList>
 
             <TabsContent value="login">
