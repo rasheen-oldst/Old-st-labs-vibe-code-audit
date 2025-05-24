@@ -1,0 +1,67 @@
+/* Grayscale UI overrides */
+
+/* Tab buttons and filters */
+.tab-button,
+[role="tab"],
+.filter-button {
+  @apply bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 !important;
+}
+
+[role="tab"][data-state="active"] {
+  @apply bg-gray-200 text-gray-900 !important;
+}
+
+/* Action buttons (except Add/Create buttons) */
+.action-button,
+.btn-action,
+.btn-secondary {
+  @apply bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 !important;
+}
+
+/* View/Edit/Amend buttons */
+.btn-view,
+.btn-edit,
+.btn-amend {
+  @apply text-blue-600 hover:text-blue-800 !important;
+}
+
+/* Status badges */
+.status-badge {
+  @apply bg-opacity-15 !important;
+}
+
+/* Preserve existing colors for status indicators */
+.status-green {
+  @apply text-green-600 bg-green-100 !important;
+}
+
+.status-red {
+  @apply text-red-600 bg-red-100 !important;
+}
+
+/* Search inputs */
+.search-input {
+  @apply bg-gray-50 border border-gray-200 !important;
+}
+
+/* Input fields - remove colored backgrounds */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  @apply bg-white border-gray-200 focus:border-gray-400 focus:ring-gray-400 !important;
+}
+
+/* Table borders */
+table, th, td {
+  @apply border-gray-200 !important;
+}
+
+/* Primary buttons - keep blue but make it less vibrant */
+.btn-primary {
+  @apply bg-blue-500 hover:bg-blue-600 text-white !important;
+}
+
+/* Card borders */
+.card {
+  @apply border border-gray-200 !important;
+}

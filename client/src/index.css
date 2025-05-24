@@ -11,3 +11,6 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* Import grayscale overrides */
+@import "./lib/grayscale-overrides.css";
