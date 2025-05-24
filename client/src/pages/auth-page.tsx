@@ -576,6 +576,11 @@ export default function AuthPage() {
                           )}
                         />
                       </div>
+                      
+                      <div className="text-sm text-gray-500 text-center mt-2 mb-4">
+                        Use of this service is subject to our <a href="https://www.buybill.co/terms" target="_blank" rel="noopener noreferrer" className="text-[#00BA5A] hover:underline">Terms</a> and <a href="https://www.buybill.co/privacy_policy" target="_blank" rel="noopener noreferrer" className="text-[#00BA5A] hover:underline">Privacy Policy</a>.
+                      </div>
+                      
                       <Button 
                         type="submit" 
                         className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white border-0" 
