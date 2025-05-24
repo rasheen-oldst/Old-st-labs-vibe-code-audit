@@ -229,7 +229,7 @@ export default function AuthPage() {
             </TabsList>
 
             <TabsContent value="login">
-              <Card className="border-[#1E1E28]/10 shadow-md">
+              <Card className="border-[#1E1E28]/10 shadow-md bg-white">
                 {!forgotPassword ? (
                   <>
                     <CardHeader className="border-b border-[#1E1E28]/10 pb-6">
@@ -410,7 +410,7 @@ export default function AuthPage() {
             </TabsContent>
 
             <TabsContent value="register">
-              <Card className="border-[#1E1E28]/10 shadow-md">
+              <Card className="border-[#1E1E28]/10 shadow-md bg-white">
                 <CardHeader className="border-b border-[#1E1E28]/10 pb-6">
                   <CardTitle className="text-xl text-[#1E1E28]">
                     {invitationMode ? "Accept Invitation" : "Create an account"}
@@ -566,7 +566,7 @@ export default function AuthPage() {
                   </Form>
                 </CardContent>
                 <CardFooter className="flex justify-center text-sm">
-                  <span className="text-gray-500">Already have an account?</span>
+                  <span className="text-gray-500">Already have an account? </span>
                   <Button 
                     variant="link" 
                     className="pl-1 h-auto p-0"
