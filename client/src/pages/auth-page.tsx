@@ -515,7 +515,11 @@ export default function AuthPage() {
                           <FormItem>
                             <FormLabel>Username</FormLabel>
                             <FormControl>
-                              <Input placeholder="Choose a username" {...field} />
+                              <Input 
+                                placeholder="Choose a username" 
+                                className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
+                                {...field} 
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -533,6 +537,7 @@ export default function AuthPage() {
                                   <Input 
                                     type={showRegisterPassword ? "text" : "password"} 
                                     placeholder="Create a password" 
+                                    className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                     {...field} 
                                   />
                                   <button
@@ -559,7 +564,12 @@ export default function AuthPage() {
                             <FormItem>
                               <FormLabel>Confirm Password</FormLabel>
                               <FormControl>
-                                <Input type="password" placeholder="Confirm your password" {...field} />
+                                <Input 
+                                  type="password" 
+                                  placeholder="Confirm your password" 
+                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
+                                  {...field} 
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
