@@ -1,6 +1,6 @@
 {
-  "variant": "vibrant",
-  "primary": "#0070f3",
+  "variant": "professional",
+  "primary": "#6b7280",
   "appearance": "light",
-  "radius": 0.375
+  "radius": 0.25
 }

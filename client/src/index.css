@@ -12,5 +12,86 @@
   }
 }
 
-/* Import grayscale overrides */
-@import "./lib/grayscale-overrides.css";
+/* Direct grayscale overrides */
+/* Buttons, tabs and filters */
+button[role="tab"],
+button[data-state],
+button.tab-button,
+button:not([class*="green"]):not([class*="red"]) {
+  background-color: #f3f4f6 !important;
+  color: #4b5563 !important;
+  border: 1px solid #e5e7eb !important;
+}
+
+button[role="tab"][data-state="active"] {
+  background-color: #e5e7eb !important;
+  color: #1f2937 !important;
+}
+
+/* Action buttons */
+button.action-btn,
+a.action-btn,
+button:not([class*="primary"]):not([class*="secondary"]) {
+  background-color: #f3f4f6 !important;
+  color: #4b5563 !important;
+  border: 1px solid #e5e7eb !important;
+}
+
+/* Status badges */
+div[class*="status-"],
+span[class*="status-"] {
+  background-color: rgba(243, 244, 246, 0.8) !important;
+  color: #4b5563 !important;
+}
+
+/* Keep status colors */
+.status-green, .green, div[class*="green"] {
+  color: #10b981 !important;
+}
+
+.status-red, .red, div[class*="red"] {
+  color: #ef4444 !important;
+}
+
+/* Input fields */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  background-color: white !important;
+  border-color: #e5e7eb !important;
+}
+
+input:focus, 
+textarea:focus, 
+select:focus {
+  border-color: #9ca3af !important;
+  box-shadow: 0 0 0 1px #9ca3af !important;
+}
+
+/* Tables */
+table, th, td {
+  border-color: #e5e7eb !important;
+}
+
+/* Change blue buttons to gray */
+.btn,
+.btn-primary,
+button[class*="primary"] {
+  background-color: #6b7280 !important;
+  color: white !important;
+  border: none !important;
+}
+
+/* Keep hyperlinks blue */
+a:not(.btn):not([role="tab"]):not([class*="btn"]),
+.link,
+a.link {
+  color: #3b82f6 !important;
+}
+
+/* Card borders */
+.card,
+div[class*="card"],
+[class*="container"] {
+  border-color: #e5e7eb !important;
+}
