@@ -264,7 +264,6 @@ export default function AuthPage() {
                                 <FormControl>
                                   <Input 
                                     placeholder="Enter your username" 
-                                    className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]" 
                                     {...field} 
                                   />
                                 </FormControl>
@@ -283,7 +282,6 @@ export default function AuthPage() {
                                     <Input 
                                       type={showPassword ? "text" : "password"} 
                                       placeholder="Enter your password" 
-                                      className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                       {...field} 
                                     />
                                     <button
@@ -464,7 +462,6 @@ export default function AuthPage() {
                               <FormControl>
                                 <Input 
                                   placeholder="John" 
-                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                   {...field} 
                                 />
                               </FormControl>
@@ -481,7 +478,6 @@ export default function AuthPage() {
                               <FormControl>
                                 <Input 
                                   placeholder="Doe" 
-                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                   {...field} 
                                 />
                               </FormControl>
@@ -500,7 +496,6 @@ export default function AuthPage() {
                               <Input 
                                 type="email" 
                                 placeholder="name@example.com" 
-                                className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                 {...field} 
                               />
                             </FormControl>
@@ -517,7 +512,6 @@ export default function AuthPage() {
                             <FormControl>
                               <Input 
                                 placeholder="Choose a username" 
-                                className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                 {...field} 
                               />
                             </FormControl>
@@ -537,7 +531,6 @@ export default function AuthPage() {
                                   <Input 
                                     type={showRegisterPassword ? "text" : "password"} 
                                     placeholder="Create a password" 
-                                    className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                     {...field} 
                                   />
                                   <button
@@ -567,7 +560,6 @@ export default function AuthPage() {
                                 <Input 
                                   type="password" 
                                   placeholder="Confirm your password" 
-                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                   {...field} 
                                 />
                               </FormControl>
