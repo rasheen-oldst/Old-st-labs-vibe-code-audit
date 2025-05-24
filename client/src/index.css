@@ -82,11 +82,19 @@ button[class*="primary"] {
   border: none !important;
 }
 
-/* Keep hyperlinks blue */
-a:not(.btn):not([role="tab"]):not([class*="btn"]),
-.link,
-a.link {
+/* Keep hyperlinks blue except in sidebar */
+a:not(.btn):not([role="tab"]):not([class*="btn"]):not([class*="sidebar"]),
+.link:not([class*="sidebar"]),
+a.link:not([class*="sidebar"]) {
   color: #3b82f6 !important;
+}
+
+/* Make sidebar navigation links black */
+a[href^="/"],
+nav a,
+.sidebar a,
+aside a {
+  color: #1E1E28 !important;
 }
 
 /* Card borders */
