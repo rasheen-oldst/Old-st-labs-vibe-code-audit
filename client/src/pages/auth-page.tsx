@@ -310,7 +310,7 @@ export default function AuthPage() {
                           </div>
                           <Button 
                             type="submit" 
-                            className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white"
+                            className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white border-0"
                             disabled={loginMutation.isPending}
                           >
                             {loginMutation.isPending ? (
@@ -326,10 +326,10 @@ export default function AuthPage() {
                       </Form>
                     </CardContent>
                     <CardFooter className="flex justify-center text-sm">
-                      <span className="text-gray-500">Don't have an account? </span>
+                      <span className="text-gray-500">Don't have an account?&nbsp;</span>
                       <Button 
                         variant="link" 
-                        className="pl-1 h-auto p-0"
+                        className="pl-0 h-auto p-0 border-0"
                         onClick={() => setActiveTab("register")}
                       >
                         Register now
@@ -550,7 +550,7 @@ export default function AuthPage() {
                       </div>
                       <Button 
                         type="submit" 
-                        className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white" 
+                        className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white border-0" 
                         disabled={registerMutation.isPending}
                       >
                         {registerMutation.isPending ? (
@@ -566,10 +566,10 @@ export default function AuthPage() {
                   </Form>
                 </CardContent>
                 <CardFooter className="flex justify-center text-sm">
-                  <span className="text-gray-500">Already have an account? </span>
+                  <span className="text-gray-500">Already have an account?&nbsp;</span>
                   <Button 
                     variant="link" 
-                    className="pl-1 h-auto p-0"
+                    className="pl-0 h-auto p-0 border-0"
                     onClick={() => setActiveTab("login")}
                   >
                     Login instead
