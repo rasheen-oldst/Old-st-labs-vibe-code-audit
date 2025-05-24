@@ -222,18 +222,18 @@ export default function AuthPage() {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-6">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="register">Register</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 mb-6 bg-[#1E1E28]/5">
+              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white" value="login">Login</TabsTrigger>
+              <TabsTrigger className="data-[state=active]:bg-[#00BA5A] data-[state=active]:text-white" value="register">Register</TabsTrigger>
             </TabsList>
 
             <TabsContent value="login">
-              <Card>
+              <Card className="border-[#1E1E28]/10 shadow-md">
                 {!forgotPassword ? (
                   <>
-                    <CardHeader>
-                      <CardTitle className="text-xl">Welcome back</CardTitle>
-                      <CardDescription>
+                    <CardHeader className="border-b border-[#1E1E28]/10 pb-6">
+                      <CardTitle className="text-xl text-[#1E1E28]">Welcome back</CardTitle>
+                      <CardDescription className="text-[#1E1E28]/70">
                         Login to access your business operations dashboard
                       </CardDescription>
                       
@@ -309,7 +309,7 @@ export default function AuthPage() {
                           </div>
                           <Button 
                             type="submit" 
-                            className="w-full" 
+                            className="w-full bg-[#00BA5A] hover:bg-[#00BA5A]/90 text-white"
                             disabled={loginMutation.isPending}
                           >
                             {loginMutation.isPending ? (
@@ -409,12 +409,12 @@ export default function AuthPage() {
             </TabsContent>
 
             <TabsContent value="register">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl">
+              <Card className="border-[#1E1E28]/10 shadow-md">
+                <CardHeader className="border-b border-[#1E1E28]/10 pb-6">
+                  <CardTitle className="text-xl text-[#1E1E28]">
                     {invitationMode ? "Accept Invitation" : "Create an account"}
                   </CardTitle>
-                  <CardDescription>
+                  <CardDescription className="text-[#1E1E28]/70">
                     {invitationMode 
                       ? "Complete your account setup to join your organization"
                       : "Join Buybill to manage your business operations"
@@ -580,7 +580,7 @@ export default function AuthPage() {
         </div>
 
         {/* Right section - Hero */}
-        <div className="hidden md:block md:w-1/2 bg-primary p-8 text-white">
+        <div className="hidden md:block md:w-1/2 bg-[#1E1E28] p-8 text-white">
           <div className="h-full flex flex-col justify-center">
             <h2 className="text-3xl font-bold mb-4">Smart Operations for Modern Businesses</h2>
             <p className="mb-6">
@@ -588,8 +588,8 @@ export default function AuthPage() {
             </p>
             <ul className="space-y-3">
               <li className="flex items-center">
-                <div className="mr-3 bg-white/20 rounded-full p-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="mr-3 bg-[#00BA5A]/20 rounded-full p-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#00BA5A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
@@ -597,8 +597,8 @@ export default function AuthPage() {
                 <span>Operational Excellence in your pocket</span>
               </li>
               <li className="flex items-center">
-                <div className="mr-3 bg-white/20 rounded-full p-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="mr-3 bg-[#00BA5A]/20 rounded-full p-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#00BA5A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
@@ -606,8 +606,8 @@ export default function AuthPage() {
                 <span>Embed full-spectrum sustainability practices across the business</span>
               </li>
               <li className="flex items-center">
-                <div className="mr-3 bg-white/20 rounded-full p-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="mr-3 bg-[#00BA5A]/20 rounded-full p-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#00BA5A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
