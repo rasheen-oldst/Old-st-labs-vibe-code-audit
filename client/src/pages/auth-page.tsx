@@ -214,8 +214,8 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#00BA5A]/5 to-[#1E1E28]/10 flex flex-col md:flex-row items-center justify-center p-4">
-      <div className="flex flex-col md:flex-row w-full max-w-6xl shadow-lg rounded-lg overflow-hidden">
+    <div className="min-h-screen bg-white flex flex-col md:flex-row items-center justify-center p-4">
+      <div className="flex flex-col md:flex-row w-full max-w-6xl shadow-lg rounded-lg overflow-hidden border border-gray-200">
         {/* Left section - Forms */}
         <div className="w-full md:w-1/2 bg-white p-6 md:p-8">
           <div className="mb-8 flex items-center">
@@ -262,7 +262,11 @@ export default function AuthPage() {
                               <FormItem>
                                 <FormLabel>Username</FormLabel>
                                 <FormControl>
-                                  <Input placeholder="Enter your username" {...field} />
+                                  <Input 
+                                    placeholder="Enter your username" 
+                                    className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]" 
+                                    {...field} 
+                                  />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -279,6 +283,7 @@ export default function AuthPage() {
                                     <Input 
                                       type={showPassword ? "text" : "password"} 
                                       placeholder="Enter your password" 
+                                      className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
                                       {...field} 
                                     />
                                     <button
@@ -457,7 +462,11 @@ export default function AuthPage() {
                             <FormItem>
                               <FormLabel>First Name</FormLabel>
                               <FormControl>
-                                <Input placeholder="John" {...field} />
+                                <Input 
+                                  placeholder="John" 
+                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
+                                  {...field} 
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -470,7 +479,11 @@ export default function AuthPage() {
                             <FormItem>
                               <FormLabel>Last Name</FormLabel>
                               <FormControl>
-                                <Input placeholder="Doe" {...field} />
+                                <Input 
+                                  placeholder="Doe" 
+                                  className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
+                                  {...field} 
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -484,7 +497,12 @@ export default function AuthPage() {
                           <FormItem>
                             <FormLabel>Email</FormLabel>
                             <FormControl>
-                              <Input type="email" placeholder="name@example.com" {...field} />
+                              <Input 
+                                type="email" 
+                                placeholder="name@example.com" 
+                                className="bg-[#A0F9BE]/50 border-0 focus-visible:ring-[#00BA5A]"
+                                {...field} 
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
