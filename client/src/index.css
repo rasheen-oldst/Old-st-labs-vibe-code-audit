@@ -89,17 +89,12 @@ a.link:not([class*="sidebar"]) {
   color: #3b82f6 !important;
 }
 
-/* Make sidebar navigation links black with more specificity */
-body nav a,
-body a[href^="/"],
-body aside a,
-body .sidebar a,
-body nav ul li a,
-body nav ul li a span,
-body nav ul li a svg {
+/* Make sidebar navigation links black */
+a[href^="/"],
+nav a,
+.sidebar a,
+aside a {
   color: #1E1E28 !important;
-  fill: #1E1E28 !important;
-  stroke: #1E1E28 !important;
 }
 
 /* Card borders */
