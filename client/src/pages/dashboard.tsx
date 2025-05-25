@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { HelpTip, helpTipContent } from "@/components/sustainability/sustainability-help-tips";
 import { useAuth } from "@/hooks/use-auth";
 import StatsCard from "@/components/dashboard/stats-card";
 import ActionItems from "@/components/dashboard/action-items";
@@ -295,7 +296,10 @@ export default function Dashboard() {
               <>
                 {/* Organization Context Section */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3">Organizational Context</h3>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    Organizational Context
+                    <HelpTip content={helpTipContent.organizationalContext} />
+                  </h3>
                   <p className="text-neutral-700">
                     {company.description || "No company description available. Add a description to define your organizational context."}
                   </p>
@@ -303,7 +307,10 @@ export default function Dashboard() {
 
                 {/* Environmental Policy */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3">Environmental Policy</h3>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    Environmental Policy
+                    <HelpTip content={helpTipContent.environmentalPolicy} />
+                  </h3>
                   <p className="text-neutral-700 mb-4">
                     Your environmental sustainability policy outlines your commitment to environmental protection and resource efficiency.
                   </p>
@@ -337,12 +344,15 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                {/* Environmental Impacts Section */}
+                {/* Environmental Aspects & Impacts Section */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3">Environmental Impacts & Aspects</h3>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    Environmental Aspects & Impacts
+                    <HelpTip content={helpTipContent.environmentalAspectsAndImpacts} />
+                  </h3>
                   <div className="mb-4">
                     <p className="text-neutral-700 mb-4">
-                      Manage your environmental impacts through the risk register. Identify, assess, and control environmental aspects of your operations.
+                      Manage your environmental aspects and impacts through the risk register. Identify, assess, and control environmental aspects of your operations.
                     </p>
 
                     {/* Environmental Risks Table */}
@@ -392,7 +402,10 @@ export default function Dashboard() {
 
                 {/* Sustainability Analytics */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3">Sustainability Analytics</h3>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    Sustainability Analytics
+                    <HelpTip content={helpTipContent.sustainabilityAnalytics} />
+                  </h3>
                   <p className="text-neutral-700 mb-4">
                     Analyze the sustainability performance of your organisation.
                   </p>
