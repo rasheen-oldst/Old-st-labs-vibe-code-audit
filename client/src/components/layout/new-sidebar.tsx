@@ -156,6 +156,10 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
     color: "#4b5563", // This is a medium gray that should match standard text
     fontWeight: "normal",
   };
+  
+  const iconStyle = {
+    color: "#4b5563" // Same medium gray for icons
+  };
 
   return (
     <>
@@ -188,7 +192,7 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
                   )}
                   onClick={handleNavigation}
                 >
-                  <span className="mr-3">{item.icon}</span>
+                  <span className="mr-3" style={iconStyle}>{item.icon}</span>
                   <span className="flex-1" style={navLinkStyle}>{item.label}</span>
                   {item.badge && item.badge}
                 </Link>
@@ -217,7 +221,7 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
             )}
             onClick={handleNavigation}
           >
-            <Settings className="h-5 w-5 mr-3" />
+            <Settings className="h-5 w-5 mr-3" style={iconStyle} />
             <span style={navLinkStyle}>Settings</span>
           </Link>
 
@@ -229,7 +233,7 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
               if (isMobile) onMobileClose();
             }}
           >
-            <LogOut className="h-5 w-5 mr-3" />
+            <LogOut className="h-5 w-5 mr-3" style={iconStyle} />
             <span style={navLinkStyle}>Logout</span>
           </button>
         </div>
