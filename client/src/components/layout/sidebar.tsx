@@ -177,7 +177,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
                 <Link 
                   href={item.path}
                   className={cn(
-                    "flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150",
+                    "flex items-center px-3 py-2 rounded-md text-gray-600 hover:bg-neutral-100 transition-colors duration-150",
                     location === item.path && "bg-[#A0F9BE] text-[#1E1E28]"
                   )}
                   onClick={handleNavigation}
@@ -206,7 +206,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
           <Link 
             href="/settings"
             className={cn(
-              "w-full flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150 mb-2",
+              "w-full flex items-center px-3 py-2 rounded-md text-gray-600 hover:bg-neutral-100 transition-colors duration-150 mb-2",
               location === "/settings" && "bg-[#A0F9BE] text-[#1E1E28]"
             )}
             onClick={handleNavigation}
@@ -217,7 +217,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
 
           {/* Logout button */}
           <button
-            className="w-full flex items-center px-3 py-2 rounded-md text-[#1E1E28] hover:bg-neutral-100 transition-colors duration-150"
+            className="w-full flex items-center px-3 py-2 rounded-md text-gray-600 hover:bg-neutral-100 transition-colors duration-150"
             onClick={async () => {
               await logoutMutation.mutateAsync();
               if (isMobile) onMobileClose();
