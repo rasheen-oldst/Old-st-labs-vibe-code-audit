@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import CarbonEmissionsHelp from "@/components/carbon-emissions/carbon-emissions-help";
 import { 
   Card, 
   CardContent, 
@@ -156,6 +157,14 @@ export default function CarbonEmissionsPage() {
   const addEmissionMutation = useMutation({
     mutationFn: async (data: CarbonEmissionsFormValues) => {
       const res = await apiRequest('POST', '/api/carbon-emissions', data);
+      if (!res.ok) {
+        const errorData = await res.json();
+        // Handle duplicate entry errors specifically
+        if (errorData.message === "Duplicate entry error") {
+          throw new Error(errorData.error || "An entry for this month already exists");
+        }
+        throw new Error(errorData.message || "Failed to add data");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -171,7 +180,7 @@ export default function CarbonEmissionsPage() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: `Failed to add carbon emissions data: ${error.message}`,
+        description: `${error.message}`,
         variant: "destructive",
       });
     },
@@ -206,13 +215,18 @@ export default function CarbonEmissionsPage() {
   const deleteEmissionMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await apiRequest('DELETE', `/api/carbon-emissions/${id}`);
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to delete data");
+      }
       return res.json();
     },
     onSuccess: () => {
       toast({
         title: "Success",
-        description: "Carbon emissions entry has been deleted successfully.",
+        description: "Carbon emissions entry has been permanently deleted from the database.",
       });
+      // Ensure both data sources are refreshed after deletion
       queryClient.invalidateQueries({ queryKey: ['/api/carbon-emissions'] });
       queryClient.invalidateQueries({ queryKey: ['/api/carbon-emissions/summary'] });
     },
@@ -633,15 +647,8 @@ export default function CarbonEmissionsPage() {
                   </CardContent>
                 </Card>
                 
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertTitle>What these figures mean</AlertTitle>
-                  <AlertDescription>
-                    Scope 1 emissions are direct emissions from owned or controlled sources. 
-                    Scope 2 emissions are indirect emissions from purchased electricity, steam, heating, and cooling.
-                    Regular tracking will help identify reduction opportunities and measure progress toward sustainability goals.
-                  </AlertDescription>
-                </Alert>
+                {/* Replace the simple alert with our comprehensive help component */}
+                <CarbonEmissionsHelp />
               </>
             ) : (
               <Card>
