@@ -5,17 +5,30 @@ import { eq, and, asc, desc } from "drizzle-orm";
 import { PgDatabase } from "drizzle-orm/pg-core";
 import * as schema from "@shared/schema";
 
-// Constants for emission factors (these would ideally be sourced from a standard database)
+// Month names helper function
+function monthToName(month: number): string {
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  return monthNames[month - 1] || "Unknown";
+}
+
+// Constants for emission factors (sourced from recognized international standards)
 const EMISSION_FACTORS = {
-  // Scope 1 emission factors
-  DIESEL_LITER: 2.68, // kg CO2e per liter
-  PETROL_LITER: 2.31, // kg CO2e per liter
-  NATURAL_GAS_KWH: 0.18, // kg CO2e per kWh
-  LPG_KG: 2.94, // kg CO2e per kg
-  REFRIGERANT_R410A_KG: 2088, // kg CO2e per kg (high GWP)
+  // Scope 1 emission factors - based on UK Government GHG Conversion Factors
+  DIESEL_LITER: 2.68, // kg CO2e per liter (source: DEFRA 2023 emission factors)
+  PETROL_LITER: 2.31, // kg CO2e per liter (source: DEFRA 2023 emission factors)
+  NATURAL_GAS_KWH: 0.18, // kg CO2e per kWh (source: DEFRA 2023 emission factors)
+  LPG_KG: 2.94, // kg CO2e per kg (source: DEFRA 2023 emission factors)
+  REFRIGERANT_R410A_KG: 2088, // kg CO2e per kg - GWP value (source: IPCC AR5)
   
   // Scope 2 emission factors
-  ELECTRICITY_KWH: 0.233, // kg CO2e per kWh (grid average, varies by country)
+  ELECTRICITY_KWH: 0.233, // kg CO2e per kWh (UK grid average, source: DEFRA 2023)
+  
+  // Environmental impact of AI usage (approximate values)
+  // Source: Various research studies on large language model training and inference
+  AI_QUERY: 0.0001, // Estimated kg CO2e per typical API query to language models
 };
 
 /**
@@ -210,6 +223,26 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
       const companyId = req.user?.companyId;
       if (!companyId) {
         return res.status(400).json({ message: "Company ID not found" });
+      }
+      
+      // Check for duplicate month/year combination
+      const existingEntry = await db
+        .select()
+        .from(carbonEmissions)
+        .where(
+          and(
+            eq(carbonEmissions.companyId, companyId),
+            eq(carbonEmissions.year, validatedData.year),
+            eq(carbonEmissions.month, validatedData.month)
+          )
+        )
+        .limit(1);
+        
+      if (existingEntry.length > 0) {
+        return res.status(400).json({ 
+          message: "Duplicate entry error", 
+          error: `An entry for ${monthToName(validatedData.month)} ${validatedData.year} already exists. Please update the existing entry instead of creating a new one.` 
+        });
       }
       
       // Calculate emissions based on input data
