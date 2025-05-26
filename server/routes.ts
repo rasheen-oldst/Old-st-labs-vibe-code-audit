@@ -3846,18 +3846,41 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
         return res.status(500).json({ message: "Failed to generate contract content" });
       }
       
-      // Log AI usage for tracking
+      // Log AI usage for tracking - update existing record or create new one
       const now = new Date();
-      await db.insert(aiChatUsage).values({
-        userId: req.user.id,
-        companyId: companyId,
-        year: now.getFullYear(),
-        month: now.getMonth() + 1,
-        query: `Contract generation: ${contractInfo.name}`,
-        response: "Contract generated successfully",
-        tokens: completion.usage?.total_tokens || 0,
-        createdAt: now
-      });
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      
+      // Check if a record exists for this company/year/month
+      const existingUsage = await db.select()
+        .from(aiChatUsage)
+        .where(
+          and(
+            eq(aiChatUsage.companyId, companyId),
+            eq(aiChatUsage.year, currentYear),
+            eq(aiChatUsage.month, currentMonth)
+          )
+        )
+        .limit(1);
+
+      if (existingUsage.length > 0) {
+        // Update existing record
+        await db.update(aiChatUsage)
+          .set({
+            requestCount: (existingUsage[0].requestCount || 0) + 1,
+            lastUpdated: now
+          })
+          .where(eq(aiChatUsage.id, existingUsage[0].id));
+      } else {
+        // Create new record
+        await db.insert(aiChatUsage).values({
+          companyId: companyId,
+          year: currentYear,
+          month: currentMonth,
+          requestCount: 1,
+          lastUpdated: now
+        });
+      }
       
       // Log activity
       await storage.createActivity({
