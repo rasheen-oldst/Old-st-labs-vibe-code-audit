@@ -231,6 +231,42 @@ export default function Contracts() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
   
+  // Contract creation states
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [contractCreationStep, setContractCreationStep] = useState(1);
+  const [selectedContractType, setSelectedContractType] = useState("");
+  const [contractCreationData, setContractCreationData] = useState({});
+  const [generatedContract, setGeneratedContract] = useState("");
+  const [isGeneratingContract, setIsGeneratingContract] = useState(false);
+  
+  // Contract types from the provided list
+  const contractTypes = [
+    { id: "shareholders", name: "Shareholders' Agreement", description: "Governs relations between shareholders" },
+    { id: "employment", name: "Employment Contract", description: "Employee terms and conditions" },
+    { id: "director", name: "Director's Service Agreement", description: "Director terms with fiduciary duties" },
+    { id: "consultancy", name: "Consultancy Agreement", description: "Independent contractor services" },
+    { id: "nda", name: "Non-Disclosure Agreement", description: "Confidentiality protection" },
+    { id: "terms", name: "Terms & Conditions", description: "Standard sale/purchase terms" },
+    { id: "services", name: "Master Services Agreement", description: "Framework for ongoing services" },
+    { id: "supply", name: "Supply of Goods Agreement", description: "Product supply terms" },
+    { id: "distribution", name: "Distribution Agreement", description: "Territory-based distribution" },
+    { id: "agency", name: "Commercial Agency Agreement", description: "Agent representation terms" },
+    { id: "ip-licence", name: "IP Licence Agreement", description: "Intellectual property licensing" },
+    { id: "ip-assignment", name: "IP Assignment Agreement", description: "IP ownership transfer" },
+    { id: "data-processing", name: "Data Processing Agreement", description: "GDPR-compliant data handling" },
+    { id: "saas", name: "SaaS Subscription Agreement", description: "Software service terms" },
+    { id: "manufacturing", name: "Manufacturing Agreement", description: "OEM production terms" },
+    { id: "loan", name: "Loan Agreement", description: "Facility and repayment terms" },
+    { id: "lease", name: "Commercial Lease", description: "Property rental agreement" },
+    { id: "franchise", name: "Franchise Agreement", description: "Franchise operation terms" },
+    { id: "joint-venture", name: "Joint Venture Agreement", description: "Collaboration framework" },
+    { id: "sale-business", name: "Sale of Business Agreement", description: "Share or asset purchase" },
+    { id: "investment", name: "Investment Term Sheet", description: "Investment terms outline" },
+    { id: "founders", name: "Founders' Agreement", description: "Co-founder equity and roles" },
+    { id: "convertible", name: "Convertible Loan Note", description: "Convertible financing terms" },
+    { id: "website-terms", name: "Website Terms & Privacy Policy", description: "Digital platform terms" }
+  ];
+  
   // AI Provider type
   type AIProvider = 'xai' | 'openai';
   
@@ -857,6 +893,70 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
       });
     }
   };
+
+  // Generate contract using OpenAI
+  const generateContract = async (contractType: string, data: any) => {
+    setIsGeneratingContract(true);
+    try {
+      const response = await apiRequest('POST', '/api/generate-contract', {
+        contractType,
+        data,
+        companyId: user?.companyId
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        setGeneratedContract(result.content);
+        setContractCreationStep(3);
+      } else {
+        throw new Error('Failed to generate contract');
+      }
+    } catch (error) {
+      toast({
+        title: "Contract Generation Failed",
+        description: "Unable to generate contract. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingContract(false);
+    }
+  };
+
+  // Download generated contract
+  const downloadContract = (format: 'pdf' | 'docx') => {
+    if (!generatedContract) return;
+    
+    const filename = `${contractCreationData.contractName || 'contract'}.${format === 'pdf' ? 'pdf' : 'docx'}`;
+    
+    if (format === 'pdf') {
+      // For PDF, we'll create a simple text file for now
+      const blob = new Blob([generatedContract], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename.replace('.pdf', '.txt');
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } else {
+      // For Word document, create a simple text file
+      const blob = new Blob([generatedContract], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename.replace('.docx', '.txt');
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    }
+    
+    toast({
+      title: "Contract Downloaded",
+      description: `Contract has been downloaded as ${filename}`,
+    });
+  };
   
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -867,9 +967,25 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
             Manage and track all your business contracts in one place
           </p>
         </div>
-        <Button onClick={() => setIsAddOpen(true)} disabled={user?.role === "viewer"}>
-          <Plus className="mr-2 h-4 w-4" /> Add Contract
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => setIsCreateDialogOpen(true)} 
+            disabled={user?.role === "viewer"}
+          >
+            <FileText className="mr-2 h-4 w-4" /> Create Contract
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={() => setIsReviewDialogOpen(true)} 
+            disabled={user?.role === "viewer" || contracts.length === 0}
+          >
+            <FileCheck className="mr-2 h-4 w-4" /> Review Contract
+          </Button>
+          <Button onClick={() => setIsAddOpen(true)} disabled={user?.role === "viewer"}>
+            <Plus className="mr-2 h-4 w-4" /> Add Contract
+          </Button>
+        </div>
       </div>
       
       <Tabs defaultValue="all" value={activeTab} onValueChange={(value) => setActiveTab(value as any)}>
@@ -1813,6 +1929,205 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               </Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Contract Creation Wizard Dialog */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create Contract - Step {contractCreationStep} of 3</DialogTitle>
+            <DialogDescription>
+              Generate a professional contract tailored to your business needs using AI assistance.
+            </DialogDescription>
+          </DialogHeader>
+
+          {contractCreationStep === 1 && (
+            <div className="space-y-6">
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="flex">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 mr-2 mt-0.5" />
+                  <div className="text-sm text-amber-800">
+                    <strong>Important Legal Notice:</strong> This tool generates draft contracts only. 
+                    All contracts should be reviewed by qualified legal counsel before use. 
+                    We accept no liability for the generated content.
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-medium mb-4">Select Contract Type</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {contractTypes.map((type) => (
+                    <div
+                      key={type.id}
+                      className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                        selectedContractType === type.id
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                      onClick={() => setSelectedContractType(type.id)}
+                    >
+                      <h4 className="font-medium text-sm">{type.name}</h4>
+                      <p className="text-xs text-gray-600 mt-1">{type.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button
+                  onClick={() => setContractCreationStep(2)}
+                  disabled={!selectedContractType}
+                >
+                  Next: Enter Details
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {contractCreationStep === 2 && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-medium mb-4">Contract Details</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Contract Name</label>
+                    <input
+                      type="text"
+                      className="w-full p-2 border rounded-md"
+                      placeholder="e.g., Marketing Services Agreement"
+                      value={contractCreationData.contractName || ''}
+                      onChange={(e) => setContractCreationData({
+                        ...contractCreationData,
+                        contractName: e.target.value
+                      })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Other Party Name</label>
+                    <input
+                      type="text"
+                      className="w-full p-2 border rounded-md"
+                      placeholder="e.g., ABC Marketing Ltd"
+                      value={contractCreationData.counterpartyName || ''}
+                      onChange={(e) => setContractCreationData({
+                        ...contractCreationData,
+                        counterpartyName: e.target.value
+                      })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Contract Value (optional)</label>
+                    <input
+                      type="number"
+                      className="w-full p-2 border rounded-md"
+                      placeholder="e.g., 10000"
+                      value={contractCreationData.value || ''}
+                      onChange={(e) => setContractCreationData({
+                        ...contractCreationData,
+                        value: e.target.value
+                      })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Duration</label>
+                    <input
+                      type="text"
+                      className="w-full p-2 border rounded-md"
+                      placeholder="e.g., 12 months"
+                      value={contractCreationData.duration || ''}
+                      onChange={(e) => setContractCreationData({
+                        ...contractCreationData,
+                        duration: e.target.value
+                      })}
+                    />
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <label className="block text-sm font-medium mb-2">Additional Requirements</label>
+                  <textarea
+                    className="w-full p-2 border rounded-md h-24"
+                    placeholder="Describe any specific terms, conditions, or requirements for this contract..."
+                    value={contractCreationData.requirements || ''}
+                    onChange={(e) => setContractCreationData({
+                      ...contractCreationData,
+                      requirements: e.target.value
+                    })}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-between">
+                <Button
+                  variant="outline"
+                  onClick={() => setContractCreationStep(1)}
+                >
+                  Back
+                </Button>
+                <Button
+                  onClick={() => generateContract(selectedContractType, contractCreationData)}
+                  disabled={!contractCreationData.contractName || !contractCreationData.counterpartyName || isGeneratingContract}
+                >
+                  {isGeneratingContract ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Generating Contract...
+                    </>
+                  ) : (
+                    'Generate Contract'
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {contractCreationStep === 3 && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-medium mb-4">Generated Contract</h3>
+                <div className="bg-gray-50 border rounded-lg p-4 max-h-96 overflow-y-auto">
+                  <pre className="whitespace-pre-wrap text-sm">{generatedContract}</pre>
+                </div>
+              </div>
+
+              <div className="flex justify-between">
+                <Button
+                  variant="outline"
+                  onClick={() => setContractCreationStep(2)}
+                >
+                  Back to Edit
+                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => downloadContract('pdf')}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Download PDF
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => downloadContract('docx')}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Download Word
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setIsCreateDialogOpen(false);
+                      setContractCreationStep(1);
+                      setSelectedContractType('');
+                      setContractCreationData({});
+                      setGeneratedContract('');
+                    }}
+                  >
+                    Done
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

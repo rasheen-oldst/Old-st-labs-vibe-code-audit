@@ -1,0 +1,173 @@
+1 Shareholders’ Agreement
+Purpose – governs relations between shareholders; supplements the Articles.
+Core clauses
+
+Reserved-matters list (board or 75 % vote)
+
+Share-transfer waterfall (pre-emption → drag/tag → external sale)
+
+Funding & dividend policy
+
+Deadlock resolution (escalation ladder → final “Russian-roulette”/“Texas-shoot-out”)
+
+Exit rights & valuation formulae (BV, EBITDA multiple, or independent expert)
+
+Confidentiality & non-compete (equity-based, so unaffected by 3-month employment cap) 
+Farrer & Co.
+
+Data inputs – classes of shares, initial cap-table, quorum %, valuation metric, dispute forum.
+Typical risk points – no exit route; minority oppression; value arguments at sale.
+Mitigation – time-bound drag/tag; compulsory buy-out on deadlock; predetermined valuation mechanics.
+Optional modules – vesting for sweat equity; put/call options tied to KPIs; ESG voting matters.
+
+2 LLP Members’ / Partnership Agreement
+Core clauses – capital contributions, profit-share formula, management votes, retirement/expulsion, goodwill valuation, indemnities limiting liability to capital share.
+Data inputs – member names, capital %, profit split, decision thresholds, notice periods.
+Typical risk – goodwill on exit undefined; personal liability ambiguity.
+Mitigation – goodwill schedule; express indemnity; compulsory-retirement route.
+Optional – “lock-step” points system; lock-ins for new joiners.
+
+3 Employment Contract
+Core clauses – full ERA 1996 particulars; probation; pay & benefits; place/hours (hybrid working); IP & confidentiality; garden-leave; post-termination restrictions.
+Data inputs – employee details, salary, hours, probation length, restrictive-covenant scope.
+Risk – missing statutory particulars; overly broad non-compete; unclear flexible-working.
+Mitigation – attach schedule of particulars; tailor non-compete ≤ 3 months until/if cap enacted 
+Covington & Burling
+Skadden
+; consultation-based flexibility clause.
+Optional – claw-back for bonuses; company-car policy.
+
+4 Director’s Service Agreement
+(adds fiduciary duties, D&O insurance, bad-leaver claw-back, garden leave up to 12 months).
+Data inputs – base/bonus, share options, notice.
+Risk → no claw-back / IP leakage.
+Mitigation → bad-leaver definition, “hereby assigns” IP.
+
+5 Consultancy / Independent-Contractor Agreement
+Core – SoW reference, deliverables, fees, IP assignment, IR35 reps, liability cap = {{FeeTotal}} + PI insurance.
+Data – consultant details, SoW ID, fee model, cap.
+Risk – status reclassification; IP stays with consultant.
+Mitigation – IR35 indemnity; present IP assignment.
+Optional – service-credit regime for milestones.
+
+6 Mutual / One-way NDA
+Core – clear definition; permitted purpose; term & survival; return/destruction; injunctive relief; compelled-disclosure carve-out.
+Data – purpose, parties, term.
+Risk – over-broad definition (unenforceable), no remedy.
+Mitigation – carve-outs (public domain, independently developed, court order).
+
+7 Standard Terms & Conditions of Sale / Purchase
+Core – offer/acceptance mechanics, price & payment, delivery/incoterms, warranties, limitation of liability, governing law.
+Data – product/service description, lead time, incoterm, payment terms, warranty length.
+Risk – battle-of-forms, UCTA/CRA unfair terms, auto-renewal traps.
+Mitigation – click-wrap or last-shot signature; reasonableness wording; renewal notice.
+
+8 Master Services Agreement + Statement of Work
+Core – scope/KPIs, change-control, fees & escalation, acceptance criteria, hierarchy clause, service credits, liability caps.
+Data – KPI metrics, escalation %, cap figures.
+Risk – SoW overrides; undefined acceptance; unlimited delay liability.
+Mitigation – explicit hierarchy; milestone acceptance; caps.
+
+9 Supply of Goods Agreement
+Core – Incoterms, quality/inspection, title & risk, lead-time obligations, warranty/returns, force-majeure.
+Data – incoterm, quality standard, delivery lead times, warranty term.
+Risk – late delivery, title timing, FM gaps.
+Mitigation – LD table; ROT clause; FM notice duty.
+
+10 Distribution Agreement
+Core – territory/exclusivity, minimum-purchase schedule, marketing obligations, price parameters, competition-law compliance, term/termination, stock handling on exit.
+Data – territory, exclusivity grade, targets, marketing spend, stock repurchase %.
+Risk – vertical-restraint breach, no target remedy, stock buy-back exposure.
+Mitigation – compliance schedule; ratchet/termination for target miss; capped buy-back.
+
+11 Commercial Agency Agreement
+Core – authority scope, commission table, territory, CAR 1993 indemnity vs. compensation election, reporting/audit, termination triggers.
+Data – commission %, payment days, territory, election (compensation/indemnity).
+Risk – CAR non-compliance; agent exceeding mandate.
+Mitigation – mandate matrix; commission cut-off.
+
+12 IP Licence
+Core – licence grant (field, territory, duration, exclusivity), royalties, brand guidelines, audit, termination for challenge/infringement.
+Data – IP description, field, royalty %, payment schedule, audit notice days.
+Risk – accidental assignment; weak audit.
+Mitigation – “licence not assignment”; audit with uplift; termination on challenge.
+
+13 IP Assignment
+Core – present assignment incl. future works; consideration; moral-rights waiver; recordal assistance; power-of-attorney.
+Data – IP list, consideration, effective date.
+Risk – future IP not captured; no waiver.
+Mitigation – “hereby assigns and agrees to assign”; CDPA waiver.
+
+14 Data-Processing / Data-Sharing Agreement
+Core – subject-matter, duration, categories, security measures (ISO 27001 baseline), sub-processor approval, breach-notification SLA (72 h), international transfer mechanism, audit rights, liability cap per incident.
+Data – data types, hosting location, security standard, cap.
+Risk – uncontrolled sub-processing; no incident SLA.
+Mitigation – prior approval + flow-down; 72 h SLA; mutual capped indemnity.
+
+15 SaaS Subscription Agreement
+Core – uptime SLA (e.g. 99.5 %), support tiers & response times, data residency & backups, fee-increase cap (CPI + 2 %), service credits, exit assistance/data export, escrow or key-man clause.
+Data – uptime %, fee cap %, data location, credit formula.
+Risk – credits accrue quarterly; fee hikes; no exit.
+Mitigation – credit on any monthly breach; CPI cap; exit clause.
+
+16 Manufacturing / OEM Agreement
+Core – forecasting mechanism, purchase-order process, quality standards/inspection, tooling ownership/licence, recall procedures & cost share, liability caps.
+Data – forecast horizon, MOQ, inspection procedure, tooling cost, recall split %.
+Risk – chronic quality failure; tool hostage; recall costs.
+Mitigation – 3-strike termination; tooling title vesting; recall cost-share formula.
+
+17 Loan / Facility Agreement
+Core – principal, interest, repayment schedule, covenants (financial & information), events of default, security documents, intercreditor (if relevant), pre-payment.
+Data – principal, rate, repayment dates, covenants thresholds, security asset details.
+Risk – vague default triggers; no voluntary pre-pay; missing security.
+Mitigation – definitions; pre-pay clause; security schedule + CH filing.
+
+18 Commercial Lease
+Core – premises description, permitted use, rent & review, service charge, repair/FRI obligations, alienation, break clause (tenant and/or mutual), guarantor limitation, dilapidations schedule.
+Data – rent, review pattern, break date & notice, guarantor cap.
+Risk – break conditional on full compliance; unknown repair liability; unlimited guarantee.
+Mitigation – unconditional or limited break; schedule of condition; cap guarantee. 
+Newmanor Law
+
+19 Franchise Agreement
+Core – franchise fee/royalties, operating manual compliance, QC audits, territory/exclusivity, training & support, marketing fund, performance benchmarks, restrictive covenants, termination & buy-back.
+Data – territory, royalty %, audit frequency, benchmarks.
+Risk – QC lax; non-compete unenforceable; under-performance.
+Mitigation – detailed QC audits, narrow covenants, performance ratchet or termination.
+
+20 Joint-Venture / Collaboration Agreement
+Core – contributions (cash/IP/services), management & voting, budget approval, profit/loss sharing, IP ownership, confidentiality, exit & deadlock (roulette/shoot-out), non-compete.
+Data – contribution schedule, board structure, deadlock trigger days.
+Risk – deadlock, JV IP limbo.
+Mitigation – deadlock clause; assignment-on-creation for JV IP.
+
+21 Sale of Business Agreement (Share- or Asset-Purchase)
+Core – purchase price & adjustment (locked-box or completion accounts), warranties & indemnities, disclosure letter mechanics, restrictive covenants on sellers, completion deliverables, leakages/interest, escrow or retention, tax covenant.
+Data – price, locked-box date, escrow %, indemnity cap & basket, earn-out metrics.
+Risk – vague warranties; weak disclosure; unlimited liability; seller competition.
+Mitigation – warranty schedule with fair-disclosure standard; indemnity cap/survival; non-compete/non-solicit X years.
+
+22 Investment Term Sheet / Heads of Terms
+Core – valuation (pre/post money), amount & share class, liquidation preference, board or observer seats, anti-dilution type (weighted average vs. full ratchet), dividend rights, founder vesting, exclusivity, confidentiality, governing law.
+Data – round size, % equity, liquidation pref multiple, exclusivity days.
+Risk – founders treat as binding; ambiguous “pre-money”; hidden ratchets.
+Mitigation – explicit non-binding statement (save exclusivity/confidentiality); glossary; sunset on ratchets.
+
+23 Founders’ (Cofounder) Agreement
+Core – equity split, reverse-vesting (4 yrs, 1-yr cliff default), roles & responsibilities, decision-making, salaries/dividend policy, IP assignment to company, non-compete & non-solicit until exit, dispute resolution (mediator → chair vote).
+Data – equity %, vesting schedule, base salary triggers.
+Risk – free-rider; IP in personal name; deadlock.
+Mitigation – reverse vesting; present IP assignment; mediator clause.
+
+24 Convertible Loan Note / Advance Subscription Agreement
+Core – principal, interest (if any), discount rate, valuation cap, maturity & automatic conversion, qualifying financing definition, security/ranking, events of default, investor protections (MFN, info rights).
+Data – interest %, discount %, cap, maturity date, security asset.
+Risk – no auto-conversion; articles don’t allow share class; investor blocks exit.
+Mitigation – mandatory conversion or cash at maturity; condition precedent to amend articles; majority-in-interest waiver of protections.
+
+25 Website / App Terms of Use + Privacy Policy
+Core – licence to use, acceptable-use policy, user content rights, disclaimers & limitation, termination/suspension, company details per E-Commerce Regs, link to GDPR-compliant privacy & cookie notice, governing law, changes to terms.
+Data – site/app name, corporate details, description of interactive features, privacy contact email.
+Risk – unfair consumer terms; missing company particulars; privacy non-compliance.
+Mitigation – CRA-compliant language; mandatory footer details; cookie banner with consent log.
+
