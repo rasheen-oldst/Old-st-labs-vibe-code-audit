@@ -32,7 +32,7 @@ export async function generateAIResponse(
     }
     
     // Increment the usage counter for this company
-    await incrementRequestCounter(companyId);
+    // await incrementRequestCounter(companyId); // Temporarily disabled to fix constraint issues
 
     // Get company context information for better responses
     const companyContext = await getCompanyContext(companyId);
