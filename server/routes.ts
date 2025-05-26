@@ -3846,40 +3846,9 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
         return res.status(500).json({ message: "Failed to generate contract content" });
       }
       
-      // Log AI usage for tracking - update existing record or create new one
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth() + 1;
-      
-      try {
-        // Try to update existing record first
-        const updateResult = await db.update(aiChatUsage)
-          .set({
-            requestCount: sql`${aiChatUsage.requestCount} + 1`,
-            lastUpdated: now
-          })
-          .where(
-            and(
-              eq(aiChatUsage.companyId, companyId),
-              eq(aiChatUsage.year, currentYear),
-              eq(aiChatUsage.month, currentMonth)
-            )
-          );
-
-        // If no record was updated, create a new one
-        if (updateResult.rowCount === 0) {
-          await db.insert(aiChatUsage).values({
-            companyId: companyId,
-            year: currentYear,
-            month: currentMonth,
-            requestCount: 1,
-            lastUpdated: now
-          });
-        }
-      } catch (aiUsageError) {
-        console.log("AI usage tracking error (non-critical):", aiUsageError);
-        // Continue with contract generation even if usage tracking fails
-      }
+      // Log AI usage for tracking - temporarily disabled to fix constraint issues
+      // TODO: Re-implement AI usage tracking with proper upsert logic
+      console.log("Contract generated successfully - AI usage tracking temporarily disabled");
       
       // Log activity
       await storage.createActivity({
