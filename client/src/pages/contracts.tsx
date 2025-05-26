@@ -235,7 +235,13 @@ export default function Contracts() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [contractCreationStep, setContractCreationStep] = useState(1);
   const [selectedContractType, setSelectedContractType] = useState("");
-  const [contractCreationData, setContractCreationData] = useState({});
+  const [contractCreationData, setContractCreationData] = useState<{
+    contractName?: string;
+    counterpartyName?: string;
+    value?: string;
+    duration?: string;
+    requirements?: string;
+  }>({});
   const [generatedContract, setGeneratedContract] = useState("");
   const [isGeneratingContract, setIsGeneratingContract] = useState(false);
   
@@ -895,32 +901,50 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
   };
 
   // Generate contract using OpenAI
-  const generateContract = async (contractType: string, data: any) => {
+  const generateContract = async (contractType: string, data: typeof contractCreationData) => {
+    if (!user?.companyId) {
+      toast({
+        title: "Error",
+        description: "Company information not available",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsGeneratingContract(true);
     try {
-      const response = await apiRequest('POST', '/api/generate-contract', {
+      const response = await apiRequest("POST", "/api/generate-contract", {
         contractType,
         data,
-        companyId: user?.companyId
+        companyId: user.companyId
       });
       
-      if (response.ok) {
-        const result = await response.json();
-        setGeneratedContract(result.content);
-        setContractCreationStep(3);
-      } else {
-        throw new Error('Failed to generate contract');
+      const result = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to generate contract");
       }
-    } catch (error) {
+      
+      setGeneratedContract(result.content);
+      setContractCreationStep(3);
+      
       toast({
-        title: "Contract Generation Failed",
-        description: "Unable to generate contract. Please try again.",
+        title: "Contract Generated",
+        description: "Your contract has been generated successfully. Please review it carefully.",
+      });
+    } catch (error) {
+      console.error("Error generating contract:", error);
+      toast({
+        title: "Generation Failed", 
+        description: error instanceof Error ? error.message : "Failed to generate contract",
         variant: "destructive",
       });
     } finally {
       setIsGeneratingContract(false);
     }
   };
+
+
 
   // Download generated contract
   const downloadContract = (format: 'pdf' | 'docx') => {
