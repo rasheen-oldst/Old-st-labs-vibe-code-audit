@@ -3851,35 +3851,34 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
       const currentYear = now.getFullYear();
       const currentMonth = now.getMonth() + 1;
       
-      // Check if a record exists for this company/year/month
-      const existingUsage = await db.select()
-        .from(aiChatUsage)
-        .where(
-          and(
-            eq(aiChatUsage.companyId, companyId),
-            eq(aiChatUsage.year, currentYear),
-            eq(aiChatUsage.month, currentMonth)
-          )
-        )
-        .limit(1);
-
-      if (existingUsage.length > 0) {
-        // Update existing record
-        await db.update(aiChatUsage)
+      try {
+        // Try to update existing record first
+        const updateResult = await db.update(aiChatUsage)
           .set({
-            requestCount: (existingUsage[0].requestCount || 0) + 1,
+            requestCount: sql`${aiChatUsage.requestCount} + 1`,
             lastUpdated: now
           })
-          .where(eq(aiChatUsage.id, existingUsage[0].id));
-      } else {
-        // Create new record
-        await db.insert(aiChatUsage).values({
-          companyId: companyId,
-          year: currentYear,
-          month: currentMonth,
-          requestCount: 1,
-          lastUpdated: now
-        });
+          .where(
+            and(
+              eq(aiChatUsage.companyId, companyId),
+              eq(aiChatUsage.year, currentYear),
+              eq(aiChatUsage.month, currentMonth)
+            )
+          );
+
+        // If no record was updated, create a new one
+        if (updateResult.rowCount === 0) {
+          await db.insert(aiChatUsage).values({
+            companyId: companyId,
+            year: currentYear,
+            month: currentMonth,
+            requestCount: 1,
+            lastUpdated: now
+          });
+        }
+      } catch (aiUsageError) {
+        console.log("AI usage tracking error (non-critical):", aiUsageError);
+        // Continue with contract generation even if usage tracking fails
       }
       
       // Log activity
