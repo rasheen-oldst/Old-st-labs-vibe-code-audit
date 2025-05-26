@@ -3847,13 +3847,16 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
       }
       
       // Log AI usage for tracking
+      const now = new Date();
       await db.insert(aiChatUsage).values({
         userId: req.user.id,
         companyId: companyId,
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
         query: `Contract generation: ${contractInfo.name}`,
         response: "Contract generated successfully",
         tokens: completion.usage?.total_tokens || 0,
-        createdAt: new Date()
+        createdAt: now
       });
       
       // Log activity
