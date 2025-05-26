@@ -987,39 +987,44 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
 
 
   // Download generated contract
-  const downloadContract = (format: 'pdf' | 'docx') => {
+  const downloadContract = async (format: 'pdf' | 'docx') => {
     if (!generatedContract) return;
     
-    const filename = `${contractCreationData.contractName || 'contract'}.${format === 'pdf' ? 'pdf' : 'docx'}`;
+    const filename = `${contractCreationData.contractName || 'contract'}.${format}`;
     
-    if (format === 'pdf') {
-      // For PDF, we'll create a simple text file for now
-      const blob = new Blob([generatedContract], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename.replace('.pdf', '.txt');
-      document.body.appendChild(a);
-      a.click();
-      URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } else {
-      // For Word document, create a simple text file
-      const blob = new Blob([generatedContract], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename.replace('.docx', '.txt');
-      document.body.appendChild(a);
-      a.click();
-      URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+    try {
+      const response = await apiRequest("POST", "/api/generate-document", {
+        content: generatedContract,
+        format: format,
+        filename: filename
+      });
+      
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        toast({
+          title: "Contract Downloaded",
+          description: `Contract has been downloaded as ${filename}`,
+        });
+      } else {
+        throw new Error('Download failed');
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast({
+        title: "Download Failed",
+        description: "Could not generate document. Please try again.",
+        variant: "destructive",
+      });
     }
-    
-    toast({
-      title: "Contract Downloaded",
-      description: `Contract has been downloaded as ${filename}`,
-    });
   };
   
   return (
@@ -2162,14 +2167,28 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 
                 <div className="bg-gray-50 border rounded-lg p-4 max-h-96 overflow-y-auto">
                   {isEditingContract ? (
-                    <textarea
-                      value={generatedContract}
-                      onChange={(e) => setGeneratedContract(e.target.value)}
-                      className="w-full h-80 p-4 border-0 bg-transparent font-mono text-sm resize-none focus:outline-none"
-                      placeholder="Edit your contract here..."
-                    />
+                    <div className="relative">
+                      <textarea
+                        value={generatedContract}
+                        onChange={(e) => setGeneratedContract(e.target.value)}
+                        className="w-full h-80 p-4 border border-gray-300 rounded-lg font-mono text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="Edit your contract here..."
+                        style={{ 
+                          fontFamily: 'Monaco, Consolas, "Courier New", monospace',
+                          lineHeight: '1.5',
+                          backgroundColor: 'white'
+                        }}
+                      />
+                      <div className="absolute bottom-2 right-2 text-xs text-gray-500">
+                        Use **text** for bold headings
+                      </div>
+                    </div>
                   ) : (
-                    <div className="text-sm">
+                    <div 
+                      className="text-sm cursor-pointer hover:bg-gray-100 p-2 rounded transition-colors"
+                      onClick={() => setIsEditingContract(true)}
+                      title="Click to edit contract"
+                    >
                       {formatContractText(generatedContract)}
                     </div>
                   )}

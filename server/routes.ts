@@ -3701,6 +3701,85 @@ Do not include version numbers, dates, or author information as I will handle th
     }
   });
 
+  // Document generation endpoint for PDF/Word downloads
+  app.post("/api/generate-document", isAuthenticated, async (req, res) => {
+    try {
+      const { content, format, filename } = req.body;
+      
+      if (!content || !format) {
+        return res.status(400).json({ message: "Content and format are required" });
+      }
+
+      if (format === 'pdf') {
+        // Create HTML content for PDF-like formatting
+        const htmlContent = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <title>${filename || 'Contract'}</title>
+            <style>
+              body { 
+                font-family: 'Times New Roman', Times, serif; 
+                line-height: 1.5; 
+                margin: 2cm; 
+                font-size: 12pt; 
+              }
+              .contract-title { 
+                font-size: 16pt; 
+                font-weight: bold; 
+                text-align: center; 
+                margin-bottom: 30px; 
+                text-decoration: underline;
+              }
+              .section-heading { 
+                font-weight: bold; 
+                font-size: 14pt; 
+                margin-top: 20px; 
+                margin-bottom: 10px; 
+              }
+              .clause { 
+                margin-bottom: 15px; 
+                text-align: justify;
+              }
+              .numbered-clause {
+                margin-left: 20px;
+                margin-bottom: 10px;
+              }
+            </style>
+          </head>
+          <body>
+            <pre style="white-space: pre-wrap; font-family: 'Times New Roman', Times, serif; font-size: 12pt;">${content}</pre>
+          </body>
+          </html>
+        `;
+        
+        res.setHeader('Content-Type', 'text/html');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename.replace('.pdf', '.html')}"`);
+        res.send(htmlContent);
+        
+      } else if (format === 'docx') {
+        // Create RTF format that can be opened by Word
+        const rtfHeader = '{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Times New Roman;}}';
+        const rtfContent = content
+          .replace(/\n/g, '\\par ')
+          .replace(/\*\*(.*?)\*\*/g, '{\\b $1}'); // Convert **text** to bold
+          
+        const rtfDocument = `${rtfHeader}\\f0\\fs24 ${rtfContent}}`;
+        
+        res.setHeader('Content-Type', 'application/rtf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename.replace('.docx', '.rtf')}"`);
+        res.send(rtfDocument);
+      } else {
+        return res.status(400).json({ message: "Unsupported format" });
+      }
+      
+    } catch (error) {
+      console.error("Document generation error:", error);
+      res.status(500).json({ message: "Failed to generate document" });
+    }
+  });
+
   // Contract Generation endpoint
   app.post("/api/generate-contract", isUser, async (req, res) => {
     try {
