@@ -244,6 +244,46 @@ export default function Contracts() {
   }>({});
   const [generatedContract, setGeneratedContract] = useState("");
   const [isGeneratingContract, setIsGeneratingContract] = useState(false);
+  const [isEditingContract, setIsEditingContract] = useState(false);
+  
+  // Format contract text with proper headings and structure
+  const formatContractText = (text: string) => {
+    if (!text) return text;
+    
+    return text
+      .split('\n')
+      .map((line, index) => {
+        // Bold headings (lines with ** markers)
+        if (line.includes('**') && line.trim().startsWith('**') && line.trim().endsWith('**')) {
+          const cleanLine = line.replace(/\*\*/g, '');
+          return (
+            <div key={index} className="font-bold text-lg mt-4 mb-2 text-gray-900">
+              {cleanLine}
+            </div>
+          );
+        }
+        // Section numbers and subsections
+        else if (/^\d+\./.test(line.trim()) || /^\d+\.\d+/.test(line.trim())) {
+          return (
+            <div key={index} className="font-semibold mt-3 mb-1 text-gray-800">
+              {line}
+            </div>
+          );
+        }
+        // Empty lines for spacing
+        else if (line.trim() === '') {
+          return <div key={index} className="h-2"></div>;
+        }
+        // Regular text
+        else {
+          return (
+            <div key={index} className="mb-1 text-gray-700 leading-relaxed">
+              {line}
+            </div>
+          );
+        }
+      });
+  };
   
   // Contract types from the provided list
   const contractTypes = [
@@ -2109,9 +2149,30 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
           {contractCreationStep === 3 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-lg font-medium mb-4">Generated Contract</h3>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-medium">Generated Contract</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditingContract(!isEditingContract)}
+                  >
+                    {isEditingContract ? 'Save Changes' : 'Edit Contract'}
+                  </Button>
+                </div>
+                
                 <div className="bg-gray-50 border rounded-lg p-4 max-h-96 overflow-y-auto">
-                  <pre className="whitespace-pre-wrap text-sm">{generatedContract}</pre>
+                  {isEditingContract ? (
+                    <textarea
+                      value={generatedContract}
+                      onChange={(e) => setGeneratedContract(e.target.value)}
+                      className="w-full h-80 p-4 border-0 bg-transparent font-mono text-sm resize-none focus:outline-none"
+                      placeholder="Edit your contract here..."
+                    />
+                  ) : (
+                    <div className="text-sm">
+                      {formatContractText(generatedContract)}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2120,7 +2181,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   variant="outline"
                   onClick={() => setContractCreationStep(2)}
                 >
-                  Back to Edit
+                  Back
                 </Button>
                 <div className="flex gap-2">
                   <Button
@@ -2144,6 +2205,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                       setSelectedContractType('');
                       setContractCreationData({});
                       setGeneratedContract('');
+                      setIsEditingContract(false);
                     }}
                   >
                     Done
