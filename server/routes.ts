@@ -3701,6 +3701,193 @@ Do not include version numbers, dates, or author information as I will handle th
     }
   });
 
+  // Contract Generation endpoint
+  app.post("/api/generate-contract", isUser, async (req, res) => {
+    try {
+      const { contractType, data, companyId } = req.body;
+      
+      if (!contractType || !data || !companyId) {
+        return res.status(400).json({ message: "Contract type, data, and company ID are required" });
+      }
+      
+      // Verify user has access to this company
+      if (req.user.companyId !== companyId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this company" });
+      }
+      
+      // Get company information for contract generation
+      const company = await storage.getCompany(companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      // Check if OpenAI API key is available
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(503).json({ 
+          message: "Contract generation service is not configured. Please contact support to enable this feature.",
+          error: "Missing API configuration" 
+        });
+      }
+      
+      // Import OpenAI
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      
+      // Contract type mappings and legal considerations
+      const contractTypeDetails = {
+        "shareholders": {
+          name: "Shareholders' Agreement",
+          description: "Governs relations between shareholders; supplements the Articles",
+          risks: "no exit route; minority oppression; value arguments at sale",
+          mitigations: "time-bound drag/tag; compulsory buy-out on deadlock; predetermined valuation mechanics"
+        },
+        "employment": {
+          name: "Employment Contract", 
+          description: "Employee terms and conditions with full ERA 1996 particulars",
+          risks: "missing statutory particulars; overly broad non-compete; unclear flexible-working",
+          mitigations: "attach schedule of particulars; tailor non-compete ≤ 3 months; consultation-based flexibility clause"
+        },
+        "nda": {
+          name: "Non-Disclosure Agreement",
+          description: "Confidentiality protection with clear definitions",
+          risks: "over-broad definition (unenforceable), no remedy",
+          mitigations: "carve-outs (public domain, independently developed, court order)"
+        },
+        "consultancy": {
+          name: "Consultancy Agreement",
+          description: "Independent contractor services with IR35 considerations",
+          risks: "status reclassification; IP stays with consultant",
+          mitigations: "IR35 indemnity; present IP assignment"
+        },
+        "terms": {
+          name: "Terms & Conditions",
+          description: "Standard sale/purchase terms compliant with UK law",
+          risks: "battle-of-forms, UCTA/CRA unfair terms, auto-renewal traps",
+          mitigations: "click-wrap or last-shot signature; reasonableness wording; renewal notice"
+        },
+        "services": {
+          name: "Master Services Agreement",
+          description: "Framework for ongoing services with KPIs and SLAs",
+          risks: "SoW overrides; undefined acceptance; unlimited delay liability",
+          mitigations: "explicit hierarchy; milestone acceptance; caps"
+        },
+        "lease": {
+          name: "Commercial Lease",
+          description: "Property rental agreement with FRI obligations",
+          risks: "break conditional on full compliance; unknown repair liability; unlimited guarantee",
+          mitigations: "unconditional or limited break; schedule of condition; cap guarantee"
+        }
+      };
+      
+      const contractInfo = contractTypeDetails[contractType] || {
+        name: "Contract",
+        description: "Legal agreement between parties",
+        risks: "unclear terms; enforcement issues",
+        mitigations: "clear definitions; governing law; dispute resolution"
+      };
+      
+      // Create comprehensive prompt for contract generation
+      const prompt = `You are a UK commercial lawyer creating a professional ${contractInfo.name} for ${company.name}.
+
+IMPORTANT LEGAL REQUIREMENTS:
+- This contract must comply with UK law and regulations
+- Include all necessary legal clauses and protections
+- Address the key risks: ${contractInfo.risks}
+- Implement these mitigations: ${contractInfo.mitigations}
+- Use clear, legally sound language
+
+CONTRACT DETAILS:
+- Contract Type: ${contractInfo.name}
+- Company: ${company.name} (${company.organizationType})
+- Company Number: ${company.companyNumber || 'N/A'}
+- Company Address: ${company.address}, ${company.city}, ${company.postcode}
+- Counterparty: ${data.counterpartyName || '[OTHER PARTY NAME]'}
+- Contract Name: ${data.contractName || contractInfo.name}
+- Value: ${data.value ? `£${data.value}` : '[CONTRACT VALUE]'}
+- Duration: ${data.duration || '[DURATION]'}
+- Additional Requirements: ${data.requirements || 'Standard terms apply'}
+
+STRUCTURE REQUIREMENTS:
+1. Contract title and parties section
+2. Definitions and interpretation
+3. Core terms relevant to ${contractInfo.name}
+4. Payment terms (if applicable)
+5. Duration and termination
+6. Obligations of each party
+7. Liability and indemnity clauses
+8. Dispute resolution
+9. Governing law (England and Wales)
+10. Signature blocks
+
+Please generate a comprehensive, legally sound contract that addresses the specific requirements of a ${contractInfo.name}. Include placeholder text in [BRACKETS] for any details not provided. Make it professional and suitable for immediate legal review.
+
+DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by qualified legal counsel before use. No liability is accepted for its content or suitability.`;
+
+      // Generate contract using OpenAI
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+        messages: [
+          {
+            role: "system",
+            content: "You are a UK commercial lawyer with expertise in drafting business contracts. Create comprehensive, legally sound contracts that comply with UK law."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        temperature: 0.3, // Lower temperature for more consistent legal language
+        max_tokens: 4000
+      });
+      
+      const generatedContract = completion.choices[0].message.content;
+      
+      if (!generatedContract) {
+        return res.status(500).json({ message: "Failed to generate contract content" });
+      }
+      
+      // Log AI usage for tracking
+      await db.insert(aiChatUsage).values({
+        userId: req.user.id,
+        companyId: companyId,
+        query: `Contract generation: ${contractInfo.name}`,
+        response: "Contract generated successfully",
+        tokens: completion.usage?.total_tokens || 0,
+        createdAt: new Date()
+      });
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "generated",
+        details: `Generated ${contractInfo.name} contract`,
+        entityType: "contract",
+        entityId: null
+      });
+      
+      res.json({ 
+        content: generatedContract,
+        contractType: contractInfo.name,
+        disclaimer: "This is a draft contract template. It must be reviewed by qualified legal counsel before use. No liability is accepted for its content or suitability."
+      });
+      
+    } catch (error) {
+      console.error("Error generating contract:", error);
+      
+      if (error instanceof Error && error.message.includes("API key")) {
+        res.status(503).json({ 
+          message: "Contract generation service authentication error", 
+          error: "Please check API configuration" 
+        });
+      } else {
+        res.status(500).json({ 
+          message: "Failed to generate contract", 
+          error: error instanceof Error ? error.message : "Unknown error" 
+        });
+      }
+    }
+  });
+
   // AI Chat endpoints
   
   // Get AI chat response
