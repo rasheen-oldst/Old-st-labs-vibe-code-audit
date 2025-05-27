@@ -3711,7 +3711,10 @@ Do not include version numbers, dates, or author information as I will handle th
       }
 
       if (format === 'pdf') {
-        // Create HTML content for PDF-like formatting
+        // Import Puppeteer for proper PDF generation
+        const puppeteer = await import('puppeteer');
+        
+        // Create HTML content for PDF generation
         const htmlContent = `
           <!DOCTYPE html>
           <html>
@@ -3724,6 +3727,7 @@ Do not include version numbers, dates, or author information as I will handle th
                 line-height: 1.5; 
                 margin: 2cm; 
                 font-size: 12pt; 
+                color: #333;
               }
               .contract-title { 
                 font-size: 16pt; 
@@ -3746,17 +3750,43 @@ Do not include version numbers, dates, or author information as I will handle th
                 margin-left: 20px;
                 margin-bottom: 10px;
               }
+              pre {
+                white-space: pre-wrap; 
+                font-family: 'Times New Roman', Times, serif; 
+                font-size: 12pt;
+                margin: 0;
+              }
             </style>
           </head>
           <body>
-            <pre style="white-space: pre-wrap; font-family: 'Times New Roman', Times, serif; font-size: 12pt;">${content}</pre>
+            <pre>${content}</pre>
           </body>
           </html>
         `;
         
-        res.setHeader('Content-Type', 'text/html');
-        res.setHeader('Content-Disposition', `attachment; filename="${filename.replace('.pdf', '.html')}"`);
-        res.send(htmlContent);
+        // Generate PDF using Puppeteer
+        const browser = await puppeteer.default.launch({ 
+          headless: true,
+          args: ['--no-sandbox', '--disable-setuid-sandbox']
+        });
+        const page = await browser.newPage();
+        await page.setContent(htmlContent);
+        
+        const pdfBuffer = await page.pdf({
+          format: 'A4',
+          margin: {
+            top: '2cm',
+            right: '2cm',
+            bottom: '2cm',
+            left: '2cm'
+          }
+        });
+        
+        await browser.close();
+        
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(pdfBuffer);
         
       } else if (format === 'docx') {
         // Create RTF format that can be opened by Word
