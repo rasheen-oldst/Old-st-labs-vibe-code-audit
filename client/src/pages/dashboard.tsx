@@ -182,9 +182,19 @@ export default function Dashboard() {
 
       {/* Tabbed Interface */}
       <Tabs defaultValue="general" className="w-full mb-6">
-        <TabsList className="mb-4">
-          <TabsTrigger value="general">General Operations</TabsTrigger>
-          <TabsTrigger value="sustainability">Sustainability</TabsTrigger>
+        <TabsList className="mb-4 bg-gray-100 p-1">
+          <TabsTrigger 
+            value="general" 
+            className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-800 data-[state=active]:border-emerald-200"
+          >
+            General Operations
+          </TabsTrigger>
+          <TabsTrigger 
+            value="sustainability"
+            className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-800 data-[state=active]:border-emerald-200"
+          >
+            Sustainability
+          </TabsTrigger>
         </TabsList>
 
         {/* General Operations Tab */}
