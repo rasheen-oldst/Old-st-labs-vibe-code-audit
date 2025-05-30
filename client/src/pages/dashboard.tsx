@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HelpTip, helpTipContent } from "@/components/sustainability/sustainability-help-tips";
 import { useAuth } from "@/hooks/use-auth";
