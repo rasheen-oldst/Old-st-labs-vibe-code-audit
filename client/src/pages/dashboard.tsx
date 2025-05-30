@@ -474,18 +474,25 @@ export default function Dashboard() {
                     </div>
                   ) : (
                     <div 
-                      className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-2 rounded transition-colors min-h-[100px]"
+                      className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-4 rounded transition-colors min-h-[100px] border border-transparent hover:border-gray-200"
                       onClick={() => setIsEditingContext(true)}
                       title="Click to edit"
                     >
                       {organizationalContext ? (
                         <div 
                           dangerouslySetInnerHTML={{ __html: organizationalContext }}
-                          className="prose prose-sm max-w-none"
+                          className="prose prose-sm max-w-none [&>h3]:text-lg [&>h3]:font-semibold [&>h3]:mb-3 [&>h4]:text-base [&>h4]:font-medium [&>h4]:mb-2 [&>ul]:ml-4 [&>li]:mb-1 [&>p]:mb-2"
                         />
                       ) : (
-                        <div className="text-gray-500 italic">
-                          {company?.description || "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."}
+                        <div className="text-gray-500 italic p-4 border border-dashed border-gray-300 rounded-lg">
+                          {company?.description ? (
+                            <div 
+                              dangerouslySetInnerHTML={{ __html: company.description }}
+                              className="prose prose-sm max-w-none"
+                            />
+                          ) : (
+                            "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."
+                          )}
                         </div>
                       )}
                     </div>

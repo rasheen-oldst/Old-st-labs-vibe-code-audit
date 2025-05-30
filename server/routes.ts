@@ -293,7 +293,15 @@ Generate a professional organizational context that addresses:
 5. Scope of the environmental management system
 6. Risk and opportunity identification context
 
-The output should be written in formal business language, be comprehensive yet concise, and directly applicable to an ISO 14001:2015 environmental management system. Structure it with clear sections and bullet points where appropriate.`;
+The output should be written in formal business language, be comprehensive yet concise, and directly applicable to an ISO 14001:2015 environmental management system. Structure it with clear sections and bullet points where appropriate.
+
+IMPORTANT: Format the output as HTML with proper formatting:
+- Use <h3> tags for main section headings
+- Use <h4> tags for subsection headings  
+- Use <ul> and <li> tags for bullet points
+- Use <p> tags for paragraphs
+- Use <strong> tags for emphasis where appropriate
+- Ensure proper HTML structure for rich text display`;
 
       // Import the xAI OpenAI client
       const OpenAI = (await import('openai')).default;
