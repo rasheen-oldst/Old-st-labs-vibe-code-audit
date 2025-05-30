@@ -231,7 +231,21 @@ export default function Dashboard() {
       });
       
       const data = await response.json();
-      setOrganizationalContext(data.context);
+      
+      // Clean up the generated content by removing markdown code blocks if present
+      let cleanedContent = data.context;
+      if (cleanedContent.startsWith('```html\n')) {
+        cleanedContent = cleanedContent.replace(/^```html\n/, '').replace(/\n```$/, '');
+      }
+      if (cleanedContent.startsWith('<!DOCTYPE html>')) {
+        // Extract just the body content if it's a full HTML document
+        const bodyMatch = cleanedContent.match(/<body[^>]*>([\s\S]*?)<\/body>/);
+        if (bodyMatch) {
+          cleanedContent = bodyMatch[1];
+        }
+      }
+      
+      setOrganizationalContext(cleanedContent);
       
       toast({
         title: "ISO 14001 Context Generated",
