@@ -255,6 +255,118 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication routes
   setupAuth(app);
   
+  // ISO 14001 Context generation routes
+  app.post("/api/generate-iso-context", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const { companyData, certifications, insurances, contracts } = req.body;
+
+      if (!companyData) {
+        return res.status(400).json({ message: "Company data is required" });
+      }
+
+      // Use xAI to generate ISO 14001 compliant organizational context
+      const prompt = `You are an ISO 14001:2015 expert consultant. Generate a comprehensive organizational context section that fully complies with ISO 14001:2015 requirements for clause 4.1 (Understanding the organization and its context) and clause 4.2 (Understanding the needs and expectations of interested parties).
+
+Company Information:
+- Name: ${companyData.name}
+- Type: ${companyData.organizationType}
+- Industry: ${companyData.industry}
+- Description: ${companyData.description}
+- Location: ${companyData.address}, ${companyData.city}, ${companyData.country}
+- Website: ${companyData.website}
+- Phone: ${companyData.phone}
+${companyData.companyNumber ? `- Company Number: ${companyData.companyNumber}` : ''}
+
+Current Certifications: ${certifications?.map((cert: any) => `${cert.type} (${cert.status})`).join(', ') || 'None listed'}
+Insurance Coverage: ${insurances?.map((ins: any) => `${ins.type}`).join(', ') || 'None listed'}
+Active Contracts: ${contracts?.length || 0} contracts
+
+Generate a professional organizational context that addresses:
+1. External and internal issues relevant to the organization's purpose and strategic direction
+2. Environmental aspects and impacts
+3. Compliance obligations (legal and other requirements)
+4. Interested parties and their relevant requirements
+5. Scope of the environmental management system
+6. Risk and opportunity identification context
+
+The output should be written in formal business language, be comprehensive yet concise, and directly applicable to an ISO 14001:2015 environmental management system. Structure it with clear sections and bullet points where appropriate.`;
+
+      // Import the xAI OpenAI client
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({ 
+        baseURL: "https://api.x.ai/v1", 
+        apiKey: process.env.XAI_API_KEY 
+      });
+
+      const response = await openai.chat.completions.create({
+        model: "grok-2-1212",
+        messages: [
+          {
+            role: "system",
+            content: "You are an expert ISO 14001:2015 consultant specializing in environmental management systems. Generate comprehensive, compliant organizational context content."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        max_tokens: 2000,
+        temperature: 0.7
+      });
+
+      const generatedContext = response.choices[0].message.content;
+
+      res.json({ 
+        context: generatedContext,
+        generated_at: new Date().toISOString()
+      });
+
+    } catch (error) {
+      console.error('Error generating ISO context:', error);
+      res.status(500).json({ 
+        message: "Failed to generate ISO 14001 context",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  app.post("/api/save-iso-context", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const { companyId, context } = req.body;
+
+      if (!companyId || !context) {
+        return res.status(400).json({ message: "Company ID and context are required" });
+      }
+
+      // For now, we'll store this in the company description or create a new field
+      // In a full implementation, you might want to create a separate table for ISO contexts
+      const updatedCompany = await storage.updateCompany(companyId, {
+        description: context,
+        updatedBy: req.user!.id
+      });
+
+      res.json({ 
+        success: true,
+        message: "ISO 14001 context saved successfully"
+      });
+
+    } catch (error) {
+      console.error('Error saving ISO context:', error);
+      res.status(500).json({ 
+        message: "Failed to save ISO 14001 context",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Setup carbon emissions routes
   setupCarbonEmissionsRoutes(app, db);
   

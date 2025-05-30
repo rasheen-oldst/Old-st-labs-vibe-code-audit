@@ -32,12 +32,22 @@ import {
   Company,
   Risk
 } from "@shared/schema";
+import { FileText, Loader2, Save } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
+  
+  // ISO 14001 Context generation state
+  const [organizationalContext, setOrganizationalContext] = useState("");
+  const [isGeneratingContext, setIsGeneratingContext] = useState(false);
+  const [isEditingContext, setIsEditingContext] = useState(false);
+  const [isSavingContext, setIsSavingContext] = useState(false);
   
   // Fetch documents
   const { 
@@ -169,6 +179,70 @@ export default function Dashboard() {
   } = useQuery<Risk[]>({
     queryKey: ["/api/risks"],
   });
+
+  // ISO 14001 Context generation functions
+  const handleGenerateISOContext = async () => {
+    if (!company) {
+      toast({
+        title: "Error",
+        description: "Company information not available",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGeneratingContext(true);
+    try {
+      const response = await apiRequest("POST", "/api/generate-iso-context", {
+        companyData: company,
+        certifications: certifications,
+        insurances: insurances,
+        contracts: contracts
+      });
+      
+      const data = await response.json();
+      setOrganizationalContext(data.context);
+      
+      toast({
+        title: "ISO 14001 Context Generated",
+        description: "Your organizational context has been generated according to ISO 14001:2015 requirements",
+      });
+    } catch (error) {
+      toast({
+        title: "Generation Failed",
+        description: "Failed to generate ISO 14001 context. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingContext(false);
+    }
+  };
+
+  const handleSaveContext = async () => {
+    if (!company) return;
+
+    setIsSavingContext(true);
+    try {
+      await apiRequest("POST", "/api/save-iso-context", {
+        companyId: company.id,
+        context: organizationalContext
+      });
+      
+      setIsEditingContext(false);
+      toast({
+        title: "Context Saved",
+        description: "Your organizational context has been saved successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Save Failed",
+        description: "Failed to save context. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSavingContext(false);
+    }
+  };
 
   return (
     <div className="w-full max-w-full">
@@ -306,13 +380,66 @@ export default function Dashboard() {
               <>
                 {/* Organization Context Section */}
                 <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3 flex items-center">
-                    Organizational Context
-                    <HelpTip content={helpTipContent.organizationalContext} />
-                  </h3>
-                  <p className="text-neutral-700">
-                    {company.description || "No company description available. Add a description to define your organizational context."}
-                  </p>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-lg font-semibold flex items-center">
+                      Organizational Context
+                      <HelpTip content={helpTipContent.organizationalContext} />
+                    </h3>
+                    <Button
+                      onClick={() => handleGenerateISOContext()}
+                      disabled={isGeneratingContext}
+                      variant="outline"
+                      size="sm"
+                      className="flex items-center gap-2"
+                    >
+                      {isGeneratingContext ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <FileText className="h-4 w-4" />
+                      )}
+                      Generate ISO 14001 Context
+                    </Button>
+                  </div>
+                  
+                  {isEditingContext ? (
+                    <div className="space-y-4">
+                      <textarea
+                        value={organizationalContext}
+                        onChange={(e) => setOrganizationalContext(e.target.value)}
+                        className="w-full h-64 p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="Edit your ISO 14001 organizational context..."
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={handleSaveContext}
+                          disabled={isSavingContext}
+                          size="sm"
+                        >
+                          {isSavingContext ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          ) : (
+                            <Save className="h-4 w-4 mr-2" />
+                          )}
+                          Save Changes
+                        </Button>
+                        <Button
+                          onClick={() => setIsEditingContext(false)}
+                          variant="outline"
+                          size="sm"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div 
+                      className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-2 rounded transition-colors"
+                      onClick={() => setIsEditingContext(true)}
+                      title="Click to edit"
+                    >
+                      {organizationalContext || company.description || "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."}
+                    </div>
+                  )}
                 </div>
 
                 {/* Environmental Policy */}
