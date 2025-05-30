@@ -185,13 +185,13 @@ export default function Dashboard() {
         <TabsList className="mb-4 bg-gray-100 p-1">
           <TabsTrigger 
             value="general" 
-            className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-800 data-[state=active]:border-emerald-200"
+            className="data-[state=active]:!bg-emerald-50 data-[state=active]:!text-emerald-800 data-[state=active]:!border-emerald-200 data-[state=active]:shadow-sm"
           >
             General Operations
           </TabsTrigger>
           <TabsTrigger 
             value="sustainability"
-            className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-800 data-[state=active]:border-emerald-200"
+            className="data-[state=active]:!bg-emerald-50 data-[state=active]:!text-emerald-800 data-[state=active]:!border-emerald-200 data-[state=active]:shadow-sm"
           >
             Sustainability
           </TabsTrigger>
