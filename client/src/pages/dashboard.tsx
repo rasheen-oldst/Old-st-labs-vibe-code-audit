@@ -34,7 +34,9 @@ import {
 } from "@shared/schema";
 import { FileText, Loader2, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -48,6 +50,27 @@ export default function Dashboard() {
   const [isGeneratingContext, setIsGeneratingContext] = useState(false);
   const [isEditingContext, setIsEditingContext] = useState(false);
   const [isSavingContext, setIsSavingContext] = useState(false);
+
+  // Quill editor configuration for rich text editing
+  const editorModules = {
+    toolbar: [
+      ['bold', 'italic', 'underline', 'strike'],
+      [{'header': [1, 2, 3, 4, 5, 6, false]}],
+      [{'size': ['small', false, 'large', 'huge']}],
+      [{'list': 'ordered'}, {'list': 'bullet'}],
+      [{'align': ['', 'center', 'right', 'justify']}],
+      [{'color': []}, {'background': []}],
+      ['clean']
+    ]
+  };
+
+  const editorFormats = [
+    'header', 'font', 'size',
+    'bold', 'italic', 'underline', 'strike', 'blockquote',
+    'list', 'bullet', 'indent',
+    'link', 'image',
+    'align', 'color', 'background'
+  ];
   
   // Fetch documents
   const { 
@@ -168,6 +191,13 @@ export default function Dashboard() {
     queryKey: [`/api/companies/${user?.companyId}`],
     enabled: !!user?.companyId,
   });
+
+  // Initialize organizational context from company description when company data loads
+  React.useEffect(() => {
+    if (company?.description && !organizationalContext) {
+      setOrganizationalContext(company.description);
+    }
+  }, [company?.description, organizationalContext]);
   
   // Get image count for profile completion
   const imageCount = useCompanyImagesCount(company?.id);
@@ -226,6 +256,11 @@ export default function Dashboard() {
       await apiRequest("POST", "/api/save-iso-context", {
         companyId: company.id,
         context: organizationalContext
+      });
+      
+      // Invalidate the company query to refresh the data
+      queryClient.invalidateQueries({
+        queryKey: [`/api/companies/${company.id}`]
       });
       
       setIsEditingContext(false);
@@ -403,13 +438,19 @@ export default function Dashboard() {
                   
                   {isEditingContext ? (
                     <div className="space-y-4">
-                      <textarea
+                      <ReactQuill
                         value={organizationalContext}
-                        onChange={(e) => setOrganizationalContext(e.target.value)}
-                        className="w-full h-64 p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        onChange={setOrganizationalContext}
+                        modules={editorModules}
+                        formats={editorFormats}
+                        theme="snow"
                         placeholder="Edit your ISO 14001 organizational context..."
+                        style={{ 
+                          minHeight: '300px',
+                          backgroundColor: 'white'
+                        }}
                       />
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 mt-4">
                         <Button
                           onClick={handleSaveContext}
                           disabled={isSavingContext}
@@ -433,11 +474,20 @@ export default function Dashboard() {
                     </div>
                   ) : (
                     <div 
-                      className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-2 rounded transition-colors"
+                      className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-2 rounded transition-colors min-h-[100px]"
                       onClick={() => setIsEditingContext(true)}
                       title="Click to edit"
                     >
-                      {organizationalContext || company.description || "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."}
+                      {organizationalContext ? (
+                        <div 
+                          dangerouslySetInnerHTML={{ __html: organizationalContext }}
+                          className="prose prose-sm max-w-none"
+                        />
+                      ) : (
+                        <div className="text-gray-500 italic">
+                          {company?.description || "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

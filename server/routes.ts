@@ -349,8 +349,7 @@ The output should be written in formal business language, be comprehensive yet c
       // For now, we'll store this in the company description or create a new field
       // In a full implementation, you might want to create a separate table for ISO contexts
       const updatedCompany = await storage.updateCompany(companyId, {
-        description: context,
-        updatedBy: req.user!.id
+        description: context
       });
 
       res.json({ 
