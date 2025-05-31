@@ -287,11 +287,11 @@ Active Contracts: ${contracts?.length || 0} contracts
 
 Generate a professional organizational context that addresses:
 1. External and internal issues relevant to the organization's purpose and strategic direction
-2. Environmental aspects and impacts
-3. Compliance obligations (legal and other requirements)
-4. Interested parties and their relevant requirements
-5. Scope of the environmental management system
-6. Risk and opportunity identification context
+2. Compliance obligations (legal and other requirements)
+3. Interested parties and their relevant requirements
+4. Scope of the environmental management system
+
+Note: Do NOT include Environmental Aspects/Impacts or Risk/Opportunity sections as these are covered in dedicated sections elsewhere in the sustainability management system.
 
 The output should be written in formal business language, be comprehensive yet concise, and directly applicable to an ISO 14001:2015 environmental management system. Structure it with clear sections and bullet points where appropriate.
 
