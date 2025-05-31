@@ -492,21 +492,14 @@ export default function Dashboard() {
                       onClick={() => setIsEditingContext(true)}
                       title="Click to edit"
                     >
-                      {organizationalContext ? (
+                      {(company?.organizationalContext || organizationalContext) ? (
                         <div 
-                          dangerouslySetInnerHTML={{ __html: organizationalContext }}
+                          dangerouslySetInnerHTML={{ __html: company?.organizationalContext || organizationalContext }}
                           className="prose prose-sm max-w-none [&>h3]:text-lg [&>h3]:font-semibold [&>h3]:mb-3 [&>h4]:text-base [&>h4]:font-medium [&>h4]:mb-2 [&>ul]:ml-4 [&>li]:mb-1 [&>p]:mb-2"
                         />
                       ) : (
                         <div className="text-gray-500 italic p-4 border border-dashed border-gray-300 rounded-lg">
-                          {company?.description ? (
-                            <div 
-                              dangerouslySetInnerHTML={{ __html: company.description }}
-                              className="prose prose-sm max-w-none"
-                            />
-                          ) : (
-                            "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."
-                          )}
+                          "No organizational context available. Click 'Generate ISO 14001 Context' to create compliant content."
                         </div>
                       )}
                     </div>

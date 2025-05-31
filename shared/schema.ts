@@ -92,7 +92,9 @@ export const companies = pgTable("companies", {
   isDisabilityOwned: boolean("is_disability_owned").default(false),
   isSocialValueBusiness: boolean("is_social_value_business").default(false),
   isBCorpCertified: boolean("is_b_corp_certified").default(false),
-  isLivingWageEmployer: boolean("is_living_wage_employer").default(false)
+  isLivingWageEmployer: boolean("is_living_wage_employer").default(false),
+  // ISO 14001 organizational context
+  organizationalContext: text("organizational_context")
 });
 
 export const insertCompanySchema = createInsertSchema(companies).pick({
@@ -136,6 +138,7 @@ export const insertCompanySchema = createInsertSchema(companies).pick({
   isSocialValueBusiness: true,
   isBCorpCertified: true,
   isLivingWageEmployer: true,
+  organizationalContext: true,
 });
 
 // Document model

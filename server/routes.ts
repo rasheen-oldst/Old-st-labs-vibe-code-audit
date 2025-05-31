@@ -354,10 +354,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ message: "Company ID and context are required" });
       }
 
-      // For now, we'll store this in the company description or create a new field
-      // In a full implementation, you might want to create a separate table for ISO contexts
+      // Store the organizational context in the dedicated field
       const updatedCompany = await storage.updateCompany(companyId, {
-        description: context
+        organizationalContext: context
       });
 
       res.json({ 
