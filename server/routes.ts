@@ -4397,6 +4397,7 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
       }
 
       // Initialize xAI client
+      const { default: OpenAI } = await import("openai");
       const xaiClient = new OpenAI({ 
         baseURL: "https://api.x.ai/v1", 
         apiKey: process.env.XAI_API_KEY 
@@ -4407,12 +4408,12 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
         company: companyData?.name || "Unknown Company",
         industry: companyData?.industry || "Unknown",
         organizationType: companyData?.organizationType || "Unknown",
-        certifications: certifications?.map((cert: any) => ({
+        certifications: certifications?.map((cert) => ({
           type: cert.type,
           status: cert.status,
           expiryDate: cert.expiryDate
         })) || [],
-        insurances: insurances?.map((ins: any) => ({
+        insurances: insurances?.map((ins) => ({
           type: ins.type,
           status: ins.status,
           expiryDate: ins.expiryDate
@@ -4472,12 +4473,7 @@ Respond with only the recommendation, no explanation.`;
         return res.status(500).json({ message: "Failed to generate business suggestion" });
       }
 
-      // Track AI usage
-      try {
-        await storage.trackAiUsage(req.user!.id);
-      } catch (error) {
-        console.log("AI usage tracking temporarily disabled due to constraint issues");
-      }
+      // Note: AI usage tracking temporarily disabled to avoid constraint issues
 
       // Log activity
       await storage.createActivity({

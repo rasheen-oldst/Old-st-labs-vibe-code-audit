@@ -68,7 +68,7 @@ export function SuggestedActionsCard() {
   });
 
   // Check if user has used their free monthly suggestion
-  const hasUsedFreeSuggestion = aiUsage?.currentMonth?.count > 0;
+  const hasUsedFreeSuggestion = (aiUsage as any)?.currentMonth?.count > 0;
 
   // Auto-generate first suggestion when component loads
   useEffect(() => {
