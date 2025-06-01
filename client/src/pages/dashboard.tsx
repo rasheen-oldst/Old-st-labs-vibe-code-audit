@@ -326,18 +326,19 @@ export default function Dashboard() {
 
         {/* General Operations Tab */}
         <TabsContent value="general" className="mt-0">
-          {/* Top Row - Compliance Status, Suggested Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+          {/* Top Row - Compliance Status, Suggested Actions, AI Usage */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
             <ComplianceSummaryCard 
               certifications={certifications}
               insurances={insurances}
               isLoading={certificationsLoading || insurancesLoading}
             />
             <SuggestedActionsCard />
+            <AiUsageCard />
           </div>
 
           {/* Second Row - Sustainability Maturity Score, Supplier Demographics */}
-          <div className="grid grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
             <SustainabilityMaturityChart 
               company={company}
               businessDocuments={businessDocuments}
@@ -346,33 +347,13 @@ export default function Dashboard() {
             <SupplierDemographicsChart />
           </div>
 
-          {/* Action Items and Recent Activity */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            {/* Action Items */}
-            <div className="lg:col-span-2">
-              <ActionItems 
-                expiringDocuments={expiringDocuments}
-                pendingVendors={pendingVendors}
-                expiringInsurances={expiringInsurances}
-                isLoading={documentsLoading || vendorsLoading || insurancesLoading}
-                onOpenUploadModal={() => setIsUploadModalOpen(true)}
-                onOpenInviteModal={() => setIsInviteModalOpen(true)}
-              />
-            </div>
-
-            {/* Recent Activity */}
-            <div className="lg:col-span-1">
-              <RecentActivity 
-                activities={activities?.slice(0, 5)} 
-                isLoading={activitiesLoading}
-              />
-            </div>
-          </div>
-
-          {/* Document Topics Chart and AI Usage */}
+          {/* Third Row - Document Topics Chart and Recent Activity */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
             <DocumentTopicsChart />
-            <AiUsageCard />
+            <RecentActivity 
+              activities={activities?.slice(0, 5)} 
+              isLoading={activitiesLoading}
+            />
           </div>
 
           {/* Recent Documents */}

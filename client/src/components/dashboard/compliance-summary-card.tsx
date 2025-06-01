@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Shield, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Certification, Insurance } from "@shared/schema";
@@ -63,19 +64,35 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
     })
   ];
   
-  // Determine overall status
+  // Determine overall status and collect issues
   let statusIcon = <ShieldCheck className="h-5 w-5 text-green-500" />;
   let statusText = "All compliant";
   let statusClass = "text-green-700";
+  let statusBadgeClass = "bg-green-100 text-green-800";
+  
+  const issues = [];
   
   if (expired.length > 0) {
-    statusIcon = <ShieldAlert className="h-5 w-5 text-destructive" />;
+    statusIcon = <ShieldAlert className="h-5 w-5 text-red-500" />;
     statusText = "Compliance issues";
-    statusClass = "text-destructive";
+    statusClass = "text-red-700";
+    statusBadgeClass = "bg-red-100 text-red-800";
+    
+    expired.forEach(item => {
+      const itemType = 'type' in item ? 'certification' : 'insurance';
+      issues.push(`${item.type} expired`);
+    });
   } else if (expiringSoon.length > 0) {
     statusIcon = <Shield className="h-5 w-5 text-amber-500" />;
     statusText = "Attention needed";
     statusClass = "text-amber-700";
+    statusBadgeClass = "bg-amber-100 text-amber-800";
+    
+    expiringSoon.forEach(item => {
+      const itemType = 'type' in item ? 'certification' : 'insurance';
+      const daysUntilExpiry = Math.ceil((new Date(item.expiryDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      issues.push(`${item.type} expires in ${daysUntilExpiry} days`);
+    });
   }
   
   const totalItems = (certifications?.length || 0) + (insurances?.length || 0);
@@ -88,26 +105,34 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
             {statusIcon}
             Compliance Status
           </CardTitle>
+          <Badge className={statusBadgeClass}>
+            {expired.length > 0 ? "RED" : expiringSoon.length > 0 ? "AMBER" : "GREEN"}
+          </Badge>
         </div>
         <CardDescription className={statusClass}>
           {statusText}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Valid</span>
-            <span className="text-sm font-medium text-green-700">{valid.length} of {totalItems}</span>
+        {issues.length > 0 ? (
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-muted-foreground mb-2">Issues requiring attention:</p>
+            {issues.slice(0, 3).map((issue, index) => (
+              <div key={index} className="text-sm text-red-600">
+                • {issue}
+              </div>
+            ))}
+            {issues.length > 3 && (
+              <div className="text-sm text-muted-foreground">
+                + {issues.length - 3} more issues
+              </div>
+            )}
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Expiring Soon</span>
-            <span className="text-sm font-medium text-amber-700">{expiringSoon.length} of {totalItems}</span>
+        ) : (
+          <div className="text-sm text-green-600">
+            All compliance documents are up to date
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Expired</span>
-            <span className="text-sm font-medium text-destructive">{expired.length} of {totalItems}</span>
-          </div>
-        </div>
+        )}
       </CardContent>
     </Card>
   );
