@@ -326,15 +326,8 @@ export default function Dashboard() {
 
         {/* General Operations Tab */}
         <TabsContent value="general" className="mt-0">
-          {/* Top Row - Expiring Items, Compliance Status, Suggested Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <StatsCard
-              title="Expiring Items"
-              value={allExpiringItems.length}
-              icon="file-warning"
-              label="Within 30 days"
-              color="red"
-            />
+          {/* Top Row - Compliance Status, Suggested Actions */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
             <ComplianceSummaryCard 
               certifications={certifications}
               insurances={insurances}
@@ -343,14 +336,14 @@ export default function Dashboard() {
             <SuggestedActionsCard />
           </div>
 
-          {/* Supplier Demographics - Landscape at top */}
+          {/* Second Row - Sustainability Maturity Score, Supplier Demographics */}
           <div className="grid grid-cols-3 gap-4 mb-8">
-            <SupplierDemographicsChart />
             <SustainabilityMaturityChart 
               company={company}
               businessDocuments={businessDocuments}
               certifications={certifications}
             />
+            <SupplierDemographicsChart />
           </div>
 
           {/* Action Items and Recent Activity */}
