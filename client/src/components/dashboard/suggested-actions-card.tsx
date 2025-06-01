@@ -1,10 +1,24 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Clock, AlertTriangle, Plus, FileText, Users } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { Insurance, Certification, Contract, BusinessDocument } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { CheckCircle, Clock, AlertTriangle, Plus, FileText, Users, Sparkles, RefreshCw } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Insurance, Certification, Contract, BusinessDocument, Company, User } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
 
 export function SuggestedActionsCard() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [currentSuggestion, setCurrentSuggestion] = useState<string | null>(null);
+
+  const { data: company } = useQuery<Company>({
+    queryKey: [`/api/companies/${user?.companyId}`],
+    enabled: !!user?.companyId,
+  });
+
   const { data: insurances } = useQuery<Insurance[]>({
     queryKey: ["/api/insurances"],
   });
@@ -21,126 +35,123 @@ export function SuggestedActionsCard() {
     queryKey: ["/api/business-documents"],
   });
 
-  // Calculate suggested actions
-  const actions = [];
-
-  // Check for expiring items
-  const now = new Date();
-  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-  const expiringInsurances = insurances?.filter(insurance => {
-    const expiryDate = new Date(insurance.expiryDate);
-    return expiryDate <= thirtyDaysFromNow && expiryDate > now;
-  }) || [];
-
-  const expiringCertifications = certifications?.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    return expiryDate <= thirtyDaysFromNow && expiryDate > now;
-  }) || [];
-
-  if (expiringInsurances.length > 0) {
-    actions.push({
-      title: "Renew Insurance Policies",
-      description: `${expiringInsurances.length} insurance ${expiringInsurances.length === 1 ? 'policy expires' : 'policies expire'} soon`,
-      priority: "high",
-      icon: AlertTriangle,
-      action: "Review Insurance"
-    });
-  }
-
-  if (expiringCertifications.length > 0) {
-    actions.push({
-      title: "Renew Certifications",
-      description: `${expiringCertifications.length} ${expiringCertifications.length === 1 ? 'certification expires' : 'certifications expire'} soon`,
-      priority: "high",
-      icon: AlertTriangle,
-      action: "Review Certifications"
-    });
-  }
-
-  // Check for missing documents
-  const totalDocs = (businessDocuments?.length || 0) + (contracts?.length || 0);
-  if (totalDocs < 5) {
-    actions.push({
-      title: "Upload Key Documents",
-      description: "Add more business documents to improve compliance",
-      priority: "medium",
-      icon: FileText,
-      action: "Upload Documents"
-    });
-  }
-
-  // Check for supplier diversity
-  actions.push({
-    title: "Expand Supplier Network",
-    description: "Connect with diverse suppliers to strengthen your supply chain",
-    priority: "low",
-    icon: Users,
-    action: "Find Suppliers"
+  const { data: aiUsage } = useQuery({
+    queryKey: ["/api/ai-usage"],
   });
 
-  // Default action if no specific actions needed
-  if (actions.length === 0) {
-    actions.push({
-      title: "All Up to Date",
-      description: "Your compliance and documentation is current",
-      priority: "completed",
-      icon: CheckCircle,
-      action: "Well Done"
-    });
-  }
+  // Get AI suggestion mutation
+  const generateSuggestionMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/generate-business-suggestion", {
+        companyData: company,
+        insurances,
+        certifications,
+        contracts,
+        businessDocuments,
+      });
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      setCurrentSuggestion(data.suggestion);
+      // Invalidate AI usage to update counts
+      queryClient.invalidateQueries({
+        queryKey: ["/api/ai-usage"]
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Suggestion Generation Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-red-100 text-red-800 border-red-200";
-      case "medium": return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "low": return "bg-blue-100 text-blue-800 border-blue-200";
-      case "completed": return "bg-green-100 text-green-800 border-green-200";
-      default: return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
+  // Check if user has used their free monthly suggestion
+  const hasUsedFreeSuggestion = aiUsage?.currentMonth?.count > 0;
 
-  const getPriorityIcon = (priority: string) => {
-    switch (priority) {
-      case "high": return AlertTriangle;
-      case "medium": return Clock;
-      case "low": return Plus;
-      case "completed": return CheckCircle;
-      default: return FileText;
+  // Auto-generate first suggestion when component loads
+  useEffect(() => {
+    if (company && !hasUsedFreeSuggestion && !currentSuggestion && !generateSuggestionMutation.isPending) {
+      generateSuggestionMutation.mutate();
     }
+  }, [company, hasUsedFreeSuggestion, currentSuggestion, generateSuggestionMutation.isPending]);
+
+  const handleNewSuggestion = () => {
+    generateSuggestionMutation.mutate();
   };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-          <Clock className="h-5 w-5 text-blue-600" />
+          <Sparkles className="h-5 w-5 text-blue-600" />
           Suggested Next Actions
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {actions.slice(0, 3).map((action, index) => {
-          const IconComponent = action.icon;
-          return (
-            <div key={index} className="flex items-start gap-3 p-3 rounded-lg border bg-gray-50">
-              <IconComponent className={`h-5 w-5 mt-0.5 ${
-                action.priority === 'high' ? 'text-red-600' :
-                action.priority === 'medium' ? 'text-yellow-600' :
-                action.priority === 'completed' ? 'text-green-600' :
-                'text-blue-600'
-              }`} />
+        {generateSuggestionMutation.isPending ? (
+          <div className="flex items-center gap-3 p-3 rounded-lg border bg-gray-50">
+            <RefreshCw className="h-5 w-5 animate-spin text-blue-600" />
+            <div className="flex-1">
+              <p className="text-sm text-gray-600">Generating AI-powered business suggestion...</p>
+            </div>
+          </div>
+        ) : currentSuggestion ? (
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 p-3 rounded-lg border bg-blue-50 border-blue-200">
+              <Users className="h-5 w-5 mt-0.5 text-blue-600" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <h4 className="font-medium text-sm text-gray-900">{action.title}</h4>
-                  <Badge className={`text-xs ${getPriorityColor(action.priority)}`}>
-                    {action.priority}
+                  <h4 className="font-medium text-sm text-gray-900">AI Recommendation</h4>
+                  <Badge className="text-xs bg-blue-100 text-blue-800 border-blue-200">
+                    AI-Powered
                   </Badge>
                 </div>
-                <p className="text-xs text-gray-600">{action.description}</p>
+                <p className="text-xs text-gray-600">{currentSuggestion}</p>
               </div>
             </div>
-          );
-        })}
+            
+            <div className="flex justify-between items-center">
+              <p className="text-xs text-gray-500">
+                {!hasUsedFreeSuggestion ? "Free monthly suggestion" : `AI interactions used: ${aiUsage?.currentMonth?.count || 0}`}
+              </p>
+              <Button
+                onClick={handleNewSuggestion}
+                disabled={generateSuggestionMutation.isPending}
+                size="sm"
+                variant="outline"
+                className="text-xs"
+              >
+                {generateSuggestionMutation.isPending ? (
+                  <RefreshCw className="h-3 w-3 animate-spin mr-1" />
+                ) : (
+                  <RefreshCw className="h-3 w-3 mr-1" />
+                )}
+                New
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start gap-3 p-3 rounded-lg border bg-gray-50">
+            <Sparkles className="h-5 w-5 mt-0.5 text-gray-600" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <h4 className="font-medium text-sm text-gray-900">Get AI Suggestions</h4>
+              </div>
+              <p className="text-xs text-gray-600 mb-2">Get personalized recommendations to improve your business maturity</p>
+              <Button
+                onClick={handleNewSuggestion}
+                disabled={generateSuggestionMutation.isPending}
+                size="sm"
+                className="text-xs"
+              >
+                <Sparkles className="h-3 w-3 mr-1" />
+                Get Suggestion
+              </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

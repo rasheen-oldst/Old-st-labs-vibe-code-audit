@@ -4380,6 +4380,133 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
     }
   });
   
+  // AI-powered business suggestion endpoint
+  app.post("/api/generate-business-suggestion", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.sendStatus(401);
+    }
+
+    try {
+      const { companyData, insurances, certifications, contracts, businessDocuments } = req.body;
+
+      if (!process.env.XAI_API_KEY) {
+        return res.status(503).json({ 
+          message: "AI suggestion service not configured", 
+          error: "XAI API key required" 
+        });
+      }
+
+      // Initialize xAI client
+      const xaiClient = new OpenAI({ 
+        baseURL: "https://api.x.ai/v1", 
+        apiKey: process.env.XAI_API_KEY 
+      });
+
+      // Build context about the organization
+      const context = {
+        company: companyData?.name || "Unknown Company",
+        industry: companyData?.industry || "Unknown",
+        organizationType: companyData?.organizationType || "Unknown",
+        certifications: certifications?.map((cert: any) => ({
+          type: cert.type,
+          status: cert.status,
+          expiryDate: cert.expiryDate
+        })) || [],
+        insurances: insurances?.map((ins: any) => ({
+          type: ins.type,
+          status: ins.status,
+          expiryDate: ins.expiryDate
+        })) || [],
+        documentsCount: (businessDocuments?.length || 0) + (contracts?.length || 0),
+        businessDocuments: businessDocuments?.length || 0,
+        contracts: contracts?.length || 0
+      };
+
+      // Create comprehensive prompt for business improvement suggestions
+      const prompt = `You are a business maturity consultant analyzing an organization's operational readiness and providing actionable improvement recommendations.
+
+Organization Profile:
+- Company: ${context.company}
+- Industry: ${context.industry}
+- Type: ${context.organizationType}
+- Total Documents: ${context.documentsCount}
+- Business Policies: ${context.businessDocuments}
+- Contracts: ${context.contracts}
+
+Current Certifications (${context.certifications.length}):
+${context.certifications.map(cert => `- ${cert.type}: ${cert.status}`).join('\n')}
+
+Current Insurance Policies (${context.insurances.length}):
+${context.insurances.map(ins => `- ${ins.type}: ${ins.status}`).join('\n')}
+
+Based on this organizational profile, provide ONE specific, actionable recommendation to improve business maturity, operational resilience, or competitive advantage. Focus on practical next steps that would move this organization forward.
+
+Requirements:
+- Maximum 15 words
+- Be specific and actionable
+- Consider industry best practices
+- Focus on immediate next steps
+- Avoid generic advice
+
+Respond with only the recommendation, no explanation.`;
+
+      const completion = await xaiClient.chat.completions.create({
+        model: "grok-2-1212",
+        messages: [
+          {
+            role: "system",
+            content: "You are a business maturity consultant providing specific, actionable recommendations for organizational improvement. Keep suggestions concise and practical."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        temperature: 0.7,
+        max_tokens: 50
+      });
+
+      const suggestion = completion.choices[0].message.content?.trim();
+
+      if (!suggestion) {
+        return res.status(500).json({ message: "Failed to generate business suggestion" });
+      }
+
+      // Track AI usage
+      try {
+        await storage.trackAiUsage(req.user!.id);
+      } catch (error) {
+        console.log("AI usage tracking temporarily disabled due to constraint issues");
+      }
+
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "generated",
+        details: "Generated AI-powered business suggestion",
+        entityType: "user",
+        entityId: req.user!.id
+      });
+
+      res.json({ suggestion });
+
+    } catch (error) {
+      console.error("Error generating business suggestion:", error);
+      
+      if (error instanceof Error && error.message.includes("API key")) {
+        res.status(503).json({ 
+          message: "AI suggestion service authentication error", 
+          error: "Please check XAI API configuration" 
+        });
+      } else {
+        res.status(500).json({ 
+          message: "Failed to generate business suggestion", 
+          error: "Internal server error" 
+        });
+      }
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
