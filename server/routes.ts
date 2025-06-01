@@ -373,6 +373,55 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // AI Usage tracking endpoint
+  app.get("/api/ai-usage", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const companyId = req.user.companyId;
+      if (!companyId) {
+        return res.status(400).json({ message: "Company not found" });
+      }
+
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+
+      // Get current month usage
+      const currentUsage = await storage.getAiUsage(companyId, currentYear, currentMonth);
+      
+      // Get company info to check subscription status
+      const company = await storage.getCompany(companyId);
+      const hasSubscription = !!company?.stripeSubscriptionId;
+      
+      const freeLimit = 10;
+      const usedCount = currentUsage?.requestCount || 0;
+      const remainingCount = hasSubscription ? "unlimited" : Math.max(0, freeLimit - usedCount);
+
+      res.json({
+        currentMonth: {
+          count: usedCount,
+          year: currentYear,
+          month: currentMonth
+        },
+        limits: {
+          freeLimit: freeLimit,
+          remaining: remainingCount,
+          hasSubscription: hasSubscription
+        }
+      });
+
+    } catch (error) {
+      console.error('Error getting AI usage:', error);
+      res.status(500).json({ 
+        message: "Failed to get AI usage",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Setup carbon emissions routes
   setupCarbonEmissionsRoutes(app, db);
   
