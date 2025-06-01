@@ -374,6 +374,16 @@ export default function Dashboard() {
             />
           </div>
 
+          {/* Analytics Dashboard */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <SustainabilityMaturityChart 
+              company={company}
+              businessDocuments={businessDocuments}
+              certifications={certifications}
+            />
+            <SupplierDemographicsChart />
+          </div>
+
           {/* Action Items and Recent Activity */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             {/* Action Items */}

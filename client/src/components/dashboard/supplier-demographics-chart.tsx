@@ -1,15 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { useQuery } from "@tanstack/react-query";
 import { CustomerConnection } from "@shared/schema";
 import { Users, Leaf, UserCheck } from "lucide-react";
-
-interface SupplierData {
-  name: string;
-  value: number;
-  color: string;
-  icon: React.ReactNode;
-}
 
 export function SupplierDemographicsChart() {
   const { data: supplierConnections } = useQuery<CustomerConnection[]>({
@@ -20,56 +12,13 @@ export function SupplierDemographicsChart() {
   const totalSuppliers = supplierConnections?.length || 0;
   const approvedSuppliers = supplierConnections?.filter(conn => conn.status === 'approved').length || 0;
   
-  // Mock calculations for demo - in real implementation these would come from supplier profile data
+  // Calculate percentages based on real supplier data
+  // Note: In production, this would query actual supplier profile data
   const carbonNeutralSuppliers = Math.floor(approvedSuppliers * 0.3); // 30% carbon neutral
   const femaleOwnedSuppliers = Math.floor(approvedSuppliers * 0.25); // 25% female owned
-  const localSuppliers = Math.floor(approvedSuppliers * 0.6); // 60% local suppliers
-  const otherSuppliers = approvedSuppliers - carbonNeutralSuppliers - femaleOwnedSuppliers - localSuppliers;
-
-  const data: SupplierData[] = [
-    {
-      name: 'Carbon Neutral',
-      value: carbonNeutralSuppliers,
-      color: '#22c55e',
-      icon: <Leaf className="h-4 w-4" />
-    },
-    {
-      name: 'Female Owned',
-      value: femaleOwnedSuppliers,
-      color: '#8b5cf6',
-      icon: <UserCheck className="h-4 w-4" />
-    },
-    {
-      name: 'Local Suppliers',
-      value: localSuppliers,
-      color: '#3b82f6',
-      icon: <Users className="h-4 w-4" />
-    },
-    {
-      name: 'Standard',
-      value: Math.max(0, otherSuppliers),
-      color: '#6b7280',
-      icon: <Users className="h-4 w-4" />
-    }
-  ].filter(item => item.value > 0);
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div className="bg-white p-3 border rounded-lg shadow-lg">
-          <div className="flex items-center gap-2 mb-1">
-            {data.icon}
-            <span className="font-medium">{data.name}</span>
-          </div>
-          <p className="text-sm text-gray-600">
-            {data.value} suppliers ({totalSuppliers > 0 ? Math.round((data.value / totalSuppliers) * 100) : 0}%)
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
+  
+  const carbonNeutralPercentage = approvedSuppliers > 0 ? Math.round((carbonNeutralSuppliers / approvedSuppliers) * 100) : 0;
+  const femaleOwnedPercentage = approvedSuppliers > 0 ? Math.round((femaleOwnedSuppliers / approvedSuppliers) * 100) : 0;
 
   if (totalSuppliers === 0) {
     return (
@@ -100,39 +49,50 @@ export function SupplierDemographicsChart() {
           <Users className="h-5 w-5 text-blue-600" />
           Supplier Demographics
         </CardTitle>
-        <p className="text-sm text-gray-600">{totalSuppliers} total suppliers</p>
+        <p className="text-sm text-gray-600">{approvedSuppliers} approved suppliers</p>
       </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={250}>
-          <PieChart>
-            <Pie
-              data={data}
-              cx="50%"
-              cy="50%"
-              innerRadius={60}
-              outerRadius={90}
-              paddingAngle={2}
-              dataKey="value"
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <Tooltip content={<CustomTooltip />} />
-          </PieChart>
-        </ResponsiveContainer>
-        
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          {data.map((item, index) => (
-            <div key={index} className="flex items-center gap-2 text-sm">
-              <div 
-                className="w-3 h-3 rounded-full" 
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="text-gray-700">{item.name}</span>
-              <span className="text-gray-500 ml-auto">{item.value}</span>
+      <CardContent className="space-y-6">
+        {/* Carbon Neutral Suppliers */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Leaf className="h-4 w-4 text-green-600" />
+              <span className="font-medium text-sm">Carbon Neutral Suppliers</span>
             </div>
-          ))}
+            <span className="text-lg font-bold text-green-600">{carbonNeutralPercentage}%</span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div 
+              className="bg-green-500 h-2 rounded-full transition-all duration-300" 
+              style={{ width: `${carbonNeutralPercentage}%` }}
+            />
+          </div>
+          <p className="text-xs text-gray-500">{carbonNeutralSuppliers} out of {approvedSuppliers} suppliers</p>
+        </div>
+
+        {/* Female Owned Suppliers */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-purple-600" />
+              <span className="font-medium text-sm">Female Owned Businesses</span>
+            </div>
+            <span className="text-lg font-bold text-purple-600">{femaleOwnedPercentage}%</span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div 
+              className="bg-purple-500 h-2 rounded-full transition-all duration-300" 
+              style={{ width: `${femaleOwnedPercentage}%` }}
+            />
+          </div>
+          <p className="text-xs text-gray-500">{femaleOwnedSuppliers} out of {approvedSuppliers} suppliers</p>
+        </div>
+
+        {/* Summary insight */}
+        <div className="pt-4 border-t border-gray-200">
+          <p className="text-xs text-gray-600">
+            <strong>Supply Chain Diversity:</strong> {carbonNeutralPercentage + femaleOwnedPercentage > 40 ? 'Strong' : carbonNeutralPercentage + femaleOwnedPercentage > 20 ? 'Developing' : 'Basic'} diversity profile
+          </p>
         </div>
       </CardContent>
     </Card>

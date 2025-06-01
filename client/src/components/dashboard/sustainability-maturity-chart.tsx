@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
-import { Company, BusinessDocument, Certification, CarbonEmissions } from "@shared/schema";
+import { Company, BusinessDocument, Certification, CarbonEmissions, Risk } from "@shared/schema";
 import { Leaf, TrendingUp, Award, FileText } from "lucide-react";
 
 interface MaturityScore {
@@ -30,12 +30,16 @@ export function SustainabilityMaturityChart() {
     queryKey: ["/api/carbon-emissions"],
   });
 
-  // Calculate maturity scores based on real data
+  const { data: risks } = useQuery<Risk[]>({
+    queryKey: ["/api/risks"],
+  });
+
+  // Calculate maturity scores based on real data with updated criteria
   const calculateMaturityScores = (): MaturityScore[] => {
     const scores: MaturityScore[] = [];
 
-    // 1. Policy Framework Score (based on business documents)
-    const sustainabilityDocs = businessDocuments?.filter(doc => 
+    // 1. Environmental Policy Score (10/10 if at least one active environmental policy)
+    const environmentalPolicies = businessDocuments?.filter(doc => 
       doc.status === 'Published' && 
       (doc.type === 'Policy' || doc.type === 'Strategy') &&
       (doc.title?.toLowerCase().includes('environment') || 
@@ -43,61 +47,52 @@ export function SustainabilityMaturityChart() {
        doc.content?.toLowerCase().includes('environmental'))
     ) || [];
     
-    const policyScore = Math.min(10, sustainabilityDocs.length * 3);
+    const policyScore = environmentalPolicies.length > 0 ? 10 : 0;
     scores.push({
-      category: 'Policy Framework',
+      category: 'Environmental Policy',
       score: policyScore,
       maxScore: 10,
-      description: `${sustainabilityDocs.length} published sustainability policies`,
+      description: environmentalPolicies.length > 0 ? 'Active environmental policy in place' : 'No environmental policies published',
       icon: <FileText className="h-4 w-4" />,
       color: '#3b82f6'
     });
 
-    // 2. Certification Score (based on environmental certifications)
-    const envCertifications = certifications?.filter(cert => 
-      cert.status === 'current' && 
-      (cert.type.includes('14001') || cert.type.includes('50001') || cert.type.includes('Carbon'))
+    // 2. Environmental Risk Assessment (2 points per environmental risk, max 10)
+    const environmentalRisks = risks?.filter(risk => 
+      risk.category === 'environmental'
     ) || [];
     
-    const certificationScore = Math.min(10, envCertifications.length * 4);
+    const riskScore = Math.min(10, environmentalRisks.length * 2);
     scores.push({
-      category: 'Certifications',
-      score: certificationScore,
+      category: 'Environmental Risks',
+      score: riskScore,
       maxScore: 10,
-      description: `${envCertifications.length} current environmental certifications`,
+      description: `${environmentalRisks.length} environmental risks identified`,
       icon: <Award className="h-4 w-4" />,
       color: '#10b981'
     });
 
-    // 3. Carbon Management Score (based on carbon data and carbon neutral status)
-    let carbonScore = 0;
-    if (carbonEmissions && carbonEmissions.length > 0) {
-      carbonScore += 4; // Has carbon data
-    }
-    if (company?.isCarbonNeutral) {
-      carbonScore += 6; // Is carbon neutral
-    }
-    if (company?.organizationalContext && company.organizationalContext.length > 100) {
-      carbonScore += 2; // Has environmental context
-    }
+    // 3. Carbon Emissions Tracking (10/10 if 5+ months of data)
+    const carbonMonths = carbonEmissions?.length || 0;
+    const carbonScore = carbonMonths >= 5 ? 10 : Math.min(10, carbonMonths * 2);
     
     scores.push({
-      category: 'Carbon Management',
-      score: Math.min(10, carbonScore),
+      category: 'Carbon Tracking',
+      score: carbonScore,
       maxScore: 10,
-      description: company?.isCarbonNeutral ? 'Carbon neutral organization' : 'Carbon management in progress',
+      description: carbonMonths >= 5 ? 'Comprehensive carbon tracking' : `${carbonMonths} months of carbon data`,
       icon: <Leaf className="h-4 w-4" />,
       color: '#22c55e'
     });
 
-    // 4. Organizational Context Score (based on ISO 14001 context)
-    const contextLength = company?.organizationalContext?.length || 0;
-    const contextScore = contextLength > 0 ? Math.min(10, Math.floor(contextLength / 200) + 3) : 0;
+    // 4. AI-Generated Environmental Context (10/10 if context generated with AI)
+    const hasContext = company?.organizationalContext && company.organizationalContext.length > 500;
+    const contextScore = hasContext ? 10 : 0;
     scores.push({
       category: 'Environmental Context',
       score: contextScore,
       maxScore: 10,
-      description: contextLength > 0 ? 'Environmental management system defined' : 'No environmental context defined',
+      description: hasContext ? 'AI-generated environmental context' : 'No environmental context defined',
       icon: <TrendingUp className="h-4 w-4" />,
       color: '#8b5cf6'
     });
