@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { useQuery } from "@tanstack/react-query";
-import { CustomerConnection } from "@shared/schema";
+import { CustomerConnection, Company } from "@shared/schema";
 import { Users, Leaf, UserCheck } from "lucide-react";
 
 export function SupplierDemographicsChart() {
@@ -8,17 +9,61 @@ export function SupplierDemographicsChart() {
     queryKey: ["/api/customer-connections/as-customer"],
   });
 
+  // Fetch company data for approved suppliers to get real statistics
+  const { data: companies } = useQuery<Company[]>({
+    queryKey: ["/api/companies"],
+  });
+
   // Calculate demographics from real supplier data
   const totalSuppliers = supplierConnections?.length || 0;
-  const approvedSuppliers = supplierConnections?.filter(conn => conn.status === 'approved').length || 0;
+  const approvedSuppliers = supplierConnections?.filter(conn => conn.status === 'approved') || [];
   
-  // Calculate percentages based on real supplier data
-  // Note: In production, this would query actual supplier profile data
-  const carbonNeutralSuppliers = Math.floor(approvedSuppliers * 0.3); // 30% carbon neutral
-  const femaleOwnedSuppliers = Math.floor(approvedSuppliers * 0.25); // 25% female owned
+  // Get real supplier company data
+  const supplierCompanyIds = approvedSuppliers.map(conn => conn.supplierCompanyId);
+  const supplierCompanies = companies?.filter(company => 
+    supplierCompanyIds.includes(company.id)
+  ) || [];
+
+  // Calculate real carbon neutral and female-owned suppliers
+  const carbonNeutralSuppliers = supplierCompanies.filter(company => 
+    company.isCarbonNeutral === true
+  ).length;
   
-  const carbonNeutralPercentage = approvedSuppliers > 0 ? Math.round((carbonNeutralSuppliers / approvedSuppliers) * 100) : 0;
-  const femaleOwnedPercentage = approvedSuppliers > 0 ? Math.round((femaleOwnedSuppliers / approvedSuppliers) * 100) : 0;
+  const femaleOwnedSuppliers = supplierCompanies.filter(company => 
+    company.isFemaleOwned === true
+  ).length;
+  
+  const carbonNeutralPercentage = approvedSuppliers.length > 0 ? Math.round((carbonNeutralSuppliers / approvedSuppliers.length) * 100) : 0;
+  const femaleOwnedPercentage = approvedSuppliers.length > 0 ? Math.round((femaleOwnedSuppliers / approvedSuppliers.length) * 100) : 0;
+
+  // Data for carbon neutral donut chart
+  const carbonNeutralData = [
+    { name: 'Carbon Neutral', value: carbonNeutralSuppliers, color: '#22c55e' },
+    { name: 'Standard', value: approvedSuppliers.length - carbonNeutralSuppliers, color: '#e5e7eb' }
+  ].filter(item => item.value > 0);
+
+  // Data for female-owned donut chart
+  const femaleOwnedData = [
+    { name: 'Female Owned', value: femaleOwnedSuppliers, color: '#8b5cf6' },
+    { name: 'Standard', value: approvedSuppliers.length - femaleOwnedSuppliers, color: '#e5e7eb' }
+  ].filter(item => item.value > 0);
+
+  const CustomTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      return (
+        <div className="bg-white p-3 border rounded-lg shadow-lg">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-medium">{data.name}</span>
+          </div>
+          <p className="text-sm text-gray-600">
+            {data.value} suppliers ({approvedSuppliers.length > 0 ? Math.round((data.value / approvedSuppliers.length) * 100) : 0}%)
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   if (totalSuppliers === 0) {
     return (
@@ -49,10 +94,10 @@ export function SupplierDemographicsChart() {
           <Users className="h-5 w-5 text-blue-600" />
           Supplier Demographics
         </CardTitle>
-        <p className="text-sm text-gray-600">{approvedSuppliers} approved suppliers</p>
+        <p className="text-sm text-gray-600">{approvedSuppliers.length} approved suppliers</p>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Carbon Neutral Suppliers */}
+        {/* Carbon Neutral Suppliers Donut Chart */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -61,16 +106,35 @@ export function SupplierDemographicsChart() {
             </div>
             <span className="text-lg font-bold text-green-600">{carbonNeutralPercentage}%</span>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div 
-              className="bg-green-500 h-2 rounded-full transition-all duration-300" 
-              style={{ width: `${carbonNeutralPercentage}%` }}
-            />
+          
+          <div className="flex items-center gap-4">
+            <div className="w-24 h-24">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={30}
+                    outerRadius={40}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {(carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
+                      <Cell key={`carbon-cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex-1">
+              <p className="text-xs text-gray-500">{carbonNeutralSuppliers} out of {approvedSuppliers.length} suppliers</p>
+            </div>
           </div>
-          <p className="text-xs text-gray-500">{carbonNeutralSuppliers} out of {approvedSuppliers} suppliers</p>
         </div>
 
-        {/* Female Owned Suppliers */}
+        {/* Female Owned Suppliers Donut Chart */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -79,13 +143,32 @@ export function SupplierDemographicsChart() {
             </div>
             <span className="text-lg font-bold text-purple-600">{femaleOwnedPercentage}%</span>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div 
-              className="bg-purple-500 h-2 rounded-full transition-all duration-300" 
-              style={{ width: `${femaleOwnedPercentage}%` }}
-            />
+          
+          <div className="flex items-center gap-4">
+            <div className="w-24 h-24">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={30}
+                    outerRadius={40}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {(femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
+                      <Cell key={`female-cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex-1">
+              <p className="text-xs text-gray-500">{femaleOwnedSuppliers} out of {approvedSuppliers.length} suppliers</p>
+            </div>
           </div>
-          <p className="text-xs text-gray-500">{femaleOwnedSuppliers} out of {approvedSuppliers} suppliers</p>
         </div>
 
         {/* Summary insight */}
