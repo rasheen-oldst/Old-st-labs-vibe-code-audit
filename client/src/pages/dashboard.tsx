@@ -613,37 +613,7 @@ export default function Dashboard() {
                 {/* Carbon Emissions Tracking Section */}
                 <CarbonEmissionsPanel />
 
-                {/* Enhanced Analytics Dashboard */}
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3 flex items-center">
-                      Business Analytics Dashboard
-                      <HelpTip content={helpTipContent.sustainabilityAnalytics} />
-                    </h3>
-                    <p className="text-neutral-700 mb-6">
-                      Monitor your organization's performance with intelligent insights.
-                    </p>
-                  </div>
 
-                  {/* AI Usage and Control Centre Summary */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                    <div className="lg:col-span-1">
-                      <AiUsageCard />
-                    </div>
-                    <div className="lg:col-span-1">
-                      <ComplianceSummaryCard />
-                    </div>
-                    <div className="lg:col-span-1">
-                      <RecentDocumentsCard />
-                    </div>
-                  </div>
-
-                  {/* Visual Analytics */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <SupplierDemographicsChart />
-                    <SustainabilityMaturityChart />
-                  </div>
-                </div>
               </>
             )}
           </div>
