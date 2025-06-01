@@ -88,7 +88,7 @@ export function SupplierDemographicsChart() {
   }
 
   return (
-    <Card className="col-span-2">
+    <Card>
       <CardHeader>
         <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <Users className="h-5 w-5 text-blue-600" />
@@ -96,7 +96,7 @@ export function SupplierDemographicsChart() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-8">
+        <div className="space-y-6">
           {/* Female Owned Suppliers Donut Chart */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
