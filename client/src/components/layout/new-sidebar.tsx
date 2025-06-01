@@ -24,7 +24,6 @@ import {
   Leaf,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { AiUsageTracker } from "@/components/ai-usage-tracker";
 
 type NavItem = {
   path: string;
@@ -201,11 +200,6 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
             ))}
           </ul>
         </nav>
-
-        {/* AI Usage Tracker */}
-        <div className="p-4">
-          <AiUsageTracker />
-        </div>
 
         <div className="p-4 border-t border-neutral-200">
           <div className="flex items-center mb-4">

@@ -18,6 +18,8 @@ import AiUsageCard from "@/components/dashboard/ai-usage-card";
 import ComplianceSummaryCard from "@/components/dashboard/compliance-summary-card";
 import RecentDocumentsCard from "@/components/dashboard/recent-documents-card";
 import CarbonEmissionsPanel from "@/components/dashboard/carbon-emissions-panel";
+import { SupplierDemographicsChart } from "@/components/dashboard/supplier-demographics-chart";
+import { SustainabilityMaturityChart } from "@/components/dashboard/sustainability-maturity-chart";
 import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 

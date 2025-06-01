@@ -406,11 +406,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
           year: currentYear,
           month: currentMonth
         },
-        limits: {
-          freeLimit: freeLimit,
-          remaining: remainingCount,
-          hasSubscription: hasSubscription
-        }
+        isLimitReached: !hasSubscription && usedCount >= freeLimit,
+        isPremium: hasSubscription,
+        freeLimit: freeLimit
       });
 
     } catch (error) {
