@@ -603,74 +603,35 @@ export default function Dashboard() {
                 {/* Carbon Emissions Tracking Section */}
                 <CarbonEmissionsPanel />
 
-                {/* Sustainability Analytics */}
-                <div className="bg-white rounded-lg border border-neutral-200 shadow-sm p-6">
-                  <h3 className="text-lg font-semibold mb-3 flex items-center">
-                    Sustainability Analytics
-                    <HelpTip content={helpTipContent.sustainabilityAnalytics} />
-                  </h3>
-                  <p className="text-neutral-700 mb-4">
-                    Analyze the sustainability performance of your organisation.
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <h4 className="text-md font-medium mb-2">Carbon Neutral Suppliers</h4>
-                      <div className="border rounded-lg p-4 flex items-center justify-center" style={{ height: "200px", padding: "20px" }}>
-                        {approvedSuppliers.length > 0 ? (
-                          <div className="w-full h-full flex flex-col items-center justify-center">
-                            <div className="relative flex justify-center mb-4">
-                              {/* Donut chart background circle (100%) */}
-                              <div className="absolute w-36 h-36 rounded-full border-12 border-gray-100"></div>
-                              {/* Donut chart fill (50%) */}
-                              <div className="w-36 h-36 rounded-full" style={{ 
-                                backgroundImage: "conic-gradient(#10b981 0% 50%, transparent 50% 100%)",
-                                mask: "radial-gradient(transparent 40%, white 41%)",
-                                WebkitMask: "radial-gradient(transparent 40%, white 41%)"
-                              }}></div>
-                              {/* Center data display */}
-                              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-2xl font-bold text-green-600">50%</span>
-                                <span className="text-sm text-gray-500">1 of 2</span>
-                              </div>
-                            </div>
-                            <p className="text-center text-sm text-neutral-500 mt-3">
-                              1 out of {approvedSuppliers.length} suppliers
-                            </p>
-                          </div>
-                        ) : (
-                          <p className="text-center text-neutral-500">No supplier data available</p>
-                        )}
-                      </div>
+                {/* Enhanced Analytics Dashboard */}
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-lg font-semibold mb-3 flex items-center">
+                      Business Analytics Dashboard
+                      <HelpTip content={helpTipContent.sustainabilityAnalytics} />
+                    </h3>
+                    <p className="text-neutral-700 mb-6">
+                      Monitor your organization's performance with intelligent insights.
+                    </p>
+                  </div>
+
+                  {/* AI Usage and Control Centre Summary */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div className="lg:col-span-1">
+                      <AiUsageCard />
                     </div>
-                    <div>
-                      <h4 className="text-md font-medium mb-2">ISO 14001 Certified Suppliers</h4>
-                      <div className="border rounded-lg p-4 flex items-center justify-center" style={{ height: "200px", padding: "20px" }}>
-                        {approvedSuppliers.length > 0 ? (
-                          <div className="w-full h-full flex flex-col items-center justify-center">
-                            <div className="relative flex justify-center mb-4">
-                              {/* Donut chart background circle (100%) */}
-                              <div className="absolute w-36 h-36 rounded-full border-12 border-gray-100"></div>
-                              {/* Donut chart fill (50%) */}
-                              <div className="w-36 h-36 rounded-full" style={{ 
-                                backgroundImage: "conic-gradient(#3b82f6 0% 50%, transparent 50% 100%)",
-                                mask: "radial-gradient(transparent 40%, white 41%)",
-                                WebkitMask: "radial-gradient(transparent 40%, white 41%)"
-                              }}></div>
-                              {/* Center data display */}
-                              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-2xl font-bold text-blue-600">50%</span>
-                                <span className="text-sm text-gray-500">1 of 2</span>
-                              </div>
-                            </div>
-                            <p className="text-center text-sm text-neutral-500 mt-3">
-                              1 out of {approvedSuppliers.length} suppliers
-                            </p>
-                          </div>
-                        ) : (
-                          <p className="text-center text-neutral-500">No supplier data available</p>
-                        )}
-                      </div>
+                    <div className="lg:col-span-1">
+                      <ComplianceSummaryCard />
                     </div>
+                    <div className="lg:col-span-1">
+                      <RecentDocumentsCard />
+                    </div>
+                  </div>
+
+                  {/* Visual Analytics */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <SupplierDemographicsChart />
+                    <SustainabilityMaturityChart />
                   </div>
                 </div>
               </>
