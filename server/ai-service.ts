@@ -31,8 +31,14 @@ export async function generateAIResponse(
       throw new Error("API key missing");
     }
     
+    // Check usage limits before processing the request
+    const canProceed = await checkUsageLimit(companyId);
+    if (!canProceed) {
+      throw new Error("Monthly AI interaction limit reached. Please upgrade to a premium subscription for unlimited access.");
+    }
+
     // Increment the usage counter for this company
-    // await incrementRequestCounter(companyId); // Temporarily disabled to fix constraint issues
+    await incrementRequestCounter(companyId);
 
     // Get company context information for better responses
     const companyContext = await getCompanyContext(companyId);
@@ -328,6 +334,50 @@ export async function deleteMessage(messageId: number, userId: number) {
   } catch (error) {
     console.error("Error deleting message:", error);
     return false;
+  }
+}
+
+/**
+ * Check if a company has reached their monthly AI usage limit
+ * Free accounts are limited to 10 interactions per month
+ * Premium subscribers have unlimited access
+ */
+async function checkUsageLimit(companyId: number): Promise<boolean> {
+  try {
+    // Get company information to check subscription status
+    const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
+    
+    // If company has an active subscription, allow unlimited usage
+    if (company?.stripeSubscriptionId) {
+      return true;
+    }
+    
+    // For free accounts, check the monthly usage limit
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    
+    const [usageRecord] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, currentYear),
+          eq(aiChatUsage.month, currentMonth)
+        )
+      );
+    
+    const currentUsage = usageRecord?.requestCount || 0;
+    const freeLimit = 10;
+    
+    console.log(`Usage check for company ${companyId}: ${currentUsage}/${freeLimit} interactions used this month`);
+    
+    return currentUsage < freeLimit;
+  } catch (error) {
+    console.error("Error checking usage limit:", error);
+    // In case of error, allow the request but log the issue
+    return true;
   }
 }
 

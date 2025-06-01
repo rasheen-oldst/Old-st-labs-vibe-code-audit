@@ -94,7 +94,10 @@ export const companies = pgTable("companies", {
   isBCorpCertified: boolean("is_b_corp_certified").default(false),
   isLivingWageEmployer: boolean("is_living_wage_employer").default(false),
   // ISO 14001 organizational context
-  organizationalContext: text("organizational_context")
+  organizationalContext: text("organizational_context"),
+  // Stripe subscription fields
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id")
 });
 
 export const insertCompanySchema = createInsertSchema(companies).pick({

@@ -183,6 +183,14 @@ export interface IStorage {
   updateRisk(riskId: string, risk: Partial<InsertRisk>): Promise<Risk | undefined>;
   deleteRisk(riskId: string): Promise<boolean>;
   
+  // Subscription methods
+  updateStripeCustomerId(companyId: number, customerId: string): Promise<Company | undefined>;
+  updateUserStripeInfo(companyId: number, data: { customerId: string; subscriptionId: string }): Promise<Company | undefined>;
+  
+  // AI Usage tracking methods
+  getAiUsage(companyId: number, year: number, month: number): Promise<AiChatUsage | undefined>;
+  createOrUpdateAiUsage(usage: InsertAiChatUsage): Promise<AiChatUsage>;
+  
   // Session store
   sessionStore: any; // Using any for session store type
 }
@@ -2856,6 +2864,72 @@ export class DatabaseStorage implements IStorage {
       .returning({ deletedId: risks.riskId });
     
     return result.length > 0;
+  }
+
+  // Subscription methods
+  async updateStripeCustomerId(companyId: number, customerId: string): Promise<Company | undefined> {
+    const [company] = await db
+      .update(companies)
+      .set({ stripeCustomerId: customerId })
+      .where(eq(companies.id, companyId))
+      .returning();
+    return company || undefined;
+  }
+
+  async updateUserStripeInfo(companyId: number, data: { customerId: string; subscriptionId: string }): Promise<Company | undefined> {
+    const [company] = await db
+      .update(companies)
+      .set({ 
+        stripeCustomerId: data.customerId,
+        stripeSubscriptionId: data.subscriptionId 
+      })
+      .where(eq(companies.id, companyId))
+      .returning();
+    return company || undefined;
+  }
+
+  // AI Usage tracking methods
+  async getAiUsage(companyId: number, year: number, month: number): Promise<AiChatUsage | undefined> {
+    const [usage] = await db
+      .select()
+      .from(aiChatUsage)
+      .where(
+        and(
+          eq(aiChatUsage.companyId, companyId),
+          eq(aiChatUsage.year, year),
+          eq(aiChatUsage.month, month)
+        )
+      );
+    return usage || undefined;
+  }
+
+  async createOrUpdateAiUsage(usage: InsertAiChatUsage): Promise<AiChatUsage> {
+    // Try to find existing record
+    const existing = await this.getAiUsage(usage.companyId, usage.year, usage.month);
+    
+    if (existing) {
+      // Update existing record
+      const [updated] = await db
+        .update(aiChatUsage)
+        .set({ 
+          requestCount: existing.requestCount + 1,
+          lastUpdated: new Date()
+        })
+        .where(eq(aiChatUsage.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new record
+      const [created] = await db
+        .insert(aiChatUsage)
+        .values({
+          ...usage,
+          requestCount: 1,
+          lastUpdated: new Date()
+        })
+        .returning();
+      return created;
+    }
   }
 }
 
