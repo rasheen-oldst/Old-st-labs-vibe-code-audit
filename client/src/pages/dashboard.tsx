@@ -20,6 +20,8 @@ import RecentDocumentsCard from "@/components/dashboard/recent-documents-card";
 import CarbonEmissionsPanel from "@/components/dashboard/carbon-emissions-panel";
 import { SupplierDemographicsChart } from "@/components/dashboard/supplier-demographics-chart";
 import { SustainabilityMaturityChart } from "@/components/dashboard/sustainability-maturity-chart";
+import { SuggestedActionsCard } from "@/components/dashboard/suggested-actions-card";
+import { DocumentTopicsChart } from "@/components/dashboard/document-topics-chart";
 import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 
@@ -324,64 +326,31 @@ export default function Dashboard() {
 
         {/* General Operations Tab */}
         <TabsContent value="general" className="mt-0">
-          {/* Quick Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {documentsLoading || vendorsLoading || connectionsLoading || supplierConnectionsLoading ? (
-              <>
-                <Skeleton className="h-32 w-full" />
-                <Skeleton className="h-32 w-full" />
-                <Skeleton className="h-32 w-full" />
-                <Skeleton className="h-32 w-full" />
-              </>
-            ) : (
-              <>
-                <StatsCard
-                  title="Suppliers"
-                  value={approvedSuppliers.length}
-                  icon="team"
-                  color="primary"
-                />
-                <StatsCard
-                  title="Customers"
-                  value={approvedCustomers.length}
-                  icon="building"
-                  color="blue"
-                />
-                <StatsCard
-                  title="Expiring Items"
-                  value={allExpiringItems.length}
-                  icon="file-warning"
-                  label="Within 30 days"
-                  color="red"
-                />
-                <StatsCard
-                  title="Total Documents"
-                  value={totalDocumentsCount}
-                  icon="file-list"
-                  color="blue"
-                />
-              </>
-            )}
-          </div>
-
-          {/* AI Usage and Compliance Summary */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-            <AiUsageCard />
+          {/* Top Row - Expiring Items, Compliance Status, Suggested Actions */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <StatsCard
+              title="Expiring Items"
+              value={allExpiringItems.length}
+              icon="file-warning"
+              label="Within 30 days"
+              color="red"
+            />
             <ComplianceSummaryCard 
               certifications={certifications}
               insurances={insurances}
               isLoading={certificationsLoading || insurancesLoading}
             />
+            <SuggestedActionsCard />
           </div>
 
-          {/* Analytics Dashboard */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          {/* Supplier Demographics - Landscape at top */}
+          <div className="grid grid-cols-3 gap-4 mb-8">
+            <SupplierDemographicsChart />
             <SustainabilityMaturityChart 
               company={company}
               businessDocuments={businessDocuments}
               certifications={certifications}
             />
-            <SupplierDemographicsChart />
           </div>
 
           {/* Action Items and Recent Activity */}
@@ -405,6 +374,12 @@ export default function Dashboard() {
                 isLoading={activitiesLoading}
               />
             </div>
+          </div>
+
+          {/* Document Topics Chart and AI Usage */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <DocumentTopicsChart />
+            <AiUsageCard />
           </div>
 
           {/* Recent Documents */}

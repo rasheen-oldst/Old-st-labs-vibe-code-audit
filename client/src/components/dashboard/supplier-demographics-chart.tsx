@@ -88,92 +88,87 @@ export function SupplierDemographicsChart() {
   }
 
   return (
-    <Card>
+    <Card className="col-span-2">
       <CardHeader>
         <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <Users className="h-5 w-5 text-blue-600" />
           Supplier Demographics
         </CardTitle>
-        <p className="text-sm text-gray-600">{approvedSuppliers.length} approved suppliers</p>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Carbon Neutral Suppliers Donut Chart */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Leaf className="h-4 w-4 text-green-600" />
-              <span className="font-medium text-sm">Carbon Neutral Suppliers</span>
+      <CardContent>
+        <div className="grid grid-cols-2 gap-8">
+          {/* Carbon Neutral Suppliers Donut Chart */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Leaf className="h-4 w-4 text-green-600" />
+                <span className="font-medium text-sm">Carbon Neutral Suppliers</span>
+              </div>
+              <span className="text-2xl font-bold text-green-600">{carbonNeutralPercentage}%</span>
             </div>
-            <span className="text-lg font-bold text-green-600">{carbonNeutralPercentage}%</span>
+            
+            <div className="flex justify-center">
+              <div className="w-32 h-32">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={60}
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {(carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
+                        <Cell key={`carbon-cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
-          
-          <div className="flex items-center gap-4">
-            <div className="w-24 h-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={30}
-                    outerRadius={40}
-                    paddingAngle={2}
-                    dataKey="value"
-                  >
-                    {(carbonNeutralData.length > 0 ? carbonNeutralData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
-                      <Cell key={`carbon-cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<CustomTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex-1">
-              <p className="text-xs text-gray-500">{carbonNeutralSuppliers} out of {approvedSuppliers.length} suppliers</p>
-            </div>
-          </div>
-        </div>
 
-        {/* Female Owned Suppliers Donut Chart */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-purple-600" />
-              <span className="font-medium text-sm">Female Owned Businesses</span>
+          {/* Female Owned Suppliers Donut Chart */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-purple-600" />
+                <span className="font-medium text-sm">Female Owned Businesses</span>
+              </div>
+              <span className="text-2xl font-bold text-purple-600">{femaleOwnedPercentage}%</span>
             </div>
-            <span className="text-lg font-bold text-purple-600">{femaleOwnedPercentage}%</span>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            <div className="w-24 h-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={30}
-                    outerRadius={40}
-                    paddingAngle={2}
-                    dataKey="value"
-                  >
-                    {(femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
-                      <Cell key={`female-cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<CustomTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex-1">
-              <p className="text-xs text-gray-500">{femaleOwnedSuppliers} out of {approvedSuppliers.length} suppliers</p>
+            
+            <div className="flex justify-center">
+              <div className="w-32 h-32">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={60}
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {(femaleOwnedData.length > 0 ? femaleOwnedData : [{ name: 'No Data', value: 1, color: '#f3f4f6' }]).map((entry, index) => (
+                        <Cell key={`female-cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Summary insight */}
-        <div className="pt-4 border-t border-gray-200">
-          <p className="text-xs text-gray-600">
+        <div className="mt-6 pt-4 border-t border-gray-200">
+          <p className="text-sm text-gray-600 text-center">
             <strong>Supply Chain Diversity:</strong> {carbonNeutralPercentage + femaleOwnedPercentage > 40 ? 'Strong' : carbonNeutralPercentage + femaleOwnedPercentage > 20 ? 'Developing' : 'Basic'} diversity profile
           </p>
         </div>
