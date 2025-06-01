@@ -102,13 +102,12 @@ export function SuggestedActionsCard() {
             <div className="flex items-start gap-3 p-3 rounded-lg border bg-blue-50 border-blue-200">
               <Users className="h-5 w-5 mt-0.5 text-blue-600" />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <h4 className="font-medium text-sm text-gray-900">AI Recommendation</h4>
+                <div className="flex items-center gap-2 mb-2">
                   <Badge className="text-xs bg-blue-100 text-blue-800 border-blue-200">
                     AI-Powered
                   </Badge>
                 </div>
-                <p className="text-xs text-gray-600">{currentSuggestion}</p>
+                <p className="text-sm font-medium text-gray-800 leading-relaxed">{currentSuggestion}</p>
               </div>
             </div>
             

@@ -133,23 +133,11 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
     },
   ];
 
-  // Additional navigation items only for administrators
-  const adminNavItems: NavItem[] = [
-    {
-      path: "/admin-portal",
-      label: "Central Plexus",
-      icon: <ChartBarBig className="h-5 w-5" />,
-    }
-  ];
-
-  // Combine all nav items based on user role
-  let navItems = [...baseNavItems];
-  
-  // Add Central Plexus only for Buybill's admin on their own profile
+  // Check if user should see Central Plexus
   const isBuybillAdmin = user?.role === "administrator" && user?.username === "admin" && user?.companyId === 1;
-  if (isBuybillAdmin) {
-    navItems = [...navItems, ...adminNavItems];
-  }
+  
+  // Use only base nav items (Central Plexus moved to bottom)
+  let navItems = [...baseNavItems];
 
   // Force the exact text color we want
   const navLinkStyle = {
@@ -212,6 +200,21 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
             </div>
           </div>
           
+          {/* Central Plexus link - only for Buybill admin */}
+          {isBuybillAdmin && (
+            <Link 
+              href="/admin-portal"
+              className={cn(
+                "w-full flex items-center px-3 py-2 rounded-md hover:bg-neutral-100 transition-colors duration-150 mb-2",
+                location === "/admin-portal" && "bg-[#A0F9BE]"
+              )}
+              onClick={handleNavigation}
+            >
+              <ChartBarBig className="h-5 w-5 mr-3" style={iconStyle} />
+              <span style={navLinkStyle}>Central Plexus</span>
+            </Link>
+          )}
+
           {/* Settings link */}
           <Link 
             href="/settings"
