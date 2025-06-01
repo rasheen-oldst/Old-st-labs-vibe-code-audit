@@ -2120,8 +2120,8 @@ export class DatabaseStorage implements IStorage {
   async getInsurance(id: number): Promise<Insurance | undefined> {
     const [insurance] = await db.select().from(insurances).where(eq(insurances.id, id));
     
-    if (insurance && insurance.expiryDate) {
-      // Ensure status is up-to-date with current date
+    if (insurance && insurance.expiryDate && insurance.status !== "archived") {
+      // Only update status if not archived - preserve archived status
       const today = new Date();
       const expiryDate = new Date(insurance.expiryDate);
       const thirtyDaysFromNow = new Date();
@@ -2168,7 +2168,8 @@ export class DatabaseStorage implements IStorage {
     
     // Process each insurance record to ensure status reflects current date
     for (const insurance of results) {
-      if (insurance.expiryDate) {
+      if (insurance.expiryDate && insurance.status !== "archived") {
+        // Only update status if not archived - preserve archived status
         const expiryDate = new Date(insurance.expiryDate);
         let newStatus = insurance.status;
         
