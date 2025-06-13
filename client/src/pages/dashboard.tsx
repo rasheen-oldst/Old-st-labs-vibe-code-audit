@@ -571,13 +571,7 @@ export default function Dashboard() {
 
                 {/* Sustainability Metrics Section */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-                  <SustainabilityMaturityCard 
-                    company={company}
-                    businessDocuments={businessDocuments}
-                    certifications={certifications}
-                    risks={risks}
-                    carbonEmissions={carbonEmissions}
-                  />
+                  <SustainabilityMaturityChart />
                   <SupplierDemographicsChart />
                 </div>
 
