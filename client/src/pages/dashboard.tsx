@@ -196,12 +196,12 @@ export default function Dashboard() {
     enabled: !!user?.companyId,
   });
 
-  // Initialize organizational context from company description when company data loads
+  // Initialize organizational context from company organizationalContext when company data loads
   React.useEffect(() => {
-    if (company?.description && !organizationalContext) {
-      setOrganizationalContext(company.description);
+    if (company?.organizationalContext && !organizationalContext) {
+      setOrganizationalContext(company.organizationalContext);
     }
-  }, [company?.description, organizationalContext]);
+  }, [company?.organizationalContext, organizationalContext]);
   
   // Get image count for profile completion
   const imageCount = useCompanyImagesCount(company?.id);
@@ -450,7 +450,14 @@ export default function Dashboard() {
                   ) : (
                     <div 
                       className="text-neutral-700 cursor-pointer hover:bg-gray-50 p-4 rounded transition-colors min-h-[100px] border border-transparent hover:border-gray-200"
-                      onClick={() => setIsEditingContext(true)}
+                      onClick={() => {
+                        // Load the AI-generated content into the editor
+                        const currentContent = company?.organizationalContext || organizationalContext;
+                        if (currentContent) {
+                          setOrganizationalContext(currentContent);
+                        }
+                        setIsEditingContext(true);
+                      }}
                       title="Click to edit"
                     >
                       {(company?.organizationalContext || organizationalContext) ? (
