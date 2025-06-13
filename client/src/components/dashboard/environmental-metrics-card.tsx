@@ -48,7 +48,7 @@ export function EnvironmentalMetricsCard() {
   };
 
   const trend = calculateTrend();
-  const latestEmissions = chartData[chartData.length - 1]?.total || 0;
+  const latestEmissions = chartData.length > 0 ? chartData[chartData.length - 1].total : 0;
 
   const getTrendIcon = () => {
     switch (trend.direction) {
