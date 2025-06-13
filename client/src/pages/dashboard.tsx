@@ -569,8 +569,15 @@ export default function Dashboard() {
                 {/* Carbon Emissions Tracking Section */}
                 <CarbonEmissionsPanel />
 
-                {/* Supplier Demographics Section */}
-                <div className="mt-6">
+                {/* Sustainability Metrics Section */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                  <SustainabilityMaturityCard 
+                    company={company}
+                    businessDocuments={businessDocuments}
+                    certifications={certifications}
+                    risks={risks}
+                    carbonEmissions={carbonEmissions}
+                  />
                   <SupplierDemographicsChart />
                 </div>
 
