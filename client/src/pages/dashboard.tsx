@@ -22,9 +22,6 @@ import { SupplierDemographicsChart } from "@/components/dashboard/supplier-demog
 import { SustainabilityMaturityChart } from "@/components/dashboard/sustainability-maturity-chart";
 import { SuggestedActionsCard } from "@/components/dashboard/suggested-actions-card";
 import { DocumentTopicsChart } from "@/components/dashboard/document-topics-chart";
-import { EnvironmentalMetricsCard } from "@/components/dashboard/environmental-metrics-card";
-import { CertificationProgressChart } from "@/components/dashboard/certification-progress-chart";
-import { SupplierSustainabilityImpact } from "@/components/dashboard/supplier-sustainability-impact";
 import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 
@@ -572,25 +569,6 @@ export default function Dashboard() {
                 {/* Carbon Emissions Tracking Section */}
                 <CarbonEmissionsPanel />
 
-                {/* Analytics Section */}
-                <div className="space-y-6 mt-8">
-                  <h3 className="text-xl font-semibold text-neutral-800">Sustainability Analytics</h3>
-                  
-                  {/* Analytics Row 1 - Document Topics and Environmental Metrics */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <DocumentTopicsChart />
-                    <EnvironmentalMetricsCard />
-                  </div>
-                  
-                  {/* Analytics Row 2 - Certification Progress and Supplier Impact */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <CertificationProgressChart 
-                      certifications={certifications}
-                      isLoading={certificationsLoading}
-                    />
-                    <SupplierSustainabilityImpact />
-                  </div>
-                </div>
 
               </>
             )}
