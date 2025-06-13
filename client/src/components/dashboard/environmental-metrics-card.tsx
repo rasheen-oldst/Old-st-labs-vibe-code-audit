@@ -114,7 +114,7 @@ export function EnvironmentalMetricsCard() {
           {getTrendBadge()}
         </div>
         <div className="flex items-center gap-4 text-sm text-gray-600">
-          <span>Latest: {latestEmissions.toFixed(2)} tCO₂e</span>
+          <span>Latest: {(typeof latestEmissions === 'number' ? latestEmissions.toFixed(2) : '0.00')} tCO₂e</span>
           <span>•</span>
           <span>{chartData.length} months tracked</span>
         </div>
@@ -164,19 +164,25 @@ export function EnvironmentalMetricsCard() {
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>
                 <p className="text-sm font-medium text-gray-900">
-                  {chartData[chartData.length - 1]?.scope1.toFixed(1) || '0.0'}
+                  {chartData.length > 0 && typeof chartData[chartData.length - 1]?.scope1 === 'number' 
+                    ? chartData[chartData.length - 1].scope1.toFixed(1) 
+                    : '0.0'}
                 </p>
                 <p className="text-xs text-gray-600">Scope 1</p>
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-900">
-                  {chartData[chartData.length - 1]?.scope2.toFixed(1) || '0.0'}
+                  {chartData.length > 0 && typeof chartData[chartData.length - 1]?.scope2 === 'number' 
+                    ? chartData[chartData.length - 1].scope2.toFixed(1) 
+                    : '0.0'}
                 </p>
                 <p className="text-xs text-gray-600">Scope 2</p>
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-900">
-                  {chartData[chartData.length - 1]?.scope3.toFixed(1) || '0.0'}
+                  {chartData.length > 0 && typeof chartData[chartData.length - 1]?.scope3 === 'number' 
+                    ? chartData[chartData.length - 1].scope3.toFixed(1) 
+                    : '0.0'}
                 </p>
                 <p className="text-xs text-gray-600">Scope 3</p>
               </div>
