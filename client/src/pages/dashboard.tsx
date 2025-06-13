@@ -569,6 +569,10 @@ export default function Dashboard() {
                 {/* Carbon Emissions Tracking Section */}
                 <CarbonEmissionsPanel />
 
+                {/* Supplier Demographics Section */}
+                <div className="mt-6">
+                  <SupplierDemographicsChart />
+                </div>
 
               </>
             )}
