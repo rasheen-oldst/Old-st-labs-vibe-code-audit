@@ -21,7 +21,7 @@ declare global {
 }
 import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
-import { analyzeContract, ContractAnalysisProvider } from './contract-analysis-service';
+import { analyzeContract, analyzeContractFile, ContractAnalysisProvider } from './contract-analysis-service';
 import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
 import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
@@ -2197,6 +2197,127 @@ IMPORTANT: Format the output as HTML with proper formatting:
     } catch (error) {
       console.error("Error deleting contract analysis:", error);
       res.status(500).json({ message: "Failed to delete contract analysis" });
+    }
+  });
+
+  // Contract review upload endpoint
+  app.post("/api/contracts/review-upload", isUser, uploadMiddleware.single('contract'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No contract file uploaded" });
+      }
+
+      const instructions = req.body.instructions || "";
+      const provider = req.body.provider === 'openai' 
+        ? ContractAnalysisProvider.OPENAI 
+        : ContractAnalysisProvider.XAI;
+
+      console.log(`Analyzing uploaded contract with provider: ${provider}`);
+      console.log(`Instructions: ${instructions}`);
+      console.log(`File: ${req.file.originalname} (${req.file.size} bytes)`);
+
+      // Get company information for context
+      const company = await storage.getCompany(req.user!.companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+
+      // Get certifications, insurances, and other company data for context
+      const [certifications, insurances, businessDocuments] = await Promise.all([
+        storage.getCertificationsByCompany(req.user!.companyId),
+        storage.getInsurancesByCompany(req.user!.companyId),
+        storage.getBusinessDocumentsByCompany(req.user!.companyId)
+      ]);
+
+      // Create temporary contract entry for analysis
+      const tempContract = {
+        id: 0, // Temporary ID
+        name: req.file.originalname.replace(/\.[^/.]+$/, ""), // Remove extension
+        type: "Upload Review" as any,
+        counterpartyName: "Unknown",
+        startDate: new Date(),
+        expiryDate: new Date(),
+        value: null,
+        currency: "GBP",
+        contractFile: req.file.path,
+        companyId: req.user!.companyId,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id,
+        status: "current" as any,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        notes: instructions || null,
+        // Add other required fields with defaults
+        counterpartyContact: null,
+        counterpartyEmail: null,
+        counterpartyPhone: null,
+        paymentMilestones: null,
+        autoRenew: false,
+        renewalPeriod: null,
+        renewalTerms: null,
+        noticePeriod: null,
+        keyTerms: null,
+        riskAssessment: null,
+        complianceNotes: null,
+        categoryTags: null,
+        documentVersion: null,
+        approvalWorkflow: null,
+        digitalSignature: null,
+        reminderSettings: null
+      };
+
+      // Perform analysis using the contract analysis service
+      const analysisResult = await analyzeContractFile(
+        req.file.path,
+        tempContract,
+        company,
+        certifications,
+        insurances,
+        businessDocuments,
+        instructions,
+        provider
+      );
+
+      if (!analysisResult) {
+        return res.status(500).json({ message: "Failed to analyze contract" });
+      }
+
+      // Clean up temporary file
+      try {
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+          console.log(`Cleaned up temporary file: ${req.file.path}`);
+        }
+      } catch (cleanupError) {
+        console.warn(`Failed to clean up temporary file: ${req.file.path}`, cleanupError);
+      }
+
+      // Log activity
+      await storage.createActivity({
+        userId: req.user!.id,
+        action: "analyzed",
+        details: `Analyzed uploaded contract: ${req.file.originalname}`,
+        entityType: "contract",
+        entityId: null
+      });
+
+      res.status(200).json(analysisResult);
+    } catch (error) {
+      console.error("Error processing contract review upload:", error);
+      
+      // Clean up file on error
+      if (req.file && fs.existsSync(req.file.path)) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (cleanupError) {
+          console.warn(`Failed to clean up file on error: ${req.file.path}`, cleanupError);
+        }
+      }
+      
+      res.status(500).json({ 
+        message: "Failed to analyze uploaded contract", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
     }
   });
   

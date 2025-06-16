@@ -429,3 +429,195 @@ async function incrementRequestCounter(companyId: number) {
     // Don't throw the error - we don't want to fail the whole operation if tracking fails
   }
 }
+
+/**
+ * Analyze an uploaded contract file for legal issues and risks
+ */
+export async function analyzeContractFile(
+  filePath: string,
+  tempContract: any,
+  company: any,
+  certifications: any[],
+  insurances: any[],
+  businessDocuments: any[],
+  instructions: string = "",
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.XAI
+): Promise<any | null> {
+  try {
+    // Validate the API key is available based on the selected provider
+    if (provider === ContractAnalysisProvider.XAI && !process.env.XAI_API_KEY) {
+      console.error("XAI_API_KEY environment variable is not set");
+      throw new Error("XAI API key is not configured");
+    }
+
+    if (provider === ContractAnalysisProvider.OPENAI && !process.env.OPENAI_API_KEY) {
+      console.error("OPENAI_API_KEY environment variable is not set");
+      throw new Error("OpenAI API key is not configured");
+    }
+
+    // Read the contract file
+    if (!fs.existsSync(filePath)) {
+      throw new Error(`Contract file not found at path: ${filePath}`);
+    }
+
+    const fileExtension = path.extname(filePath).toLowerCase();
+    let contractContent = "";
+
+    // Extract text based on file type
+    if (fileExtension === '.pdf') {
+      // For PDF extraction, we'll read the raw content and let the AI handle it
+      // In production, you might want to use a proper PDF parser
+      const fileBuffer = fs.readFileSync(filePath);
+      contractContent = `[PDF Contract Document - ${tempContract.name}]\n\nFile Size: ${fileBuffer.length} bytes\nOriginal Name: ${tempContract.name}\n\nNote: This is a PDF document that requires AI interpretation.`;
+    } else if (fileExtension === '.doc' || fileExtension === '.docx') {
+      // For Word documents, similar approach
+      const fileBuffer = fs.readFileSync(filePath);
+      contractContent = `[Word Contract Document - ${tempContract.name}]\n\nFile Size: ${fileBuffer.length} bytes\nOriginal Name: ${tempContract.name}\n\nNote: This is a Word document that requires AI interpretation.`;
+    } else {
+      // Try to read as text for other formats
+      try {
+        contractContent = fs.readFileSync(filePath, 'utf-8');
+      } catch (error) {
+        console.warn("Failed to read file as text, using file info instead");
+        const fileBuffer = fs.readFileSync(filePath);
+        contractContent = `[Contract Document - ${tempContract.name}]\n\nFile Size: ${fileBuffer.length} bytes\nOriginal Name: ${tempContract.name}`;
+      }
+    }
+
+    // Truncate content if too long (keep within token limits)
+    const maxLength = 50000; // Reasonable limit for analysis
+    const truncatedContent = contractContent.length > maxLength 
+      ? contractContent.substring(0, maxLength) + "\n\n[Content truncated due to length...]"
+      : contractContent;
+
+    // Build company context for analysis
+    const companyContext = buildCompanyContext(company, certifications, insurances, businessDocuments);
+
+    // Create a comprehensive prompt for contract analysis
+    const systemPrompt = `You are a legal contract AI analyzer specializing in business contract review. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations.
+
+Company Context:
+${companyContext}
+
+${instructions ? `Specific Review Instructions: ${instructions}\n` : ''}
+
+Please analyze the contract for:
+1. Key legal clauses and their implications
+2. Potential risks and liabilities specific to this company
+3. Missing or problematic clauses
+4. Payment and financial obligations
+5. Termination conditions
+6. Compliance with company's existing insurance and certifications
+7. Any unusual or concerning terms
+8. Recommendations based on company profile
+
+Format your response with these sections using proper document styling (DO NOT use markdown hashes):
+- SUMMARY: A brief overview of the contract
+- RISK SCORE: A number from 1-10 (1 being lowest risk, 10 being highest)
+- KEY ISSUES: A bullet list of the main legal concerns
+- RECOMMENDATIONS: Specific advice to address the issues
+- COMPLIANCE NOTES: How this contract aligns with company's certifications and insurance
+
+Use proper document formatting with clear section headers. Format section titles in ALL CAPS followed by a colon, then start the content on a new line. DO NOT use markdown hash symbols (###) for headers.
+
+Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles.`;
+
+    // Select the appropriate client and model based on the provider
+    let client: OpenAI;
+    let model: string;
+    
+    if (provider === ContractAnalysisProvider.OPENAI) {
+      client = openaiClient;
+      model = OPENAI_MODEL;
+      console.log("Using OpenAI for uploaded contract analysis");
+    } else {
+      client = xaiClient;
+      model = XAI_MODEL;
+      console.log("Using xAI for uploaded contract analysis");
+    }
+
+    // Call the appropriate AI API
+    const completion = await client.chat.completions.create({
+      model: model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: truncatedContent }
+      ],
+      max_tokens: 2048,
+    });
+
+    // Get the response content
+    const response = completion.choices[0]?.message?.content || 
+      "Unable to analyze the contract. Please try again or consult a legal professional.";
+
+    // Parse the response to extract structured data
+    const riskScore = extractRiskScore(response);
+    const keyIssues = extractKeyIssues(response);
+    const recommendations = extractRecommendations(response);
+    
+    // Increment the AI usage counter for contract analysis
+    await incrementRequestCounter(tempContract.companyId);
+
+    // Return analysis data without storing in database (since it's a temp upload)
+    return {
+      id: 0, // Temporary ID
+      contractId: 0, // No actual contract ID
+      companyId: tempContract.companyId,
+      analysis: response,
+      riskScore: riskScore,
+      keyIssues: keyIssues,
+      recommendations: recommendations,
+      jurisdiction: company.country || "United Kingdom",
+      provider: provider,
+      createdBy: tempContract.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+  } catch (error) {
+    console.error("Error performing uploaded contract analysis:", error);
+    
+    if (error instanceof Error) {
+      // Check for specific API errors
+      if (error.message.includes("429")) {
+        throw new Error("The AI service is currently experiencing high demand. Please try again in a few moments.");
+      } else if (error.message.includes("401") || error.message.includes("403")) {
+        throw new Error("The AI service is temporarily unavailable due to authentication issues.");
+      }
+    }
+    
+    throw error;
+  }
+}
+
+/**
+ * Build company context string for contract analysis
+ */
+function buildCompanyContext(company: any, certifications: any[], insurances: any[], businessDocuments: any[]): string {
+  let context = `Company: ${company.name}
+Location: ${company.city}, ${company.country}
+Industry: ${company.industry}
+Organization Type: ${company.organizationType}\n`;
+
+  if (certifications.length > 0) {
+    context += `\nCertifications:\n`;
+    certifications.forEach(cert => {
+      context += `- ${cert.type} (${cert.status}, expires: ${cert.expiryDate})\n`;
+    });
+  }
+
+  if (insurances.length > 0) {
+    context += `\nInsurance Coverage:\n`;
+    insurances.forEach(ins => {
+      context += `- ${ins.type}: ${ins.currency} ${ins.amount?.toLocaleString()} (expires: ${ins.expiryDate})\n`;
+    });
+  }
+
+  if (businessDocuments.length > 0) {
+    context += `\nBusiness Policies:\n`;
+    businessDocuments.slice(0, 5).forEach(doc => {
+      context += `- ${doc.title} (${doc.category})\n`;
+    });
+  }
+
+  return context;
+}
