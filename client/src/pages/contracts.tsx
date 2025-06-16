@@ -321,7 +321,12 @@ export default function Contracts() {
   const [reviewingContract, setReviewingContract] = useState<Contract | null>(null);
   const [contractAnalysis, setContractAnalysis] = useState<ContractAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>('openai');
+  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>('xai');
+  
+  // Contract review upload states
+  const [isReviewUploadOpen, setIsReviewUploadOpen] = useState(false);
+  const [reviewFile, setReviewFile] = useState<File | null>(null);
+  const [reviewInstructions, setReviewInstructions] = useState("");
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -829,6 +834,37 @@ export default function Contracts() {
       });
     },
   });
+
+  // Contract review upload mutation
+  const reviewUploadMutation = useMutation({
+    mutationFn: async ({ file, instructions }: { file: File; instructions: string }) => {
+      setIsAnalyzing(true);
+      const formData = new FormData();
+      formData.append('contract', file);
+      formData.append('instructions', instructions);
+      formData.append('provider', selectedAIProvider);
+      
+      const response = await apiRequest("POST", "/api/contracts/review-upload", formData, true);
+      return await response.json();
+    },
+    onSuccess: (data: ContractAnalysis) => {
+      setContractAnalysis(data);
+      setIsAnalyzing(false);
+      setIsReviewUploadOpen(false);
+      setIsReviewDialogOpen(true);
+      // Clear form
+      setReviewFile(null);
+      setReviewInstructions("");
+    },
+    onError: (error: Error) => {
+      setIsAnalyzing(false);
+      toast({
+        title: "Contract review failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
   
   // Check if a contract has an existing analysis
   const hasExistingAnalysis = (contractId: number): boolean => {
@@ -1046,8 +1082,8 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
           </Button>
           <Button 
             variant="outline" 
-            onClick={() => setIsReviewDialogOpen(true)} 
-            disabled={user?.role === "viewer" || contracts.length === 0}
+            onClick={() => setIsReviewUploadOpen(true)} 
+            disabled={user?.role === "viewer"}
           >
             <FileCheck className="mr-2 h-4 w-4" /> Review Contract
           </Button>
@@ -2233,6 +2269,167 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Contract Review Upload Modal */}
+      <Dialog open={isReviewUploadOpen} onOpenChange={setIsReviewUploadOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileCheck className="h-5 w-5" />
+              Review Contract
+            </DialogTitle>
+            <DialogDescription>
+              Upload a contract (PDF or Word document) for AI-powered legal review and analysis.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6">
+            {/* File Upload Section */}
+            <div className="space-y-4">
+              <Label htmlFor="contract-file" className="text-base font-medium">
+                Contract File
+              </Label>
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                <input
+                  id="contract-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+                        toast({
+                          title: "File too large",
+                          description: "Please upload a file smaller than 10MB.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
+                      setReviewFile(file);
+                    }
+                  }}
+                  className="hidden"
+                />
+                <label htmlFor="contract-file" className="cursor-pointer">
+                  <div className="space-y-2">
+                    <FileText className="h-12 w-12 text-gray-400 mx-auto" />
+                    <div className="text-sm text-gray-600">
+                      <span className="font-medium text-blue-600 hover:text-blue-500">
+                        Click to upload
+                      </span>{" "}
+                      or drag and drop
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      PDF, DOC, or DOCX (max 10MB)
+                    </div>
+                  </div>
+                </label>
+              </div>
+              
+              {reviewFile && (
+                <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <FileText className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-green-800">
+                    {reviewFile.name}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setReviewFile(null)}
+                    className="ml-auto h-6 w-6 p-0 text-green-600 hover:text-green-800"
+                  >
+                    ×
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Review Instructions */}
+            <div className="space-y-4">
+              <Label htmlFor="review-instructions" className="text-base font-medium">
+                Specific Review Instructions (Optional)
+              </Label>
+              <Textarea
+                id="review-instructions"
+                placeholder="Enter any specific areas you'd like us to focus on during the review (e.g., 'Check the indemnity clause', 'Review termination conditions', 'Analyze payment terms')..."
+                value={reviewInstructions}
+                onChange={(e) => setReviewInstructions(e.target.value)}
+                rows={4}
+                className="resize-none"
+              />
+              <div className="text-xs text-gray-500">
+                Leave blank for a comprehensive general review of the contract.
+              </div>
+            </div>
+
+            {/* AI Provider Selection */}
+            <div className="space-y-4">
+              <Label className="text-base font-medium">AI Review Provider</Label>
+              <Select value={selectedAIProvider} onValueChange={(value: AIProvider) => setSelectedAIProvider(value)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="xai">Grok (xAI) - Recommended</SelectItem>
+                  <SelectItem value="openai">ChatGPT (OpenAI)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Information Note */}
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Review Information</AlertTitle>
+              <AlertDescription className="text-sm">
+                The AI will analyze your contract using your company's profile data from Buybill 
+                (insurance coverage, certifications, location) to provide context-specific recommendations. 
+                The review will be conducted under {user?.companyId && (
+                  <span className="font-medium">UK law</span>
+                )} unless the contract specifies otherwise.
+              </AlertDescription>
+            </Alert>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsReviewUploadOpen(false);
+                setReviewFile(null);
+                setReviewInstructions("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!reviewFile) {
+                  toast({
+                    title: "No file selected",
+                    description: "Please upload a contract file to review.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                reviewUploadMutation.mutate({ file: reviewFile, instructions: reviewInstructions });
+              }}
+              disabled={!reviewFile || reviewUploadMutation.isPending}
+            >
+              {reviewUploadMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <FileScan className="mr-2 h-4 w-4" />
+                  Examine Contract
+                </>
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
