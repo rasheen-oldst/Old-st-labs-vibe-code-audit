@@ -1902,120 +1902,95 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               {/* Analysis Results */}
               {contractAnalysis && !isAnalyzing && (
                 <div className="space-y-6">
-                  {/* Risk Score */}
-                  {contractAnalysis.riskScore !== null && (
-                    <div className="flex items-center justify-center">
-                      <div className="relative w-32 h-32">
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className={`text-4xl font-bold ${
+                  {/* Risk Score Header */}
+                  <div className="bg-gradient-to-r from-slate-50 to-slate-100 border rounded-lg p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-lg font-semibold text-slate-900">Contract Analysis Complete</h3>
+                        <p className="text-sm text-slate-600">
+                          Analysis provided by {contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)'}
+                        </p>
+                      </div>
+                      {contractAnalysis.riskScore !== null && (
+                        <div className="text-center">
+                          <div className={`text-3xl font-bold ${
                             contractAnalysis.riskScore <= 3 ? "text-green-600" : 
                             contractAnalysis.riskScore <= 6 ? "text-amber-500" : 
                             "text-red-600"
                           }`}>
                             {contractAnalysis.riskScore}/10
                           </div>
+                          <div className="text-xs text-slate-500 mt-1">Risk Score</div>
                         </div>
-                        <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
-                          <circle
-                            cx="50"
-                            cy="50"
-                            r="45"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="10"
-                            className="text-muted-foreground/20"
-                          />
-                          <circle
-                            cx="50"
-                            cy="50"
-                            r="45"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="10"
-                            strokeDasharray={`${2 * Math.PI * 45 * (contractAnalysis.riskScore / 10)} ${2 * Math.PI * 45}`}
-                            className={`${
-                              contractAnalysis.riskScore <= 3 ? "text-green-600" : 
-                              contractAnalysis.riskScore <= 6 ? "text-amber-500" : 
-                              "text-red-600"
-                            }`}
-                          />
-                        </svg>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Formatted Analysis Content */}
+                  <div className="bg-white border rounded-lg overflow-hidden">
+                    <div className="bg-slate-50 px-6 py-3 border-b">
+                      <h4 className="font-medium text-slate-900">Contract Review Analysis</h4>
+                    </div>
+                    <div className="p-6">
+                      <div className="prose prose-sm max-w-none text-slate-700">
+                        {formatAnalysisContent(contractAnalysis.analysis)}
                       </div>
                     </div>
-                  )}
+                  </div>
                   
-                  {/* Main Analysis */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Analysis Summary</CardTitle>
-                    </CardHeader>
-                    <CardContent className="prose prose-sm max-w-full">
-                      <div className="whitespace-pre-line">
-                        {contractAnalysis.analysis}
-                      </div>
-                    </CardContent>
-                  </Card>
-                  
-                  {/* Key Issues */}
-                  {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 && (
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center">
-                          <FileWarning className="h-5 w-5 mr-2 text-amber-500" />
-                          Key Issues
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-2">
-                          {contractAnalysis.keyIssues.map((issue, index) => (
-                            <li key={index} className="flex items-start gap-2">
-                              <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-                              <span>{issue}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
-                  
-                  {/* Recommendations */}
-                  {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center">
-                          <FileCheck className="h-5 w-5 mr-2 text-green-600" />
-                          Recommendations
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-2">
-                          {contractAnalysis.recommendations.map((rec, index) => (
-                            <li key={index} className="flex items-start gap-2">
-                              <div className="h-5 w-5 rounded-full flex items-center justify-center bg-green-100 text-green-800 font-medium shrink-0 mt-0.5">
-                                {index + 1}
-                              </div>
-                              <span>{rec}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
-                  
-                  {/* Disclaimer */}
-                  <Alert>
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Disclaimer</AlertTitle>
-                    <AlertDescription>
-                      This is a draft review only. No liability is accepted with these results. For a full legal review, please consult with a qualified lawyer.
-                    </AlertDescription>
-                  </Alert>
+                  {/* Key Issues and Recommendations Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Key Issues */}
+                    {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center text-amber-600">
+                            <FileWarning className="h-5 w-5 mr-2" />
+                            Key Issues
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="space-y-3">
+                            {contractAnalysis.keyIssues.map((issue, index) => (
+                              <li key={index} className="flex items-start gap-2">
+                                <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
+                                <span className="text-sm text-slate-700">{issue}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    )}
+                    
+                    {/* Recommendations */}
+                    {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center text-blue-600">
+                            <Lightbulb className="h-5 w-5 mr-2" />
+                            Recommendations
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="space-y-3">
+                            {contractAnalysis.recommendations.map((recommendation, index) => (
+                              <li key={index} className="flex items-start gap-2">
+                                <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                                <span className="text-sm text-slate-700">{recommendation}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           )}
           
-          <DialogFooter className="gap-2 sm:gap-0">
+          {/* Dialog Footer */}
+          <DialogFooter className="gap-2">
             <Button
               variant="outline"
               onClick={() => {
@@ -2026,13 +2001,18 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
             >
               Close
             </Button>
-            
-            {contractAnalysis && !isAnalyzing && (
-              <Button onClick={downloadContractAnalysis}>
-                <Download className="h-4 w-4 mr-2" />
+            {contractAnalysis && (
+              <Button
+                onClick={() => downloadAnalysisPDF()}
+                disabled={!contractAnalysis}
+              >
+                <Download className="mr-2 h-4 w-4" />
                 Download Analysis
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
           </DialogFooter>
         </DialogContent>
       </Dialog>
