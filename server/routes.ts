@@ -2417,28 +2417,28 @@ IMPORTANT: Format the output as HTML with proper formatting:
       `;
 
       // Generate PDF using the existing PDF generation system
-      const puppeteer = await import('puppeteer');
-      
-      const browser = await puppeteer.default.launch({
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
-      });
-      
-      const page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-      
-      const pdfBuffer = await page.pdf({
+      const htmlPdf = await import('html-pdf');
+      const options = {
         format: 'A4',
-        margin: {
+        border: {
           top: '20mm',
           right: '15mm',
           bottom: '20mm',
           left: '15mm'
         },
-        printBackground: true
+        renderDelay: 100
+      };
+
+      // Use Promise wrapper for html-pdf
+      const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
+        htmlPdf.default.create(htmlContent, options).toBuffer((err: any, buffer: Buffer) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve(buffer);
+          }
+        });
       });
-      
-      await browser.close();
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="contract-analysis-${contractName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf"`);
