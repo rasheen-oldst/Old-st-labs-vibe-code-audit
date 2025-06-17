@@ -2417,27 +2417,32 @@ IMPORTANT: Format the output as HTML with proper formatting:
       `;
 
       // Generate PDF using the existing PDF generation system
-      const pdf = require('html-pdf');
-      const options = {
+      const puppeteer = await import('puppeteer');
+      
+      const browser = await puppeteer.default.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
+      });
+      
+      const page = await browser.newPage();
+      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+      
+      const pdfBuffer = await page.pdf({
         format: 'A4',
-        border: {
+        margin: {
           top: '20mm',
           right: '15mm',
           bottom: '20mm',
           left: '15mm'
-        }
-      };
-
-      pdf.create(htmlContent, options).toBuffer((err, buffer) => {
-        if (err) {
-          console.error('PDF generation error:', err);
-          return res.status(500).json({ message: "Failed to generate PDF report" });
-        }
-
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="contract-analysis-${contractName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf"`);
-        res.send(buffer);
+        },
+        printBackground: true
       });
+      
+      await browser.close();
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="contract-analysis-${contractName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf"`);
+      res.send(pdfBuffer);
 
     } catch (error) {
       console.error("Error generating analysis PDF:", error);
