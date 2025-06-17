@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   Loader2, Plus, FileText, AlertTriangle, Download, Archive, 
   Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan, 
-  FileSearch 
+  FileSearch, Lightbulb
 } from "lucide-react";
 import { Contract, insertContractSchema, PaymentMilestone, ContractAnalysis } from "@shared/schema";
 import { z } from "zod";
@@ -224,6 +224,41 @@ function PaymentMilestoneFields({ control, register, watch }: { control: any; re
 export default function Contracts() {
   const { user } = useAuth();
   const { toast } = useToast();
+
+  // Helper function to format analysis content
+  const formatAnalysisContent = (content: string) => {
+    return content.split('\n').map((line, index) => (
+      <p key={index} className="mb-2">{line}</p>
+    ));
+  };
+
+  // Helper function to download analysis as PDF
+  const downloadAnalysisPDF = async () => {
+    if (!contractAnalysis || !reviewingContract) return;
+    
+    try {
+      const response = await apiRequest('POST', '/api/contracts/download-analysis', {
+        contractId: reviewingContract.id,
+        analysisId: contractAnalysis.id
+      });
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `contract-analysis-${reviewingContract.name}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: "Could not download the analysis report.",
+        variant: "destructive",
+      });
+    }
+  };
   const [activeTab, setActiveTab] = useState<"all" | "current" | "expiring" | "expired" | "archived">("all");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -1933,7 +1968,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                     </div>
                     <div className="p-6">
                       <div className="prose prose-sm max-w-none text-slate-700">
-                        {formatAnalysisContent(contractAnalysis.analysis)}
+                        <div className="whitespace-pre-line">{contractAnalysis.analysis}</div>
                       </div>
                     </div>
                   </div>
@@ -1951,7 +1986,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                         </CardHeader>
                         <CardContent>
                           <ul className="space-y-3">
-                            {contractAnalysis.keyIssues.map((issue, index) => (
+                            {(contractAnalysis.keyIssues as string[]).map((issue, index) => (
                               <li key={index} className="flex items-start gap-2">
                                 <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
                                 <span className="text-sm text-slate-700">{issue}</span>
@@ -1973,7 +2008,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                         </CardHeader>
                         <CardContent>
                           <ul className="space-y-3">
-                            {contractAnalysis.recommendations.map((recommendation, index) => (
+                            {(contractAnalysis.recommendations as string[]).map((recommendation, index) => (
                               <li key={index} className="flex items-start gap-2">
                                 <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
                                 <span className="text-sm text-slate-700">{recommendation}</span>
@@ -2010,9 +2045,6 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 Download Analysis
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
           </DialogFooter>
         </DialogContent>
       </Dialog>
