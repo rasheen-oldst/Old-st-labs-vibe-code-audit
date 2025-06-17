@@ -2321,7 +2321,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
-  // Generate analysis report for contract analysis
+  // Generate PDF report for contract analysis
   app.post("/api/contracts/generate-analysis-pdf", isUser, async (req, res) => {
     try {
       const {
@@ -2337,54 +2337,160 @@ IMPORTANT: Format the output as HTML with proper formatting:
         recommendations
       } = req.body;
 
-      // Create formatted text content for the report
-      const textContent = `
-CONTRACT ANALYSIS REPORT
-========================
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF();
 
-Contract: ${contractName}
-Counterparty: ${counterpartyName}
-Analysis Date: ${analysisDate}
-Reviewed by: ${reviewerAccount}
-AI Provider: ${aiProvider}
-Review Instructions: ${reviewInstructions}
+      // Set up fonts and colors
+      doc.setFont('helvetica');
+      
+      // Header
+      doc.setFontSize(20);
+      doc.setTextColor(37, 99, 235); // Blue color
+      doc.text('CONTRACT ANALYSIS REPORT', 20, 25);
+      
+      // Header line
+      doc.setDrawColor(221, 221, 221);
+      doc.line(20, 30, 190, 30);
+      
+      let yPosition = 45;
+      
+      // Contract details
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      doc.text(`Contract: ${contractName}`, 20, yPosition);
+      yPosition += 6;
+      doc.text(`Counterparty: ${counterpartyName}`, 20, yPosition);
+      yPosition += 6;
+      doc.text(`Analysis Date: ${analysisDate}`, 20, yPosition);
+      yPosition += 6;
+      doc.text(`Reviewed by: ${reviewerAccount}`, 20, yPosition);
+      yPosition += 6;
+      doc.text(`AI Provider: ${aiProvider}`, 20, yPosition);
+      yPosition += 6;
+      doc.text(`Review Instructions: ${reviewInstructions}`, 20, yPosition);
+      yPosition += 15;
 
-${riskScore !== null ? `
-RISK ASSESSMENT
-===============
-Risk Score: ${riskScore}/10
-Risk Level: ${riskScore >= 7 ? 'High Risk - Requires immediate attention' : 
-             riskScore >= 4 ? 'Medium Risk - Review recommended' : 
-             'Low Risk - Acceptable terms'}
+      // Risk Assessment (if available)
+      if (riskScore !== null) {
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('RISK ASSESSMENT', 20, yPosition);
+        yPosition += 10;
+        
+        // Risk score box
+        const riskLevel = riskScore >= 7 ? 'High Risk' : riskScore >= 4 ? 'Medium Risk' : 'Low Risk';
+        const riskColor = riskScore >= 7 ? [239, 68, 68] : riskScore >= 4 ? [245, 158, 11] : [16, 185, 129];
+        
+        doc.setFillColor(riskColor[0], riskColor[1], riskColor[2]);
+        doc.rect(20, yPosition - 5, 5, 8, 'F');
+        
+        doc.setFontSize(12);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Risk Score: ${riskScore}/10 - ${riskLevel}`, 30, yPosition);
+        yPosition += 15;
+      }
 
-` : ''}
-ANALYSIS SUMMARY
-================
-${analysis}
+      // Analysis Summary
+      doc.setFontSize(14);
+      doc.setTextColor(31, 41, 55);
+      doc.text('ANALYSIS SUMMARY', 20, yPosition);
+      yPosition += 10;
+      
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      
+      // Split analysis text into lines that fit the page
+      const analysisLines = doc.splitTextToSize(analysis, 170);
+      analysisLines.forEach((line: string) => {
+        if (yPosition > 270) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        doc.text(line, 20, yPosition);
+        yPosition += 5;
+      });
+      
+      yPosition += 10;
 
-${keyIssues && keyIssues.length > 0 ? `
-KEY ISSUES IDENTIFIED
-=====================
-${keyIssues.map((issue, index) => `${index + 1}. ${issue}`).join('\n')}
+      // Key Issues
+      if (keyIssues && keyIssues.length > 0) {
+        if (yPosition > 250) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('KEY ISSUES IDENTIFIED', 20, yPosition);
+        yPosition += 10;
+        
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        
+        keyIssues.forEach((issue: string, index: number) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          const issueLines = doc.splitTextToSize(`${index + 1}. ${issue}`, 165);
+          issueLines.forEach((line: string) => {
+            doc.text(line, 25, yPosition);
+            yPosition += 5;
+          });
+          yPosition += 3;
+        });
+        
+        yPosition += 10;
+      }
 
-` : ''}
-${recommendations && recommendations.length > 0 ? `
-RECOMMENDATIONS
-===============
-${recommendations.map((rec, index) => `${index + 1}. ${rec}`).join('\n')}
+      // Recommendations
+      if (recommendations && recommendations.length > 0) {
+        if (yPosition > 250) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('RECOMMENDATIONS', 20, yPosition);
+        yPosition += 10;
+        
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        
+        recommendations.forEach((rec: string, index: number) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          const recLines = doc.splitTextToSize(`${index + 1}. ${rec}`, 165);
+          recLines.forEach((line: string) => {
+            doc.text(line, 25, yPosition);
+            yPosition += 5;
+          });
+          yPosition += 3;
+        });
+      }
 
-` : ''}
----
-Generated by Buybill Contract Analysis System on ${new Date().toLocaleString()}
-      `.trim();
+      // Footer
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(128, 128, 128);
+        doc.text(`Generated by Buybill Contract Analysis System on ${new Date().toLocaleString()}`, 20, 285);
+        doc.text(`Page ${i} of ${pageCount}`, 170, 285);
+      }
 
-      res.setHeader('Content-Type', 'text/plain');
-      res.setHeader('Content-Disposition', `attachment; filename="contract-analysis-${contractName.replace(/[^a-zA-Z0-9]/g, '_')}.txt"`);
-      res.send(textContent);
+      const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="contract-analysis-${contractName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf"`);
+      res.send(pdfBuffer);
 
     } catch (error) {
-      console.error("Error generating analysis report:", error);
-      res.status(500).json({ message: "Failed to generate analysis report" });
+      console.error("Error generating analysis PDF:", error);
+      res.status(500).json({ message: "Failed to generate PDF report" });
     }
   });
   
