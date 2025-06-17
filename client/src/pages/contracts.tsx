@@ -237,21 +237,38 @@ export default function Contracts() {
     if (!contractAnalysis || !reviewingContract) return;
     
     try {
-      const response = await apiRequest('POST', '/api/contracts/download-analysis', {
-        contractId: reviewingContract.id,
-        analysisId: contractAnalysis.id
-      });
+      // Create analysis report data
+      const reportData = {
+        contractName: reviewingContract.name,
+        counterpartyName: reviewingContract.counterpartyName,
+        analysisDate: new Date().toISOString().split('T')[0],
+        reviewerAccount: `${user?.firstName} ${user?.lastName}` || user?.username || 'Unknown',
+        aiProvider: contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)',
+        reviewInstructions: reviewInstructions || 'General contract review',
+        riskScore: contractAnalysis.riskScore,
+        analysis: contractAnalysis.analysis,
+        keyIssues: Array.isArray(contractAnalysis.keyIssues) ? contractAnalysis.keyIssues : [],
+        recommendations: Array.isArray(contractAnalysis.recommendations) ? contractAnalysis.recommendations : []
+      };
+
+      const response = await apiRequest('POST', '/api/contracts/generate-analysis-pdf', reportData);
       
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `contract-analysis-${reviewingContract.name}.pdf`;
+      a.download = `contract-analysis-${reviewingContract.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      
+      toast({
+        title: "Analysis downloaded",
+        description: "Contract analysis report has been downloaded successfully.",
+      });
     } catch (error) {
+      console.error('Download error:', error);
       toast({
         title: "Download failed",
         description: "Could not download the analysis report.",
@@ -883,10 +900,29 @@ export default function Contracts() {
       return await response.json();
     },
     onSuccess: (data: ContractAnalysis) => {
+      console.log("Contract analysis received:", data);
       setContractAnalysis(data);
       setIsAnalyzing(false);
       setIsReviewUploadOpen(false);
       setIsReviewDialogOpen(true);
+      
+      // Create a mock contract for display purposes when using upload review
+      if (!reviewingContract) {
+        const uploadedFileName = reviewFile?.name || "Uploaded Contract";
+        setReviewingContract({
+          id: 0,
+          name: uploadedFileName.replace(/\.[^/.]+$/, ""), // Remove file extension
+          type: "Other",
+          counterpartyName: "Upload Review",
+          startDate: new Date(),
+          expiryDate: new Date(),
+          currency: "GBP",
+          companyId: user?.companyId || 1,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        } as Contract);
+      }
+      
       // Clear form
       setReviewFile(null);
       setReviewInstructions("");
