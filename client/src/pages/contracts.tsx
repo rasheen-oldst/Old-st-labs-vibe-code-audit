@@ -65,27 +65,62 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
       sections.riskAssessment = riskMatch[1].trim();
     }
     
-    // Extract tables
+    // Parse table data with better logic for text-based tables
     const parseTableFromText = (tableText: string) => {
       const lines = tableText.split('\n').filter(line => line.trim());
       const tableData = [];
       
-      for (const line of lines) {
-        if (line.includes('|') && !line.includes('---')) {
-          const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
-          if (cells.length >= 2) {
-            tableData.push(cells);
+      // Look for lines that contain pipe characters for table structure
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        
+        // Skip header separators and empty lines
+        if (line.includes('---') || line.includes('===') || !line.includes('|')) {
+          continue;
+        }
+        
+        // Parse table row
+        const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
+        
+        // Only include rows with meaningful content (not just headers)
+        if (cells.length >= 2 && !cells.every(cell => /^[A-Z\s]+$/.test(cell))) {
+          tableData.push(cells);
+        }
+      }
+      
+      return tableData;
+    };
+    
+    // Alternative parsing for clause issues if table format fails
+    const parseClauseIssues = (text: string) => {
+      const lines = text.split('\n').filter(line => line.trim());
+      const issues = [];
+      
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        
+        // Look for clause patterns like "| Delivery |" or "| Payment Terms |"
+        if (line.startsWith('|') && line.includes('|')) {
+          const parts = line.split('|').map(p => p.trim()).filter(p => p.length > 0);
+          if (parts.length >= 3) {
+            issues.push(parts);
           }
         }
       }
       
-      return tableData.slice(1); // Remove header row
+      return issues;
     };
     
     // Extract Clause Issues Table
     const clauseTableMatch = text.match(/\*\*CLAUSE-SPECIFIC ISSUES\*\*([\s\S]*?)(?=\*\*|$)/i);
     if (clauseTableMatch) {
-      sections.clauseIssues = parseTableFromText(clauseTableMatch[1]);
+      const tableData = parseTableFromText(clauseTableMatch[1]);
+      if (tableData.length === 0) {
+        // Fallback to alternative parsing
+        sections.clauseIssues = parseClauseIssues(clauseTableMatch[1]);
+      } else {
+        sections.clauseIssues = tableData;
+      }
     }
     
     // Extract Omissions Table
@@ -176,9 +211,9 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
                 <TableBody>
                   {parsed.clauseIssues.map((row, index) => (
                     <TableRow key={index}>
-                      <TableCell className="font-medium">{row[0]}</TableCell>
-                      <TableCell className="text-sm">{row[1]}</TableCell>
-                      <TableCell className="text-sm">{row[2]}</TableCell>
+                      <TableCell className="font-medium align-top">{row[0] || 'N/A'}</TableCell>
+                      <TableCell className="text-sm align-top">{row[1] || 'N/A'}</TableCell>
+                      <TableCell className="text-sm align-top">{row[2] || 'N/A'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

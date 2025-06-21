@@ -2446,9 +2446,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Clause-Specific Issues Table
       if (sections.clauseIssues && sections.clauseIssues.length > 0) {
         yPosition = renderTable(doc, 'CLAUSE-SPECIFIC ISSUES', sections.clauseIssues, yPosition, [
-          { header: 'Clause', width: 30 },
-          { header: 'Issue', width: 60 },
-          { header: 'Proposed Solution', width: 80 }
+          { header: 'Clause', width: 40 },
+          { header: 'Issue Description', width: 70 },
+          { header: 'Proposed Amendment', width: 60 }
         ]);
       }
 
@@ -2646,16 +2646,25 @@ IMPORTANT: Format the output as HTML with proper formatting:
     const lines = tableText.split('\n').filter(line => line.trim());
     const tableData = [];
     
-    for (const line of lines) {
-      if (line.includes('|') && !line.includes('---')) {
-        const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
-        if (cells.length >= 2) {
-          tableData.push(cells);
-        }
+    // Look for lines that contain pipe characters for table structure
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      
+      // Skip header separators and empty lines
+      if (line.includes('---') || line.includes('===') || !line.includes('|')) {
+        continue;
+      }
+      
+      // Parse table row
+      const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
+      
+      // Only include rows with meaningful content (not just headers)
+      if (cells.length >= 2 && !cells.every(cell => /^[A-Z\s]+$/.test(cell))) {
+        tableData.push(cells);
       }
     }
     
-    return tableData.slice(1); // Remove header row
+    return tableData;
   }
 
   // Helper function to render a table in the PDF
@@ -2686,36 +2695,63 @@ IMPORTANT: Format the output as HTML with proper formatting:
     
     // Table rows
     doc.setTextColor(0, 0, 0);
+    doc.setFontSize(8);
+    
     tableData.forEach((row, index) => {
-      if (yPosition > 270) {
+      if (yPosition > 260) {
         doc.addPage();
         yPosition = 20;
+        
+        // Re-render headers on new page
+        doc.setFontSize(9);
+        doc.setTextColor(255, 255, 255);
+        doc.setFillColor(75, 85, 99);
+        xPosition = 20;
+        columns.forEach(col => {
+          doc.rect(xPosition, yPosition - 5, col.width, 8, 'F');
+          doc.text(col.header, xPosition + 2, yPosition);
+          xPosition += col.width;
+        });
+        yPosition += 10;
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(8);
       }
+      
+      // Calculate row height needed
+      let rowHeight = 8;
+      row.forEach((cell: string, cellIndex: number) => {
+        if (cellIndex < columns.length && cell) {
+          const cellLines = doc.splitTextToSize(cell.toString(), columns[cellIndex].width - 4);
+          rowHeight = Math.max(rowHeight, cellLines.length * 4 + 2);
+        }
+      });
       
       // Alternate row colors
       if (index % 2 === 0) {
         doc.setFillColor(249, 250, 251);
-        doc.rect(20, yPosition - 5, columns.reduce((sum, col) => sum + col.width, 0), 8, 'F');
+        doc.rect(20, yPosition - 2, columns.reduce((sum, col) => sum + col.width, 0), rowHeight, 'F');
       }
       
+      // Draw cell borders and content
       xPosition = 20;
       row.forEach((cell: string, cellIndex: number) => {
         if (cellIndex < columns.length) {
-          const cellLines = doc.splitTextToSize(cell, columns[cellIndex].width - 4);
-          cellLines.forEach((line: string, lineIndex: number) => {
-            doc.text(line, xPosition + 2, yPosition + (lineIndex * 4));
-          });
+          // Cell border
+          doc.setDrawColor(200, 200, 200);
+          doc.rect(xPosition, yPosition - 2, columns[cellIndex].width, rowHeight);
+          
+          // Cell content
+          if (cell) {
+            const cellLines = doc.splitTextToSize(cell.toString(), columns[cellIndex].width - 4);
+            cellLines.forEach((line: string, lineIndex: number) => {
+              doc.text(line, xPosition + 2, yPosition + 2 + (lineIndex * 4));
+            });
+          }
           xPosition += columns[cellIndex].width;
         }
       });
       
-      yPosition += Math.max(8, row.reduce((maxLines: number, cell: string, cellIndex: number) => {
-        if (cellIndex < columns.length) {
-          const lines = doc.splitTextToSize(cell, columns[cellIndex].width - 4);
-          return Math.max(maxLines, lines.length * 4);
-        }
-        return maxLines;
-      }, 8));
+      yPosition += rowHeight + 2;
     });
     
     return yPosition + 10;

@@ -221,9 +221,9 @@ async function performContractAnalysis(
     **CLAUSE-SPECIFIC ISSUES**
     [Only include this section if specific clauses have issues]
 
-    | Clause | Clause Excerpt | Issue Description | Proposed Amendment |
-    |--------|----------------|-------------------|-------------------|
-    | [Clause Number/Name] | "[Brief excerpt of problematic wording]" | [Clear explanation of why this should be amended] | "[Proposed contract text to resolve the issue]" |
+    | Clause | Issue Description | Proposed Amendment |
+    |--------|-------------------|-------------------|
+    | [Clause Number/Name] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
 
     **CONTRACT OMISSIONS**
     [Only include this section if there are missing clauses]
@@ -532,9 +532,9 @@ Overall Risk Score: [1-10] - [Risk Level Description]
 **CLAUSE-SPECIFIC ISSUES**
 [Only include this section if specific clauses have issues]
 
-| Clause | Clause Excerpt | Issue Description | Proposed Amendment |
-|--------|----------------|-------------------|-------------------|
-| [Clause Number/Name] | "[Brief excerpt of problematic wording]" | [Clear explanation of why this should be amended] | "[Proposed contract text to resolve the issue]" |
+| Clause | Issue Description | Proposed Amendment |
+|--------|-------------------|-------------------|
+| [Clause Number/Name] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
 
 **CONTRACT OMISSIONS**
 [Only include this section if there are missing clauses]
