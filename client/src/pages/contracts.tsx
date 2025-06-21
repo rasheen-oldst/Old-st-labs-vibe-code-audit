@@ -91,18 +91,22 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
       return tableData;
     };
     
-    // Alternative parsing for clause issues if table format fails
-    const parseClauseIssues = (text: string) => {
-      const lines = text.split('\n').filter(line => line.trim());
+    // Parse clause issues from the existing raw text format
+    const parseClauseIssuesFromRawText = (text: string) => {
       const issues = [];
+      const lines = text.split('\n');
       
+      // Look for patterns like "| Delivery | "The Supplier shall..." | Issue... | Amendment... |"
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
         
-        // Look for clause patterns like "| Delivery |" or "| Payment Terms |"
-        if (line.startsWith('|') && line.includes('|')) {
+        if (line.startsWith('|') && line.endsWith('|') && line.split('|').length >= 4) {
           const parts = line.split('|').map(p => p.trim()).filter(p => p.length > 0);
-          if (parts.length >= 3) {
+          
+          // Skip header rows and separator rows
+          if (parts.length >= 3 && 
+              !parts.every(p => /^[A-Z\s]+$/.test(p)) && 
+              !parts.every(p => p.includes('-'))) {
             issues.push(parts);
           }
         }
@@ -116,8 +120,8 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
     if (clauseTableMatch) {
       const tableData = parseTableFromText(clauseTableMatch[1]);
       if (tableData.length === 0) {
-        // Fallback to alternative parsing
-        sections.clauseIssues = parseClauseIssues(clauseTableMatch[1]);
+        // Try parsing from raw text format
+        sections.clauseIssues = parseClauseIssuesFromRawText(clauseTableMatch[1]);
       } else {
         sections.clauseIssues = tableData;
       }
@@ -145,6 +149,8 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
   };
 
   const parsed = parseStructuredAnalysis(analysis);
+  
+
 
   return (
     <div className="space-y-6">
@@ -212,8 +218,8 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
                   {parsed.clauseIssues.map((row, index) => (
                     <TableRow key={index}>
                       <TableCell className="font-medium align-top">{row[0] || 'N/A'}</TableCell>
-                      <TableCell className="text-sm align-top">{row[1] || 'N/A'}</TableCell>
-                      <TableCell className="text-sm align-top">{row[2] || 'N/A'}</TableCell>
+                      <TableCell className="text-sm align-top">{row[row.length === 4 ? 2 : 1] || 'N/A'}</TableCell>
+                      <TableCell className="text-sm align-top">{row[row.length === 4 ? 3 : 2] || 'N/A'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

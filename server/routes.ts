@@ -2393,21 +2393,20 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Parse and render the structured analysis content
       const sections = parseStructuredAnalysis(analysis);
       
-      // Executive Summary
-      if (sections.executiveSummary) {
-        if (yPosition > 250) {
-          doc.addPage();
-          yPosition = 20;
-        }
+      // If no structured sections found, render the full analysis as fallback
+      if (!sections.executiveSummary && !sections.disclaimer && !sections.riskAssessment && 
+          !sections.clauseIssues && !sections.omissions && !sections.recommendations && !sections.keyTakeaways) {
+        
+        // Full Analysis Text
         doc.setFontSize(14);
         doc.setTextColor(31, 41, 55);
-        doc.text('EXECUTIVE SUMMARY', 20, yPosition);
-        yPosition += 10;
+        doc.text('CONTRACT ANALYSIS', 20, yPosition);
+        yPosition += 15;
         
         doc.setFontSize(10);
         doc.setTextColor(0, 0, 0);
-        const summaryLines = doc.splitTextToSize(sections.executiveSummary, 170);
-        summaryLines.forEach((line: string) => {
+        const analysisLines = doc.splitTextToSize(analysis, 170);
+        analysisLines.forEach((line: string) => {
           if (yPosition > 270) {
             doc.addPage();
             yPosition = 20;
@@ -2416,6 +2415,32 @@ IMPORTANT: Format the output as HTML with proper formatting:
           yPosition += 5;
         });
         yPosition += 10;
+        
+      } else {
+        // Executive Summary
+        if (sections.executiveSummary) {
+          if (yPosition > 250) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          doc.setFontSize(14);
+          doc.setTextColor(31, 41, 55);
+          doc.text('EXECUTIVE SUMMARY', 20, yPosition);
+          yPosition += 10;
+          
+          doc.setFontSize(10);
+          doc.setTextColor(0, 0, 0);
+          const summaryLines = doc.splitTextToSize(sections.executiveSummary, 170);
+          summaryLines.forEach((line: string) => {
+            if (yPosition > 270) {
+              doc.addPage();
+              yPosition = 20;
+            }
+            doc.text(line, 20, yPosition);
+            yPosition += 5;
+          });
+          yPosition += 10;
+        }
       }
 
       // Disclaimer
