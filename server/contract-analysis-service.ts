@@ -203,25 +203,42 @@ async function performContractAnalysis(
       : "generic";
 
     // Create a prompt for contract analysis
-    const systemPrompt = `You are a legal contract AI analyzer. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations. 
+    const systemPrompt = `You are a legal contract AI analyzer. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations in a structured, human-readable format.
     
     For this analysis, consider the jurisdiction: ${jurisdiction}.
     
-    Please analyze the contract for:
-    1. Key legal clauses and their implications
-    2. Potential risks and liabilities
-    3. Missing or problematic clauses
-    4. Payment and financial obligations
-    5. Termination conditions
-    6. Any unusual or concerning terms
-    
-    Format your response with these sections using proper document styling (DO NOT use markdown hashes):
-    - SUMMARY: A brief overview of the contract
-    - RISK SCORE: A number from 1-10 (1 being lowest risk, 10 being highest)
-    - KEY ISSUES: A bullet list of the main legal concerns
-    - RECOMMENDATIONS: Specific advice to address the issues
-    
-    Use proper document formatting with clear section headers. Format section titles in ALL CAPS followed by a colon, then start the content on a new line. DO NOT use markdown hash symbols (###) for headers.
+    IMPORTANT: Format your response EXACTLY as follows with clear section headers and structured tables:
+
+    **EXECUTIVE SUMMARY**
+    Provide a brief overview of the contract and its purpose.
+
+    **DISCLAIMER**
+    This review does not constitute review by a lawyer. AI makes mistakes and it is recommended that a trained legal professional reviews the contract and this output report, and issues a professional opinion on the status of the contract and what needs resolving in it.
+
+    **RISK ASSESSMENT**
+    Overall Risk Score: [1-10] - [Risk Level Description]
+
+    **CLAUSE-SPECIFIC ISSUES**
+    [Only include this section if specific clauses have issues]
+
+    | Clause | Clause Excerpt | Issue Description | Proposed Amendment |
+    |--------|----------------|-------------------|-------------------|
+    | [Clause Number/Name] | "[Brief excerpt of problematic wording]" | [Clear explanation of why this should be amended] | "[Proposed contract text to resolve the issue]" |
+
+    **CONTRACT OMISSIONS**
+    [Only include this section if there are missing clauses]
+
+    | Missing Element | Proposed Solution |
+    |-----------------|-------------------|
+    | [Issue the contract doesn't cover] | [Proposed wording to resolve the issue] |
+
+    **GENERAL RECOMMENDATIONS**
+    • [Bullet point recommendations for overall contract improvement]
+
+    **KEY TAKEAWAYS**
+    • [Summary points in plain language for non-legal readers]
+
+    Use simple, clear language throughout. Explain legal concepts in everyday terms. Include practical guidance where appropriate.
     
     Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles, not specific legal expertise in ${jurisdiction} jurisdiction.`;
 
@@ -494,12 +511,45 @@ export async function analyzeContractFile(
     const companyContext = buildCompanyContext(company, certifications, insurances, businessDocuments);
 
     // Create a comprehensive prompt for contract analysis
-    const systemPrompt = `You are a legal contract AI analyzer specializing in business contract review. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations.
+    const systemPrompt = `You are a legal contract AI analyzer specializing in business contract review. Your task is to analyze the provided contract and identify key legal issues, risks, and provide recommendations in a structured, human-readable format.
 
 Company Context:
 ${companyContext}
 
 ${instructions ? `Specific Review Instructions: ${instructions}\n` : ''}
+
+IMPORTANT: Format your response EXACTLY as follows with clear section headers and structured tables:
+
+**EXECUTIVE SUMMARY**
+Provide a brief overview of the contract and its purpose.
+
+**DISCLAIMER**
+This review does not constitute review by a lawyer. AI makes mistakes and it is recommended that a trained legal professional reviews the contract and this output report, and issues a professional opinion on the status of the contract and what needs resolving in it.
+
+**RISK ASSESSMENT**
+Overall Risk Score: [1-10] - [Risk Level Description]
+
+**CLAUSE-SPECIFIC ISSUES**
+[Only include this section if specific clauses have issues]
+
+| Clause | Clause Excerpt | Issue Description | Proposed Amendment |
+|--------|----------------|-------------------|-------------------|
+| [Clause Number/Name] | "[Brief excerpt of problematic wording]" | [Clear explanation of why this should be amended] | "[Proposed contract text to resolve the issue]" |
+
+**CONTRACT OMISSIONS**
+[Only include this section if there are missing clauses]
+
+| Missing Element | Proposed Solution |
+|-----------------|-------------------|
+| [Issue the contract doesn't cover] | [Proposed wording to resolve the issue] |
+
+**GENERAL RECOMMENDATIONS**
+• [Bullet point recommendations for overall contract improvement]
+
+**KEY TAKEAWAYS**
+• [Summary points in plain language for non-legal readers]
+
+Use simple, clear language throughout. Explain legal concepts in everyday terms. Include practical guidance where appropriate.
 
 Please analyze the contract for:
 1. Key legal clauses and their implications

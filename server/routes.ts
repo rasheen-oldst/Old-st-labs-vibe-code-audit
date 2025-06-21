@@ -2390,27 +2390,131 @@ IMPORTANT: Format the output as HTML with proper formatting:
         yPosition += 15;
       }
 
-      // Analysis Summary
-      doc.setFontSize(14);
-      doc.setTextColor(31, 41, 55);
-      doc.text('ANALYSIS SUMMARY', 20, yPosition);
-      yPosition += 10;
+      // Parse and render the structured analysis content
+      const sections = parseStructuredAnalysis(analysis);
       
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      
-      // Split analysis text into lines that fit the page
-      const analysisLines = doc.splitTextToSize(analysis, 170);
-      analysisLines.forEach((line: string) => {
-        if (yPosition > 270) {
+      // Executive Summary
+      if (sections.executiveSummary) {
+        if (yPosition > 250) {
           doc.addPage();
           yPosition = 20;
         }
-        doc.text(line, 20, yPosition);
-        yPosition += 5;
-      });
-      
-      yPosition += 10;
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('EXECUTIVE SUMMARY', 20, yPosition);
+        yPosition += 10;
+        
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        const summaryLines = doc.splitTextToSize(sections.executiveSummary, 170);
+        summaryLines.forEach((line: string) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          doc.text(line, 20, yPosition);
+          yPosition += 5;
+        });
+        yPosition += 10;
+      }
+
+      // Disclaimer
+      if (sections.disclaimer) {
+        if (yPosition > 250) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        doc.setFontSize(12);
+        doc.setTextColor(220, 38, 38); // Red color for disclaimer
+        doc.text('IMPORTANT DISCLAIMER', 20, yPosition);
+        yPosition += 8;
+        
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        const disclaimerLines = doc.splitTextToSize(sections.disclaimer, 170);
+        disclaimerLines.forEach((line: string) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          doc.text(line, 20, yPosition);
+          yPosition += 4;
+        });
+        yPosition += 12;
+      }
+
+      // Clause-Specific Issues Table
+      if (sections.clauseIssues && sections.clauseIssues.length > 0) {
+        yPosition = renderTable(doc, 'CLAUSE-SPECIFIC ISSUES', sections.clauseIssues, yPosition, [
+          { header: 'Clause', width: 30 },
+          { header: 'Issue', width: 60 },
+          { header: 'Proposed Solution', width: 80 }
+        ]);
+      }
+
+      // Contract Omissions Table
+      if (sections.omissions && sections.omissions.length > 0) {
+        yPosition = renderTable(doc, 'CONTRACT OMISSIONS', sections.omissions, yPosition, [
+          { header: 'Missing Element', width: 80 },
+          { header: 'Proposed Solution', width: 90 }
+        ]);
+      }
+
+      // General Recommendations
+      if (sections.recommendations && sections.recommendations.length > 0) {
+        if (yPosition > 240) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('GENERAL RECOMMENDATIONS', 20, yPosition);
+        yPosition += 10;
+        
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        sections.recommendations.forEach((rec: string) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          const recLines = doc.splitTextToSize(`• ${rec}`, 165);
+          recLines.forEach((line: string) => {
+            doc.text(line, 25, yPosition);
+            yPosition += 5;
+          });
+          yPosition += 2;
+        });
+        yPosition += 10;
+      }
+
+      // Key Takeaways
+      if (sections.keyTakeaways && sections.keyTakeaways.length > 0) {
+        if (yPosition > 240) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        doc.setFontSize(14);
+        doc.setTextColor(31, 41, 55);
+        doc.text('KEY TAKEAWAYS', 20, yPosition);
+        yPosition += 10;
+        
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        sections.keyTakeaways.forEach((takeaway: string) => {
+          if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          const takeawayLines = doc.splitTextToSize(`• ${takeaway}`, 165);
+          takeawayLines.forEach((line: string) => {
+            doc.text(line, 25, yPosition);
+            yPosition += 5;
+          });
+          yPosition += 2;
+        });
+        yPosition += 10;
+      }
 
       // Key Issues
       if (keyIssues && keyIssues.length > 0) {
@@ -2493,6 +2597,129 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.status(500).json({ message: "Failed to generate PDF report" });
     }
   });
+
+  // Helper function to parse structured analysis content
+  function parseStructuredAnalysis(analysis: string) {
+    const sections: any = {};
+    
+    // Extract Executive Summary
+    const summaryMatch = analysis.match(/\*\*EXECUTIVE SUMMARY\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (summaryMatch) {
+      sections.executiveSummary = summaryMatch[1].trim();
+    }
+    
+    // Extract Disclaimer
+    const disclaimerMatch = analysis.match(/\*\*DISCLAIMER\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (disclaimerMatch) {
+      sections.disclaimer = disclaimerMatch[1].trim();
+    }
+    
+    // Extract Clause Issues Table
+    const clauseTableMatch = analysis.match(/\*\*CLAUSE-SPECIFIC ISSUES\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (clauseTableMatch) {
+      sections.clauseIssues = parseTableFromText(clauseTableMatch[1]);
+    }
+    
+    // Extract Omissions Table
+    const omissionsTableMatch = analysis.match(/\*\*CONTRACT OMISSIONS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (omissionsTableMatch) {
+      sections.omissions = parseTableFromText(omissionsTableMatch[1]);
+    }
+    
+    // Extract Recommendations
+    const recMatch = analysis.match(/\*\*GENERAL RECOMMENDATIONS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (recMatch) {
+      sections.recommendations = recMatch[1].split('•').map(item => item.trim()).filter(item => item.length > 0);
+    }
+    
+    // Extract Key Takeaways
+    const takeawaysMatch = analysis.match(/\*\*KEY TAKEAWAYS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (takeawaysMatch) {
+      sections.keyTakeaways = takeawaysMatch[1].split('•').map(item => item.trim()).filter(item => item.length > 0);
+    }
+    
+    return sections;
+  }
+
+  // Helper function to parse table data from text
+  function parseTableFromText(tableText: string) {
+    const lines = tableText.split('\n').filter(line => line.trim());
+    const tableData = [];
+    
+    for (const line of lines) {
+      if (line.includes('|') && !line.includes('---')) {
+        const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
+        if (cells.length >= 2) {
+          tableData.push(cells);
+        }
+      }
+    }
+    
+    return tableData.slice(1); // Remove header row
+  }
+
+  // Helper function to render a table in the PDF
+  function renderTable(doc: any, title: string, tableData: any[], yPosition: number, columns: any[]) {
+    if (yPosition > 220) {
+      doc.addPage();
+      yPosition = 20;
+    }
+    
+    // Table title
+    doc.setFontSize(14);
+    doc.setTextColor(31, 41, 55);
+    doc.text(title, 20, yPosition);
+    yPosition += 15;
+    
+    // Table headers
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.setFillColor(75, 85, 99);
+    
+    let xPosition = 20;
+    columns.forEach(col => {
+      doc.rect(xPosition, yPosition - 5, col.width, 8, 'F');
+      doc.text(col.header, xPosition + 2, yPosition);
+      xPosition += col.width;
+    });
+    yPosition += 10;
+    
+    // Table rows
+    doc.setTextColor(0, 0, 0);
+    tableData.forEach((row, index) => {
+      if (yPosition > 270) {
+        doc.addPage();
+        yPosition = 20;
+      }
+      
+      // Alternate row colors
+      if (index % 2 === 0) {
+        doc.setFillColor(249, 250, 251);
+        doc.rect(20, yPosition - 5, columns.reduce((sum, col) => sum + col.width, 0), 8, 'F');
+      }
+      
+      xPosition = 20;
+      row.forEach((cell: string, cellIndex: number) => {
+        if (cellIndex < columns.length) {
+          const cellLines = doc.splitTextToSize(cell, columns[cellIndex].width - 4);
+          cellLines.forEach((line: string, lineIndex: number) => {
+            doc.text(line, xPosition + 2, yPosition + (lineIndex * 4));
+          });
+          xPosition += columns[cellIndex].width;
+        }
+      });
+      
+      yPosition += Math.max(8, row.reduce((maxLines: number, cell: string, cellIndex: number) => {
+        if (cellIndex < columns.length) {
+          const lines = doc.splitTextToSize(cell, columns[cellIndex].width - 4);
+          return Math.max(maxLines, lines.length * 4);
+        }
+        return maxLines;
+      }, 8));
+    });
+    
+    return yPosition + 10;
+  }
   
   // User routes
   app.get("/api/users", isAdmin, async (req, res) => {

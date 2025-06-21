@@ -32,6 +32,259 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
+// Enhanced Analysis Display Component
+interface ParsedAnalysis {
+  executiveSummary?: string;
+  disclaimer?: string;
+  riskAssessment?: string;
+  clauseIssues?: string[][];
+  omissions?: string[][];
+  recommendations?: string[];
+  keyTakeaways?: string[];
+}
+
+const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
+  const parseStructuredAnalysis = (text: string): ParsedAnalysis => {
+    const sections: ParsedAnalysis = {};
+    
+    // Extract Executive Summary
+    const summaryMatch = text.match(/\*\*EXECUTIVE SUMMARY\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (summaryMatch) {
+      sections.executiveSummary = summaryMatch[1].trim();
+    }
+    
+    // Extract Disclaimer
+    const disclaimerMatch = text.match(/\*\*DISCLAIMER\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (disclaimerMatch) {
+      sections.disclaimer = disclaimerMatch[1].trim();
+    }
+    
+    // Extract Risk Assessment
+    const riskMatch = text.match(/\*\*RISK ASSESSMENT\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (riskMatch) {
+      sections.riskAssessment = riskMatch[1].trim();
+    }
+    
+    // Extract tables
+    const parseTableFromText = (tableText: string) => {
+      const lines = tableText.split('\n').filter(line => line.trim());
+      const tableData = [];
+      
+      for (const line of lines) {
+        if (line.includes('|') && !line.includes('---')) {
+          const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell.length > 0);
+          if (cells.length >= 2) {
+            tableData.push(cells);
+          }
+        }
+      }
+      
+      return tableData.slice(1); // Remove header row
+    };
+    
+    // Extract Clause Issues Table
+    const clauseTableMatch = text.match(/\*\*CLAUSE-SPECIFIC ISSUES\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (clauseTableMatch) {
+      sections.clauseIssues = parseTableFromText(clauseTableMatch[1]);
+    }
+    
+    // Extract Omissions Table
+    const omissionsTableMatch = text.match(/\*\*CONTRACT OMISSIONS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (omissionsTableMatch) {
+      sections.omissions = parseTableFromText(omissionsTableMatch[1]);
+    }
+    
+    // Extract Recommendations
+    const recMatch = text.match(/\*\*GENERAL RECOMMENDATIONS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (recMatch) {
+      sections.recommendations = recMatch[1].split('•').map(item => item.trim()).filter(item => item.length > 0);
+    }
+    
+    // Extract Key Takeaways
+    const takeawaysMatch = text.match(/\*\*KEY TAKEAWAYS\*\*([\s\S]*?)(?=\*\*|$)/i);
+    if (takeawaysMatch) {
+      sections.keyTakeaways = takeawaysMatch[1].split('•').map(item => item.trim()).filter(item => item.length > 0);
+    }
+    
+    return sections;
+  };
+
+  const parsed = parseStructuredAnalysis(analysis);
+
+  return (
+    <div className="space-y-6">
+      {/* Executive Summary */}
+      {parsed.executiveSummary && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-slate-900">
+              <FileText className="h-5 w-5 mr-2" />
+              Executive Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-slate-700 leading-relaxed">{parsed.executiveSummary}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Important Disclaimer */}
+      {parsed.disclaimer && (
+        <Alert className="border-red-200 bg-red-50">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle className="text-red-700">Important Disclaimer</AlertTitle>
+          <AlertDescription className="text-red-700">
+            {parsed.disclaimer}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Risk Assessment */}
+      {parsed.riskAssessment && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-slate-900">
+              <AlertTriangle className="h-5 w-5 mr-2" />
+              Risk Assessment
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-slate-700 font-medium">{parsed.riskAssessment}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Clause-Specific Issues Table */}
+      {parsed.clauseIssues && parsed.clauseIssues.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-amber-600">
+              <FileWarning className="h-5 w-5 mr-2" />
+              Clause-Specific Issues
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="font-medium">Clause</TableHead>
+                    <TableHead className="font-medium">Issue Description</TableHead>
+                    <TableHead className="font-medium">Proposed Amendment</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {parsed.clauseIssues.map((row, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="font-medium">{row[0]}</TableCell>
+                      <TableCell className="text-sm">{row[1]}</TableCell>
+                      <TableCell className="text-sm">{row[2]}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Contract Omissions Table */}
+      {parsed.omissions && parsed.omissions.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-orange-600">
+              <AlertTriangle className="h-5 w-5 mr-2" />
+              Contract Omissions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="font-medium">Missing Element</TableHead>
+                    <TableHead className="font-medium">Proposed Solution</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {parsed.omissions.map((row, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="font-medium">{row[0]}</TableCell>
+                      <TableCell className="text-sm">{row[1]}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* General Recommendations */}
+      {parsed.recommendations && parsed.recommendations.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-blue-600">
+              <Lightbulb className="h-5 w-5 mr-2" />
+              General Recommendations
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              {parsed.recommendations.map((rec, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                  <span className="text-sm text-slate-700">{rec}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Key Takeaways */}
+      {parsed.keyTakeaways && parsed.keyTakeaways.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-green-600">
+              <FileCheck className="h-5 w-5 mr-2" />
+              Key Takeaways
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              {parsed.keyTakeaways.map((takeaway, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <div className="h-2 w-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
+                  <span className="text-sm text-slate-700">{takeaway}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Fallback for unstructured content */}
+      {!parsed.executiveSummary && !parsed.disclaimer && !parsed.riskAssessment && 
+       !parsed.clauseIssues && !parsed.omissions && !parsed.recommendations && !parsed.keyTakeaways && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-slate-900">
+              <FileScan className="h-5 w-5 mr-2" />
+              Contract Analysis
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="prose prose-sm max-w-none text-slate-700">
+              <div className="whitespace-pre-line">{analysis}</div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
 // Simplified contract form validation schema for MVP
 const formSchema = z.object({
   name: z.string().min(1, "Contract name is required"),
@@ -1997,17 +2250,8 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                     </div>
                   </div>
                   
-                  {/* Formatted Analysis Content */}
-                  <div className="bg-white border rounded-lg overflow-hidden">
-                    <div className="bg-slate-50 px-6 py-3 border-b">
-                      <h4 className="font-medium text-slate-900">Contract Review Analysis</h4>
-                    </div>
-                    <div className="p-6">
-                      <div className="prose prose-sm max-w-none text-slate-700">
-                        <div className="whitespace-pre-line">{contractAnalysis.analysis}</div>
-                      </div>
-                    </div>
-                  </div>
+                  {/* Enhanced Structured Analysis Content */}
+                  <EnhancedAnalysisDisplay analysis={contractAnalysis.analysis} />
                   
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
