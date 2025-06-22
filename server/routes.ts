@@ -2471,7 +2471,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Clause-Specific Issues Table
       if (sections.clauseIssues && sections.clauseIssues.length > 0) {
         yPosition = renderTable(doc, 'CLAUSE-SPECIFIC ISSUES', sections.clauseIssues, yPosition, [
-          { header: 'Clause', width: 40 },
+          { header: 'Clause Number', width: 40 },
           { header: 'Issue Description', width: 70 },
           { header: 'Proposed Amendment', width: 60 }
         ]);

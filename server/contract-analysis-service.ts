@@ -219,11 +219,11 @@ async function performContractAnalysis(
     Overall Risk Score: [1-10] - [Risk Level Description]
 
     **CLAUSE-SPECIFIC ISSUES**
-    [Only include this section if specific clauses have issues]
+    [Only include this section if specific clauses have issues. Always reference the actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")]
 
-    | Clause | Issue Description | Proposed Amendment |
-    |--------|-------------------|-------------------|
-    | [Clause Number/Name] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
+    | Clause Number | Issue Description | Proposed Amendment |
+    |---------------|-------------------|-------------------|
+    | [Actual clause number from contract] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
 
     **CONTRACT OMISSIONS**
     [Only include this section if there are missing clauses]
@@ -239,6 +239,12 @@ async function performContractAnalysis(
     • [Summary points in plain language for non-legal readers]
 
     Use simple, clear language throughout. Explain legal concepts in everyday terms. Include practical guidance where appropriate.
+    
+    IMPORTANT INSTRUCTIONS:
+    - Always reference actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")
+    - Format tables properly with clear markdown syntax
+    - Provide specific contract clause excerpts where relevant
+    - Be precise about which sections of the contract have issues
     
     Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles, not specific legal expertise in ${jurisdiction} jurisdiction.`;
 
@@ -530,11 +536,11 @@ This review does not constitute review by a lawyer. AI makes mistakes and it is 
 Overall Risk Score: [1-10] - [Risk Level Description]
 
 **CLAUSE-SPECIFIC ISSUES**
-[Only include this section if specific clauses have issues]
+[Only include this section if specific clauses have issues. Always reference the actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")]
 
-| Clause | Issue Description | Proposed Amendment |
-|--------|-------------------|-------------------|
-| [Clause Number/Name] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
+| Clause Number | Issue Description | Proposed Amendment |
+|---------------|-------------------|-------------------|
+| [Actual clause number from contract] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
 
 **CONTRACT OMISSIONS**
 [Only include this section if there are missing clauses]

@@ -204,22 +204,30 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
               Clause-Specific Issues
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="border-collapse">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="font-medium">Clause</TableHead>
-                    <TableHead className="font-medium">Issue Description</TableHead>
-                    <TableHead className="font-medium">Proposed Amendment</TableHead>
+                  <TableRow className="bg-amber-50 border-b-2 border-amber-200">
+                    <TableHead className="font-semibold text-amber-900 border-r border-amber-200 px-4 py-3">Clause Number</TableHead>
+                    <TableHead className="font-semibold text-amber-900 border-r border-amber-200 px-4 py-3">Issue Description</TableHead>
+                    <TableHead className="font-semibold text-amber-900 px-4 py-3">Proposed Amendment</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {parsed.clauseIssues.map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell className="font-medium align-top">{row[0] || 'N/A'}</TableCell>
-                      <TableCell className="text-sm align-top">{row[row.length === 4 ? 2 : 1] || 'N/A'}</TableCell>
-                      <TableCell className="text-sm align-top">{row[row.length === 4 ? 3 : 2] || 'N/A'}</TableCell>
+                    <TableRow key={index} className={index % 2 === 0 ? "bg-white hover:bg-amber-25" : "bg-amber-25 hover:bg-amber-50"}>
+                      <TableCell className="font-semibold text-amber-800 align-top border-r border-amber-200 bg-amber-50 px-4 py-4 min-w-32">
+                        <Badge variant="outline" className="text-amber-800 border-amber-300">
+                          {row[0] || 'N/A'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm align-top border-r border-amber-200 px-4 py-4 max-w-md">
+                        <div className="leading-relaxed text-slate-700">{row[row.length === 4 ? 2 : 1] || 'N/A'}</div>
+                      </TableCell>
+                      <TableCell className="text-sm align-top px-4 py-4 max-w-md">
+                        <div className="leading-relaxed text-slate-600 italic">{row[row.length === 4 ? 3 : 2] || 'N/A'}</div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -238,20 +246,24 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
               Contract Omissions
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="border-collapse">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="font-medium">Missing Element</TableHead>
-                    <TableHead className="font-medium">Proposed Solution</TableHead>
+                  <TableRow className="bg-orange-50 border-b-2 border-orange-200">
+                    <TableHead className="font-semibold text-orange-900 border-r border-orange-200 px-4 py-3">Missing Element</TableHead>
+                    <TableHead className="font-semibold text-orange-900 px-4 py-3">Proposed Solution</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {parsed.omissions.map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell className="font-medium">{row[0]}</TableCell>
-                      <TableCell className="text-sm">{row[1]}</TableCell>
+                    <TableRow key={index} className={index % 2 === 0 ? "bg-white hover:bg-orange-25" : "bg-orange-25 hover:bg-orange-50"}>
+                      <TableCell className="font-medium text-orange-800 align-top border-r border-orange-200 px-4 py-4 max-w-md">
+                        <div className="leading-relaxed">{row[0]}</div>
+                      </TableCell>
+                      <TableCell className="text-sm align-top px-4 py-4 max-w-md">
+                        <div className="leading-relaxed text-slate-600 italic">{row[1]}</div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
