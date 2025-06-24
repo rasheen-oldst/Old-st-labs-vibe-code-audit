@@ -138,6 +138,9 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- June 24, 2025. Implemented Stripe monetization with "Boost" subscription tier for unlimited AI usage
+- June 24, 2025. Changed AI usage from monthly to lifetime (10 free interactions total)
+- June 24, 2025. Added upgrade page with Stripe pricing table and billing management in Settings
 - June 24, 2025. Fixed Susan AI assistant functionality - resolved usage limit blocking queries
 - June 24, 2025. Enhanced contract analysis with proper table formatting and clause number references
 - June 13, 2025. Initial setup

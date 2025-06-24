@@ -105,10 +105,10 @@ export function useAiChat() {
       setCurrentQuery("");
       
       // Check if it's a usage limit error
-      if (error.message.includes("Monthly AI interaction limit reached")) {
+      if (error.message.includes("free AI interactions") || error.message.includes("upgrade to Boost")) {
         toast({
           title: "Usage Limit Reached",
-          description: "You've reached your monthly AI interaction limit. Please upgrade to continue using Susan.",
+          description: "You've used all 10 free AI interactions. Please upgrade to Boost for unlimited access.",
           variant: "destructive",
         });
       } else {

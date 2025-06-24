@@ -2,14 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 
 // Interface for AI usage data returned from the API
 export interface AiUsageData {
-  currentMonth: {
-    count: number;
-    year: number;
-    month: number;
-  };
-  isLimitReached: boolean;
-  isPremium: boolean;
+  totalUsage: number;
   freeLimit: number;
+  hasSubscription: boolean;
+  remaining: number | "unlimited";
+  isLimitReached: boolean;
 }
 
 export function useAiUsage() {
@@ -25,24 +22,21 @@ export function useAiUsage() {
     retryDelay: 1000,
     // Set default values in case the API fails
     placeholderData: {
-      currentMonth: {
-        count: 0,
-        year: new Date().getFullYear(),
-        month: new Date().getMonth() + 1
-      },
-      isLimitReached: false,
-      isPremium: false,
-      freeLimit: 10
+      totalUsage: 0,
+      freeLimit: 10,
+      hasSubscription: false,
+      remaining: 10,
+      isLimitReached: false
     }
   });
 
-  const remainingFreeUsage = aiUsage 
-    ? Math.max(0, aiUsage.freeLimit - aiUsage.currentMonth.count)
-    : 0;
+  const remainingFreeUsage = aiUsage?.hasSubscription 
+    ? "unlimited" 
+    : (typeof aiUsage?.remaining === "number" ? aiUsage.remaining : 0);
   
-  const usagePercentage = aiUsage 
-    ? Math.min(100, Math.round((aiUsage.currentMonth.count / aiUsage.freeLimit) * 100)) 
-    : 0;
+  const usagePercentage = aiUsage?.hasSubscription 
+    ? 0 
+    : (aiUsage ? Math.min(100, Math.round((aiUsage.totalUsage / aiUsage.freeLimit) * 100)) : 0);
 
   return {
     aiUsage,

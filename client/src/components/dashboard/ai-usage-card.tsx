@@ -1,18 +1,24 @@
-import { useAiUsage } from "@/hooks/use-ai-usage";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CircleDollarSign, Lock, Unlock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CircleDollarSign, Lock, Unlock, ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Link } from "wouter";
+
+interface AiUsageData {
+  totalUsage: number;
+  freeLimit: number;
+  hasSubscription: boolean;
+  remaining: number | "unlimited";
+  isLimitReached: boolean;
+}
 
 export default function AiUsageCard() {
-  const { 
-    aiUsage, 
-    isLoading, 
-    remainingFreeUsage, 
-    usagePercentage,
-    getMonthName 
-  } = useAiUsage();
+  const { data: aiUsage, isLoading } = useQuery<AiUsageData>({
+    queryKey: ["/api/ai-usage"],
+  });
   
   if (isLoading) {
     return (
@@ -28,9 +34,12 @@ export default function AiUsageCard() {
       </Card>
     );
   }
-  
-  const monthName = getMonthName(aiUsage?.currentMonth.month || 1);
-  const year = aiUsage?.currentMonth.year || new Date().getFullYear();
+
+  if (!aiUsage) return null;
+
+  const usagePercentage = aiUsage.hasSubscription 
+    ? 0 
+    : Math.min(100, (aiUsage.totalUsage / aiUsage.freeLimit) * 100);
   
   return (
     <Card>
@@ -39,36 +48,55 @@ export default function AiUsageCard() {
           <CardTitle className="text-lg font-semibold flex items-center gap-2">
             <CircleDollarSign className="h-5 w-5 text-primary" />
             AI Usage
-            {aiUsage?.isPremium ? (
-              <Badge variant="outline" className="ml-2 bg-primary/10 text-primary border-primary/20">
-                Premium
+            {aiUsage.hasSubscription ? (
+              <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200">
+                Boost
               </Badge>
             ) : null}
           </CardTitle>
-          {aiUsage?.isLimitReached ? (
+          {aiUsage.isLimitReached ? (
             <Badge variant="destructive" className="flex gap-1 items-center">
               <Lock className="h-3 w-3" /> Limit Reached
             </Badge>
           ) : (
-            <Badge variant="outline" className="flex gap-1 items-center bg-green-50 text-green-700 border-green-200">
-              <Unlock className="h-3 w-3" /> {remainingFreeUsage} Remaining
+            <Badge variant="outline" className={
+              aiUsage.hasSubscription 
+                ? "bg-blue-50 text-blue-700 border-blue-200 flex gap-1 items-center"
+                : "bg-green-50 text-green-700 border-green-200 flex gap-1 items-center"
+            }>
+              <Unlock className="h-3 w-3" /> 
+              {aiUsage.hasSubscription ? "Unlimited" : `${aiUsage.remaining} Remaining`}
             </Badge>
           )}
         </div>
         <CardDescription>
-          {monthName} {year} usage ({aiUsage?.currentMonth.count || 0} / {aiUsage?.freeLimit || 10} credits)
+          {aiUsage.hasSubscription 
+            ? "Unlimited AI interactions with Boost subscription"
+            : `Lifetime usage (${aiUsage.totalUsage} / ${aiUsage.freeLimit} total)`
+          }
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Progress value={usagePercentage} className="h-2 mb-2" />
-        <p className="text-sm text-muted-foreground mt-2">
-          {aiUsage?.isPremium 
-            ? "You have unlimited AI requests with your premium subscription."
-            : aiUsage?.isLimitReached
-              ? "You've reached your free limit. Upgrade to premium for unlimited AI requests."
-              : `${remainingFreeUsage} free AI requests remaining this month.`
+        {!aiUsage.hasSubscription && (
+          <Progress value={usagePercentage} className="h-2 mb-4" />
+        )}
+        
+        <p className="text-sm text-muted-foreground mb-4">
+          {aiUsage.hasSubscription 
+            ? "You have unlimited AI interactions with Susan, your operations director."
+            : aiUsage.isLimitReached
+              ? "You've used all 10 free AI interactions. Upgrade to Boost for unlimited access."
+              : `${aiUsage.remaining} of ${aiUsage.freeLimit} free AI interactions remaining (lifetime).`
           }
         </p>
+
+        {!aiUsage.hasSubscription && (
+          <Link href="/upgrade">
+            <Button variant="outline" size="sm" className="w-full">
+              Upgrade to Boost <ArrowUpRight className="h-4 w-4 ml-1" />
+            </Button>
+          </Link>
+        )}
       </CardContent>
     </Card>
   );

@@ -461,6 +461,7 @@ export default function Settings() {
           <TabsTrigger value="users">User Management</TabsTrigger>
           <TabsTrigger value="company" disabled>Company Settings</TabsTrigger>
           <TabsTrigger value="account">My Account</TabsTrigger>
+          <TabsTrigger value="billing">Billing & Subscription</TabsTrigger>
           <TabsTrigger value="notifications" disabled>Notifications</TabsTrigger>
         </TabsList>
 
@@ -698,6 +699,71 @@ export default function Settings() {
             </CardHeader>
             <CardContent>
               <ChangePasswordForm />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="billing" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Billing & Subscription</CardTitle>
+              <CardDescription>
+                Manage your subscription and billing information
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Current Plan Status */}
+              <div className="border rounded-lg p-4 bg-gray-50">
+                <h4 className="font-semibold text-gray-900 mb-2">Current Plan</h4>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600">
+                      You are currently on the <strong>Free Plan</strong>
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      10 lifetime AI interactions • Basic features included
+                    </p>
+                  </div>
+                  <Link href="/upgrade">
+                    <Button variant="outline" size="sm">
+                      Upgrade to Boost
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Stripe Customer Portal */}
+              <div className="border rounded-lg p-4">
+                <h4 className="font-semibold text-gray-900 mb-2">Manage Subscription</h4>
+                <p className="text-sm text-gray-600 mb-4">
+                  Access your Stripe customer portal to manage your billing information, 
+                  download invoices, and update payment methods.
+                </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => window.open('https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400', '_blank')}
+                  className="w-full sm:w-auto"
+                >
+                  Open Billing Portal
+                </Button>
+              </div>
+
+              {/* Support Information */}
+              <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
+                <h4 className="font-semibold text-blue-900 mb-2">Need Help?</h4>
+                <p className="text-sm text-blue-700 mb-3">
+                  If you have any questions about billing or need assistance with your subscription, 
+                  our support team is here to help.
+                </p>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => window.open('mailto:support@buybill.co?subject=Billing Support', '_blank')}
+                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                >
+                  Contact Support
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

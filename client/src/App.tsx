@@ -17,6 +17,7 @@ import Settings from "@/pages/settings";
 import CentralPlexus from "@/pages/admin-portal";
 import AskSusan from "@/pages/ask-susan";
 import CarbonEmissions from "@/pages/carbon-emissions";
+import UpgradePage from "@/pages/upgrade";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
 import { AuthProvider } from "./hooks/use-auth";
@@ -41,6 +42,7 @@ function Router() {
       <ProtectedRoute path="/customers" component={() => <Layout><Customers /></Layout>} />
       <ProtectedRoute path="/carbon-emissions" component={() => <Layout><CarbonEmissions /></Layout>} />
       <ProtectedRoute path="/ask-susan" component={() => <Layout><AskSusan /></Layout>} />
+      <ProtectedRoute path="/upgrade" component={() => <Layout><UpgradePage /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
       <ProtectedRoute path="/admin-portal" component={() => <Layout><CentralPlexus /></Layout>} />
       <Route component={NotFound} />
