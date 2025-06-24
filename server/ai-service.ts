@@ -34,7 +34,7 @@ export async function generateAIResponse(
     // Check usage limits before processing the request
     const canProceed = await checkUsageLimit(companyId);
     if (!canProceed) {
-      const errorMessage = "Monthly AI interaction limit reached. Please upgrade to a premium subscription for unlimited access.";
+      const errorMessage = "You have used all 10 free AI interactions. Please upgrade to Boost for unlimited AI access.";
       console.log("Usage limit exceeded for company:", companyId);
       throw new Error(errorMessage);
     }
@@ -340,8 +340,8 @@ export async function deleteMessage(messageId: number, userId: number) {
 }
 
 /**
- * Check if a company has reached their monthly AI usage limit
- * Free accounts are limited to 10 interactions per month
+ * Check if a company has reached their lifetime AI usage limit
+ * Free accounts are limited to 10 interactions total (lifetime)
  * Premium subscribers have unlimited access
  */
 async function checkUsageLimit(companyId: number): Promise<boolean> {
@@ -354,28 +354,20 @@ async function checkUsageLimit(companyId: number): Promise<boolean> {
       return true;
     }
     
-    // For free accounts, check the monthly usage limit
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth() + 1;
-    
-    const [usageRecord] = await db
-      .select()
+    // For free accounts, check the total lifetime usage limit
+    const totalUsageResult = await db
+      .select({
+        totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+      })
       .from(aiChatUsage)
-      .where(
-        and(
-          eq(aiChatUsage.companyId, companyId),
-          eq(aiChatUsage.year, currentYear),
-          eq(aiChatUsage.month, currentMonth)
-        )
-      );
+      .where(eq(aiChatUsage.companyId, companyId));
     
-    const currentUsage = usageRecord?.requestCount || 0;
-    const freeLimit = 50; // Increased limit for testing and better user experience
+    const totalUsage = totalUsageResult[0]?.totalCount || 0;
+    const freeLimit = 10; // 10 total lifetime interactions for free accounts
     
-    console.log(`Usage check for company ${companyId}: ${currentUsage}/${freeLimit} interactions used this month`);
+    console.log(`Usage check for company ${companyId}: ${totalUsage}/${freeLimit} total interactions used (lifetime)`);
     
-    return currentUsage < freeLimit;
+    return totalUsage < freeLimit;
   } catch (error) {
     console.error("Error checking usage limit:", error);
     // In case of error, allow the request but log the issue

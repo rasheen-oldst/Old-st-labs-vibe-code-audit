@@ -4875,35 +4875,35 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
   app.get("/api/ai-usage", isAuthenticated, async (req, res) => {
     try {
       const companyId = req.user?.companyId;
-      
       if (!companyId) {
-        return res.status(400).json({ message: "Company ID is required" });
+        return res.status(400).json({ message: "Company ID required" });
       }
+
+      // Get company subscription status
+      const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
       
-      // Get current month usage
-      const currentMonthUsage = await storage.getCurrentMonthAiUsage(companyId);
-      
-      // Default values if no usage record exists yet
-      const usageData = {
-        currentMonth: {
-          count: currentMonthUsage?.requestCount || 0,
-          year: currentMonthUsage?.year || new Date().getFullYear(),
-          month: currentMonthUsage?.month || (new Date().getMonth() + 1),
-        },
-        isLimitReached: false,
-        isPremium: false, // This would typically come from a subscription service
-        freeLimit: 10, // Free tier limit of 10 AI interactions per month
-      };
-      
-      // Check if the user has reached their limit
-      if (!usageData.isPremium && usageData.currentMonth.count >= usageData.freeLimit) {
-        usageData.isLimitReached = true;
-      }
-      
-      res.json(usageData);
+      // Get total lifetime usage
+      const totalUsageResult = await db
+        .select({
+          totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+        })
+        .from(aiChatUsage)
+        .where(eq(aiChatUsage.companyId, companyId));
+
+      const totalUsage = totalUsageResult[0]?.totalCount || 0;
+      const hasSubscription = !!company?.stripeSubscriptionId;
+      const freeLimit = 10;
+
+      res.json({
+        totalUsage: totalUsage,
+        freeLimit: freeLimit,
+        hasSubscription: hasSubscription,
+        remaining: hasSubscription ? "unlimited" : Math.max(0, freeLimit - totalUsage),
+        isLimitReached: !hasSubscription && totalUsage >= freeLimit
+      });
     } catch (error) {
-      console.error("Error fetching AI usage stats:", error);
-      res.status(500).json({ message: "Failed to fetch AI usage statistics" });
+      console.error("Error fetching AI usage:", error);
+      res.status(500).json({ message: "Failed to fetch AI usage" });
     }
   });
   
