@@ -6,6 +6,28 @@ import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+// Alternative subscription method
+function DirectSubscriptionButton() {
+  const handleDirectBilling = () => {
+    // Open Stripe customer portal directly
+    window.open('https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400', '_blank');
+  };
+
+  return (
+    <div className="text-center p-6">
+      <Button 
+        onClick={handleDirectBilling}
+        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg"
+      >
+        Subscribe to Boost - £20/month
+      </Button>
+      <p className="text-sm text-gray-500 mt-3">
+        Secure billing powered by Stripe
+      </p>
+    </div>
+  );
+}
+
 // Stripe pricing table component
 function StripeEmbedded() {
   useEffect(() => {
@@ -25,12 +47,19 @@ function StripeEmbedded() {
   }, []);
 
   return (
-    <div className="stripe-pricing-wrapper min-h-[400px]">
+    <div className="stripe-pricing-wrapper">
       <stripe-pricing-table 
         pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
-        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD"
-        customer-email="">
+        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
       </stripe-pricing-table>
+      
+      {/* Fallback if Stripe table doesn't load */}
+      <div className="mt-6 pt-6 border-t">
+        <p className="text-center text-gray-600 mb-4">
+          Having trouble with the payment form above?
+        </p>
+        <DirectSubscriptionButton />
+      </div>
     </div>
   );
 }
@@ -54,113 +83,30 @@ export default function UpgradePage() {
         </p>
       </div>
 
-      {/* Current Usage Status */}
-      {aiUsage && (
-        <Card className="mb-8 border-l-4 border-l-orange-500">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <span>Current Plan: Free</span>
-              <Badge variant="outline">Limited</Badge>
-            </CardTitle>
-            <CardDescription>
-              You've used {aiUsage.totalUsage} of {aiUsage.freeLimit} free AI interactions
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
-
-      {/* Benefits Comparison */}
-      <div className="grid md:grid-cols-2 gap-6 mb-8">
-        <Card className="relative">
-          <CardHeader>
-            <CardTitle>Free Plan</CardTitle>
-            <CardDescription>Current plan</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>10 AI interactions (lifetime)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Full document management</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Supplier/customer connections</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Contract analysis (limited)</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="relative border-2 border-blue-500">
-          <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-            <Badge className="bg-blue-500 text-white">Recommended</Badge>
+      {/* Current Plan Status */}
+      <div className="bg-gray-50 border rounded-lg p-6 mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Current Plan: Free</h3>
+            <p className="text-gray-600">
+              You've used {aiUsage?.lifetime?.count || 0} of 10 free AI interactions
+            </p>
           </div>
-          <CardHeader>
-            <CardTitle className="text-blue-600">Boost Plan</CardTitle>
-            <CardDescription>Unlimited AI-powered operations</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span className="font-semibold">Unlimited AI interactions</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Full document management</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Supplier/customer connections</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Unlimited contract analysis</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Priority support</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600" />
-                <span>Advanced AI features</span>
-              </div>
-            </div>
-            <div className="mt-6 pt-4 border-t">
-              <Button 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                onClick={() => {
-                  // Scroll to Stripe pricing table
-                  const pricingSection = document.getElementById('stripe-pricing-section');
-                  if (pricingSection) {
-                    pricingSection.scrollIntoView({ behavior: 'smooth' });
-                  }
-                }}
-              >
-                Subscribe to Boost
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+          <Badge variant="outline">Limited</Badge>
+        </div>
       </div>
 
-      {/* Boost Plan Benefits */}
-      <Card className="mb-8">
+      {/* Subscription Card */}
+      <Card id="stripe-pricing-section">
         <CardHeader>
-          <CardTitle className="text-blue-600">Boost Plan Benefits</CardTitle>
+          <CardTitle>Boost Plan - £20/month</CardTitle>
           <CardDescription>
             Unlock unlimited AI-powered operations for your business
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid md:grid-cols-2 gap-4">
+          {/* Benefits List */}
+          <div className="grid md:grid-cols-2 gap-4 p-4 bg-blue-50 rounded-lg mb-6">
             <div className="flex items-center gap-2">
               <Check className="h-4 w-4 text-green-600" />
               <span className="font-semibold">Unlimited AI interactions</span>
@@ -178,18 +124,8 @@ export default function UpgradePage() {
               <span>Advanced AI features</span>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Stripe Pricing Table */}
-      <Card id="stripe-pricing-section">
-        <CardHeader>
-          <CardTitle>Subscribe to Boost - £20/month</CardTitle>
-          <CardDescription>
-            Secure payment processing powered by Stripe
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          {/* Stripe Pricing Table */}
           <StripeEmbedded />
         </CardContent>
       </Card>
@@ -200,17 +136,6 @@ export default function UpgradePage() {
           Secure payments powered by Stripe. Cancel anytime. Questions? Contact us at{" "}
           <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
             support@buybill.co
-          </a>
-        </p>
-        <p className="mt-2">
-          Having trouble with the payment form? Try{" "}
-          <a 
-            href="https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="text-blue-600 hover:underline"
-          >
-            accessing your billing portal directly
           </a>
         </p>
       </div>
