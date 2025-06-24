@@ -9,23 +9,27 @@ import { useEffect } from "react";
 // Stripe pricing table component
 function StripeEmbedded() {
   useEffect(() => {
-    // Dynamically load Stripe pricing table script
-    const script = document.createElement('script');
-    script.src = 'https://js.stripe.com/v3/pricing-table.js';
-    script.async = true;
-    document.head.appendChild(script);
-
-    return () => {
-      // Cleanup
-      document.head.removeChild(script);
-    };
+    // Load Stripe pricing table script
+    if (!document.querySelector('script[src="https://js.stripe.com/v3/pricing-table.js"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://js.stripe.com/v3/pricing-table.js';
+      script.async = true;
+      script.onload = () => {
+        console.log('Stripe pricing table script loaded');
+      };
+      script.onerror = () => {
+        console.error('Failed to load Stripe pricing table script');
+      };
+      document.head.appendChild(script);
+    }
   }, []);
 
   return (
-    <div className="stripe-pricing-wrapper">
+    <div className="stripe-pricing-wrapper min-h-[400px]">
       <stripe-pricing-table 
         pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
-        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
+        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD"
+        customer-email="">
       </stripe-pricing-table>
     </div>
   );
@@ -147,12 +151,42 @@ export default function UpgradePage() {
         </Card>
       </div>
 
+      {/* Boost Plan Benefits */}
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle className="text-blue-600">Boost Plan Benefits</CardTitle>
+          <CardDescription>
+            Unlock unlimited AI-powered operations for your business
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-green-600" />
+              <span className="font-semibold">Unlimited AI interactions</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-green-600" />
+              <span>Unlimited contract analysis</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-green-600" />
+              <span>Priority support</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-green-600" />
+              <span>Advanced AI features</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Stripe Pricing Table */}
       <Card id="stripe-pricing-section">
         <CardHeader>
-          <CardTitle>Subscribe to Boost</CardTitle>
+          <CardTitle>Subscribe to Boost - £20/month</CardTitle>
           <CardDescription>
-            Complete your subscription to unlock unlimited AI interactions
+            Secure payment processing powered by Stripe
           </CardDescription>
         </CardHeader>
         <CardContent>
