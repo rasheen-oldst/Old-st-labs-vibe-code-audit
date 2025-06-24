@@ -2890,6 +2890,15 @@ export class DatabaseStorage implements IStorage {
     return company || undefined;
   }
 
+  async updateCompanyStripeSubscription(customerId: string, subscriptionId: string | null): Promise<Company | undefined> {
+    const [company] = await db
+      .update(companies)
+      .set({ stripeSubscriptionId: subscriptionId })
+      .where(eq(companies.stripeCustomerId, customerId))
+      .returning();
+    return company || undefined;
+  }
+
   // AI Usage tracking methods
   async getAiUsage(companyId: number, year: number, month: number): Promise<AiChatUsage | undefined> {
     const [usage] = await db

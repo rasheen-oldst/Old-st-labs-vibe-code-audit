@@ -1,6 +1,5 @@
 import type { Express } from "express";
 import { storage } from "./storage";
-import { isAuthenticated } from "./auth";
 
 export function registerStripeRoutes(app: Express) {
   // Stripe webhook handler for subscription updates
@@ -46,7 +45,10 @@ export function registerStripeRoutes(app: Express) {
   });
   
   // Get subscription status for current user's company
-  app.get("/api/subscription/status", isAuthenticated, async (req, res) => {
+  app.get("/api/subscription/status", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
     try {
       const user = req.user;
       if (!user?.companyId) {

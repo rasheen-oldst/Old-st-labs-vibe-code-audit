@@ -256,6 +256,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication routes
   setupAuth(app);
   
+  // Set up Stripe routes
+  registerStripeRoutes(app);
+  
   // ISO 14001 Context generation routes
   app.post("/api/generate-iso-context", async (req, res) => {
     try {
