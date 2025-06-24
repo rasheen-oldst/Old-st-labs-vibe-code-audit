@@ -186,6 +186,7 @@ export interface IStorage {
   // Subscription methods
   updateStripeCustomerId(companyId: number, customerId: string): Promise<Company | undefined>;
   updateUserStripeInfo(companyId: number, data: { customerId: string; subscriptionId: string }): Promise<Company | undefined>;
+  updateCompanyStripeSubscription(customerId: string, subscriptionId: string | null): Promise<Company | undefined>;
   
   // AI Usage tracking methods
   getAiUsage(companyId: number, year: number, month: number): Promise<AiChatUsage | undefined>;

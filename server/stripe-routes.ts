@@ -3,16 +3,66 @@ import { storage } from "./storage";
 import { isAuthenticated } from "./auth";
 
 export function registerStripeRoutes(app: Express) {
-  // Stripe subscription endpoints would go here
-  // For now, we'll use the Stripe customer portal link directly
+  // Stripe webhook handler for subscription updates
+  app.post("/api/stripe/webhook", async (req, res) => {
+    try {
+      const event = req.body;
+      
+      // Handle the subscription events
+      switch (event.type) {
+        case 'customer.subscription.created':
+        case 'customer.subscription.updated':
+          const subscription = event.data.object;
+          const customerId = subscription.customer;
+          const subscriptionId = subscription.id;
+          
+          // Update company record with subscription ID
+          if (customerId && subscriptionId) {
+            await storage.updateCompanyStripeSubscription(customerId, subscriptionId);
+            console.log(`Updated subscription for customer ${customerId}: ${subscriptionId}`);
+          }
+          break;
+          
+        case 'customer.subscription.deleted':
+          const deletedSubscription = event.data.object;
+          const deletedCustomerId = deletedSubscription.customer;
+          
+          // Remove subscription ID from company record
+          if (deletedCustomerId) {
+            await storage.updateCompanyStripeSubscription(deletedCustomerId, null);
+            console.log(`Removed subscription for customer ${deletedCustomerId}`);
+          }
+          break;
+          
+        default:
+          console.log(`Unhandled Stripe event type: ${event.type}`);
+      }
+      
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Stripe webhook error:', error);
+      res.status(400).send('Webhook Error');
+    }
+  });
   
-  // Future: Add webhook handler for subscription updates
-  // app.post("/api/stripe/webhook", async (req, res) => {
-  //   // Handle Stripe webhook events
-  // });
-  
-  // Future: Get subscription status
-  // app.get("/api/subscription/status", isAuthenticated, async (req, res) => {
-  //   // Return subscription status for the user's company
-  // });
+  // Get subscription status for current user's company
+  app.get("/api/subscription/status", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+      
+      const company = await storage.getCompany(user.companyId);
+      const hasActiveSubscription = !!company?.stripeSubscriptionId;
+      
+      res.json({ 
+        hasActiveSubscription,
+        subscriptionId: company?.stripeSubscriptionId || null 
+      });
+    } catch (error) {
+      console.error('Error getting subscription status:', error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 }

@@ -23,6 +23,7 @@ import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { analyzeContract, analyzeContractFile, ContractAnalysisProvider } from './contract-analysis-service';
 import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
+import { registerStripeRoutes } from './stripe-routes';
 import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
