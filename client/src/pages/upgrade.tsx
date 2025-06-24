@@ -1,8 +1,35 @@
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+
+// Stripe pricing table component
+function StripeEmbedded() {
+  useEffect(() => {
+    // Dynamically load Stripe pricing table script
+    const script = document.createElement('script');
+    script.src = 'https://js.stripe.com/v3/pricing-table.js';
+    script.async = true;
+    document.head.appendChild(script);
+
+    return () => {
+      // Cleanup
+      document.head.removeChild(script);
+    };
+  }, []);
+
+  return (
+    <div className="stripe-pricing-wrapper">
+      <stripe-pricing-table 
+        pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
+        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
+      </stripe-pricing-table>
+    </div>
+  );
+}
 
 export default function UpgradePage() {
   const { user } = useAuth();
@@ -102,28 +129,34 @@ export default function UpgradePage() {
                 <span>Advanced AI features</span>
               </div>
             </div>
+            <div className="mt-6 pt-4 border-t">
+              <Button 
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                onClick={() => {
+                  // Scroll to Stripe pricing table
+                  const pricingSection = document.getElementById('stripe-pricing-section');
+                  if (pricingSection) {
+                    pricingSection.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+              >
+                Subscribe to Boost
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Stripe Pricing Table */}
-      <Card>
+      <Card id="stripe-pricing-section">
         <CardHeader>
-          <CardTitle>Choose Your Plan</CardTitle>
+          <CardTitle>Subscribe to Boost</CardTitle>
           <CardDescription>
-            Select the plan that best fits your business needs
+            Complete your subscription to unlock unlimited AI interactions
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="stripe-pricing-container" dangerouslySetInnerHTML={{
-            __html: `
-              <script async src="https://js.stripe.com/v3/pricing-table.js"></script>
-              <stripe-pricing-table 
-                pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
-                publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
-              </stripe-pricing-table>
-            `
-          }} />
+          <StripeEmbedded />
         </CardContent>
       </Card>
 
@@ -133,6 +166,17 @@ export default function UpgradePage() {
           Secure payments powered by Stripe. Cancel anytime. Questions? Contact us at{" "}
           <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
             support@buybill.co
+          </a>
+        </p>
+        <p className="mt-2">
+          Having trouble with the payment form? Try{" "}
+          <a 
+            href="https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:underline"
+          >
+            accessing your billing portal directly
           </a>
         </p>
       </div>
