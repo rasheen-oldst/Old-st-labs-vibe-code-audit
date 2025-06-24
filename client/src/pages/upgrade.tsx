@@ -115,13 +115,15 @@ export default function UpgradePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="stripe-pricing-container">
-            <script async src="https://js.stripe.com/v3/pricing-table.js"></script>
-            <stripe-pricing-table 
-              pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
-              publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
-            </stripe-pricing-table>
-          </div>
+          <div className="stripe-pricing-container" dangerouslySetInnerHTML={{
+            __html: `
+              <script async src="https://js.stripe.com/v3/pricing-table.js"></script>
+              <stripe-pricing-table 
+                pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
+                publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
+              </stripe-pricing-table>
+            `
+          }} />
         </CardContent>
       </Card>
 
