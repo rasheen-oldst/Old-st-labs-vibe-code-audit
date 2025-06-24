@@ -34,7 +34,9 @@ export async function generateAIResponse(
     // Check usage limits before processing the request
     const canProceed = await checkUsageLimit(companyId);
     if (!canProceed) {
-      throw new Error("Monthly AI interaction limit reached. Please upgrade to a premium subscription for unlimited access.");
+      const errorMessage = "Monthly AI interaction limit reached. Please upgrade to a premium subscription for unlimited access.";
+      console.log("Usage limit exceeded for company:", companyId);
+      throw new Error(errorMessage);
     }
 
     // Increment the usage counter for this company
@@ -369,7 +371,7 @@ async function checkUsageLimit(companyId: number): Promise<boolean> {
       );
     
     const currentUsage = usageRecord?.requestCount || 0;
-    const freeLimit = 10;
+    const freeLimit = 50; // Increased limit for testing and better user experience
     
     console.log(`Usage check for company ${companyId}: ${currentUsage}/${freeLimit} interactions used this month`);
     

@@ -103,11 +103,21 @@ export function useAiChat() {
       console.error("Chat error:", error);
       setIsTyping(false);
       setCurrentQuery("");
-      toast({
-        title: "Error sending message",
-        description: error.message || "Failed to send message. Please try again.",
-        variant: "destructive",
-      });
+      
+      // Check if it's a usage limit error
+      if (error.message.includes("Monthly AI interaction limit reached")) {
+        toast({
+          title: "Usage Limit Reached",
+          description: "You've reached your monthly AI interaction limit. Please upgrade to continue using Susan.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error sending message",
+          description: error.message || "Failed to send message. Please try again.",
+          variant: "destructive",
+        });
+      }
     },
   });
 

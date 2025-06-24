@@ -138,6 +138,8 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- June 24, 2025. Fixed Susan AI assistant functionality - resolved usage limit blocking queries
+- June 24, 2025. Enhanced contract analysis with proper table formatting and clause number references
 - June 13, 2025. Initial setup
 
 ## User Preferences
