@@ -44,6 +44,52 @@ export function registerStripeRoutes(app: Express) {
     }
   });
   
+  // Create Stripe checkout session for subscription
+  app.post("/api/stripe/create-checkout-session", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    try {
+      const user = req.user;
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+      
+      const company = await storage.getCompany(user.companyId);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+      
+      // Initialize Stripe
+      const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+      
+      // Create checkout session
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            price: 'price_1RdfF5Kg2vbmnySC9XnvK8oL', // Your Boost plan price ID
+            quantity: 1,
+          },
+        ],
+        mode: 'subscription',
+        success_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?success=true`,
+        cancel_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/upgrade?cancelled=true`,
+        customer_email: user.username, // Use username as email
+        metadata: {
+          companyId: company.id.toString(),
+          userId: user.id.toString(),
+        },
+      });
+      
+      res.json({ sessionId: session.id, url: session.url });
+    } catch (error) {
+      console.error('Error creating checkout session:', error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
   // Get subscription status for current user's company
   app.get("/api/subscription/status", async (req, res) => {
     if (!req.isAuthenticated()) {

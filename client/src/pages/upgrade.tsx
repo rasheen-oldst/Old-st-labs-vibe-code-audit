@@ -4,22 +4,47 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 
 // Alternative subscription method
 function DirectSubscriptionButton() {
-  const handleDirectBilling = () => {
-    // Open Stripe customer portal directly
-    window.open('https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400', '_blank');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleDirectBilling = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/stripe/create-checkout-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        // Redirect to Stripe checkout
+        window.location.href = data.url;
+      } else {
+        console.error('Error creating checkout session:', data.error);
+        alert('Failed to create checkout session. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('An error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="text-center p-6">
       <Button 
         onClick={handleDirectBilling}
-        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg"
+        disabled={isLoading}
+        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        Subscribe to Boost - £20/month
+        {isLoading ? 'Creating session...' : 'Subscribe to Boost - £20/month'}
       </Button>
       <p className="text-sm text-gray-500 mt-3">
         Secure billing powered by Stripe
