@@ -77,7 +77,7 @@ export function registerStripeRoutes(app: Express) {
         mode: 'subscription',
         success_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?success=true`,
         cancel_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/upgrade?cancelled=true`,
-        customer_email: user.username, // Use username as email
+        customer_email: user.username.includes('@') ? user.username : `${user.username}@buybill.co`, // Use valid email
         metadata: {
           companyId: company.id.toString(),
           userId: user.id.toString(),

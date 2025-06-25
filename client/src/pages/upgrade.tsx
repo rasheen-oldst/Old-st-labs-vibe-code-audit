@@ -4,13 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
-// Unified subscription button component
-function SubscribeButton({ variant = "default", className = "" }: { variant?: "default" | "primary", className?: string }) {
+// Fallback subscription button
+function DirectSubscriptionButton() {
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubscribe = async () => {
+  const handleDirectBilling = async () => {
     setIsLoading(true);
     try {
       const response = await fetch('/api/stripe/create-checkout-session', {
@@ -23,7 +23,6 @@ function SubscribeButton({ variant = "default", className = "" }: { variant?: "d
       const data = await response.json();
       
       if (response.ok) {
-        // Redirect to Stripe checkout
         window.location.href = data.url;
       } else {
         console.error('Error creating checkout session:', data.error);
@@ -37,23 +36,60 @@ function SubscribeButton({ variant = "default", className = "" }: { variant?: "d
     }
   };
 
-  const buttonVariant = variant === "primary" 
-    ? "w-full bg-green-600 hover:bg-green-700 text-white text-lg py-4"
-    : "bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg";
-
   return (
-    <div className={`text-center ${className}`}>
+    <div className="text-center p-6">
       <Button 
-        onClick={handleSubscribe}
+        onClick={handleDirectBilling}
         disabled={isLoading}
-        size={variant === "primary" ? "lg" : "default"}
-        className={`${buttonVariant} disabled:opacity-50 disabled:cursor-not-allowed`}
+        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {isLoading ? 'Creating session...' : variant === "primary" ? 'Subscribe' : 'Subscribe to Boost - £20/month'}
+        {isLoading ? 'Creating session...' : 'Subscribe to Boost - £20/month'}
       </Button>
       <p className="text-sm text-gray-500 mt-3">
         Secure billing powered by Stripe
       </p>
+    </div>
+  );
+}
+
+// Stripe pricing table component  
+function StripeEmbedded() {
+  useEffect(() => {
+    // Load Stripe pricing table script
+    if (!document.querySelector('script[src="https://js.stripe.com/v3/pricing-table.js"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://js.stripe.com/v3/pricing-table.js';
+      script.async = true;
+      script.onload = () => {
+        console.log('Stripe pricing table script loaded');
+      };
+      script.onerror = () => {
+        console.error('Failed to load Stripe pricing table script');
+      };
+      document.head.appendChild(script);
+    }
+  }, []);
+
+  return (
+    <div className="stripe-pricing-wrapper">
+      <div 
+        ref={(el) => {
+          if (el && !el.hasChildNodes()) {
+            const stripeTable = document.createElement('stripe-pricing-table');
+            stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
+            stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
+            el.appendChild(stripeTable);
+          }
+        }}
+      />
+      
+      {/* Fallback if Stripe table doesn't load */}
+      <div className="mt-6 pt-6 border-t">
+        <p className="text-center text-gray-600 mb-4">
+          Having trouble with the payment form above?
+        </p>
+        <DirectSubscriptionButton />
+      </div>
     </div>
   );
 }
@@ -120,16 +156,8 @@ export default function UpgradePage() {
             </div>
           </div>
 
-          {/* Stripe Checkout Button */}
-          <SubscribeButton variant="primary" />
-
-          {/* Fallback button */}
-          <div className="mt-6 pt-6 border-t">
-            <p className="text-center text-gray-600 mb-4">
-              Having trouble with the payment form above?
-            </p>
-            <SubscribeButton />
-          </div>
+          {/* Stripe Pricing Table */}
+          <StripeEmbedded />
         </CardContent>
       </Card>
 
