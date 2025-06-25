@@ -54,43 +54,49 @@ function DirectSubscriptionButton() {
 }
 
 // Stripe pricing table component
-function StripeEmbedded() {
-  useEffect(() => {
-    // Load Stripe pricing table script
-    if (!document.querySelector('script[src="https://js.stripe.com/v3/pricing-table.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://js.stripe.com/v3/pricing-table.js';
-      script.async = true;
-      script.onload = () => {
-        console.log('Stripe pricing table script loaded');
-      };
-      script.onerror = () => {
-        console.error('Failed to load Stripe pricing table script');
-      };
-      document.head.appendChild(script);
+function StripeCheckoutButton() {
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleCheckout = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/stripe/create-checkout-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        // Redirect to Stripe checkout
+        window.location.href = data.url;
+      } else {
+        console.error('Error creating checkout session:', data.error);
+        alert('Failed to create checkout session. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('An error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  };
 
   return (
-    <div className="stripe-pricing-wrapper">
-      <div 
-        ref={(el) => {
-          if (el && !el.hasChildNodes()) {
-            const stripeTable = document.createElement('stripe-pricing-table');
-            stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
-            stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
-            el.appendChild(stripeTable);
-          }
-        }}
-      />
-      
-      {/* Fallback if Stripe table doesn't load */}
-      <div className="mt-6 pt-6 border-t">
-        <p className="text-center text-gray-600 mb-4">
-          Having trouble with the payment form above?
-        </p>
-        <DirectSubscriptionButton />
-      </div>
+    <div className="text-center">
+      <Button 
+        onClick={handleCheckout}
+        disabled={isLoading}
+        size="lg"
+        className="w-full bg-green-600 hover:bg-green-700 text-white text-lg py-4"
+      >
+        {isLoading ? 'Creating session...' : 'Subscribe'}
+      </Button>
+      <p className="text-sm text-gray-500 mt-3">
+        Secure billing powered by Stripe
+      </p>
     </div>
   );
 }
@@ -156,8 +162,8 @@ export default function UpgradePage() {
             </div>
           </div>
 
-          {/* Stripe Pricing Table */}
-          <StripeEmbedded />
+          {/* Stripe Checkout Button */}
+          <StripeCheckoutButton />
         </CardContent>
       </Card>
 

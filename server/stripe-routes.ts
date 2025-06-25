@@ -62,7 +62,8 @@ export function registerStripeRoutes(app: Express) {
       }
       
       // Initialize Stripe
-      const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
       
       // Create checkout session
       const session = await stripe.checkout.sessions.create({
