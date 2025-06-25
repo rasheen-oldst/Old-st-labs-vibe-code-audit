@@ -73,10 +73,16 @@ function StripeEmbedded() {
 
   return (
     <div className="stripe-pricing-wrapper">
-      <stripe-pricing-table 
-        pricing-table-id="prctbl_1RdfF5Kg2vbmnySCTutO3Dxl"
-        publishable-key="pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD">
-      </stripe-pricing-table>
+      <div 
+        ref={(el) => {
+          if (el && !el.hasChildNodes()) {
+            const stripeTable = document.createElement('stripe-pricing-table');
+            stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
+            stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
+            el.appendChild(stripeTable);
+          }
+        }}
+      />
       
       {/* Fallback if Stripe table doesn't load */}
       <div className="mt-6 pt-6 border-t">
@@ -95,7 +101,7 @@ export default function UpgradePage() {
   const { data: aiUsage } = useQuery({
     queryKey: ["/api/ai-usage"],
     enabled: !!user,
-  });
+  }) as { data: any };
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -114,7 +120,7 @@ export default function UpgradePage() {
           <div>
             <h3 className="text-lg font-semibold text-gray-900">Current Plan: Free</h3>
             <p className="text-gray-600">
-              You've used {aiUsage?.lifetime?.count || 0} of 10 free AI interactions
+              You've used {(aiUsage as any)?.currentMonth?.count || 0} of 10 free AI interactions
             </p>
           </div>
           <Badge variant="outline">Limited</Badge>
