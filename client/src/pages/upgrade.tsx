@@ -53,7 +53,10 @@ function DirectSubscriptionButton() {
 }
 
 // Stripe pricing table component  
-function StripeEmbedded() {
+function StripeEmbedded({ userEmail }: { userEmail: string }) {
+  const [stripeLoaded, setStripeLoaded] = useState(false);
+  const [tableCreated, setTableCreated] = useState(false);
+
   useEffect(() => {
     // Load Stripe pricing table script
     if (!document.querySelector('script[src="https://js.stripe.com/v3/pricing-table.js"]')) {
@@ -62,31 +65,48 @@ function StripeEmbedded() {
       script.async = true;
       script.onload = () => {
         console.log('Stripe pricing table script loaded');
+        setStripeLoaded(true);
       };
       script.onerror = () => {
         console.error('Failed to load Stripe pricing table script');
       };
       document.head.appendChild(script);
+    } else {
+      setStripeLoaded(true);
     }
   }, []);
 
   return (
     <div className="stripe-pricing-wrapper">
+      {!stripeLoaded && (
+        <div className="text-center py-8">
+          <p className="text-gray-600">Loading payment options...</p>
+        </div>
+      )}
+      
       <div 
         ref={(el) => {
-          if (el && !el.hasChildNodes()) {
-            const stripeTable = document.createElement('stripe-pricing-table');
-            stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
-            stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
-            el.appendChild(stripeTable);
+          if (el && !tableCreated && stripeLoaded && userEmail) {
+            try {
+              const stripeTable = document.createElement('stripe-pricing-table');
+              stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
+              stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
+              stripeTable.setAttribute('customer-email', userEmail);
+              el.appendChild(stripeTable);
+              setTableCreated(true);
+              console.log('Stripe pricing table created with email:', userEmail);
+            } catch (error) {
+              console.error('Error creating Stripe pricing table:', error);
+            }
           }
         }}
+        style={{ minHeight: stripeLoaded ? '300px' : '0px' }}
       />
       
-      {/* Fallback if Stripe table doesn't load */}
+      {/* Always show fallback button in development */}
       <div className="mt-6 pt-6 border-t">
         <p className="text-center text-gray-600 mb-4">
-          Having trouble with the payment form above?
+          Alternative payment method:
         </p>
         <DirectSubscriptionButton />
       </div>
@@ -157,7 +177,7 @@ export default function UpgradePage() {
           </div>
 
           {/* Stripe Pricing Table */}
-          <StripeEmbedded />
+          <StripeEmbedded userEmail={user?.email || ''} />
         </CardContent>
       </Card>
 

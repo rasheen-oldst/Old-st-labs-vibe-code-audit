@@ -138,6 +138,9 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- June 25, 2025. Fixed Stripe checkout configuration - resolved email validation errors and price ID mismatches
+- June 25, 2025. Updated Stripe integration to use actual user email addresses instead of constructed ones
+- June 25, 2025. Restored professional Stripe pricing table with monthly/annual subscription options
 - June 24, 2025. Implemented Stripe monetization with "Boost" subscription tier for unlimited AI usage
 - June 24, 2025. Changed AI usage from monthly to lifetime (10 free interactions total)
 - June 24, 2025. Added upgrade page with Stripe pricing table and billing management in Settings

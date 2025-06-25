@@ -65,6 +65,8 @@ export function registerStripeRoutes(app: Express) {
       const Stripe = (await import('stripe')).default;
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
       
+      console.log('Creating Stripe checkout session for user:', user.email);
+      
       // Create checkout session
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
@@ -77,12 +79,15 @@ export function registerStripeRoutes(app: Express) {
         mode: 'subscription',
         success_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?success=true`,
         cancel_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/upgrade?cancelled=true`,
-        customer_email: user.username.includes('@') ? user.username : `${user.username}@buybill.co`, // Use valid email
+        customer_email: user.email, // Use actual user email
+        allow_promotion_codes: true,
         metadata: {
           companyId: company.id.toString(),
           userId: user.id.toString(),
         },
       });
+      
+      console.log('Stripe session created successfully:', session.id);
       
       res.json({ sessionId: session.id, url: session.url });
     } catch (error) {
