@@ -4,13 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
-// Alternative subscription method
-function DirectSubscriptionButton() {
+// Unified subscription button component
+function SubscribeButton({ variant = "default", className = "" }: { variant?: "default" | "primary", className?: string }) {
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleDirectBilling = async () => {
+  const handleSubscribe = async () => {
     setIsLoading(true);
     try {
       const response = await fetch('/api/stripe/create-checkout-session', {
@@ -37,62 +37,19 @@ function DirectSubscriptionButton() {
     }
   };
 
-  return (
-    <div className="text-center p-6">
-      <Button 
-        onClick={handleDirectBilling}
-        disabled={isLoading}
-        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {isLoading ? 'Creating session...' : 'Subscribe to Boost - £20/month'}
-      </Button>
-      <p className="text-sm text-gray-500 mt-3">
-        Secure billing powered by Stripe
-      </p>
-    </div>
-  );
-}
-
-// Stripe pricing table component
-function StripeCheckoutButton() {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleCheckout = async () => {
-    setIsLoading(true);
-    try {
-      const response = await fetch('/api/stripe/create-checkout-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        // Redirect to Stripe checkout
-        window.location.href = data.url;
-      } else {
-        console.error('Error creating checkout session:', data.error);
-        alert('Failed to create checkout session. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error:', error);
-      alert('An error occurred. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const buttonVariant = variant === "primary" 
+    ? "w-full bg-green-600 hover:bg-green-700 text-white text-lg py-4"
+    : "bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg";
 
   return (
-    <div className="text-center">
+    <div className={`text-center ${className}`}>
       <Button 
-        onClick={handleCheckout}
+        onClick={handleSubscribe}
         disabled={isLoading}
-        size="lg"
-        className="w-full bg-green-600 hover:bg-green-700 text-white text-lg py-4"
+        size={variant === "primary" ? "lg" : "default"}
+        className={`${buttonVariant} disabled:opacity-50 disabled:cursor-not-allowed`}
       >
-        {isLoading ? 'Creating session...' : 'Subscribe'}
+        {isLoading ? 'Creating session...' : variant === "primary" ? 'Subscribe' : 'Subscribe to Boost - £20/month'}
       </Button>
       <p className="text-sm text-gray-500 mt-3">
         Secure billing powered by Stripe
@@ -110,9 +67,10 @@ export default function UpgradePage() {
   }) as { data: any };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="text-center">
+        <h1 className="text-3xl font-bold text-gray-900 mb-4">
           Upgrade to Boost
         </h1>
         <p className="text-lg text-gray-600">
@@ -163,12 +121,20 @@ export default function UpgradePage() {
           </div>
 
           {/* Stripe Checkout Button */}
-          <StripeCheckoutButton />
+          <SubscribeButton variant="primary" />
+
+          {/* Fallback button */}
+          <div className="mt-6 pt-6 border-t">
+            <p className="text-center text-gray-600 mb-4">
+              Having trouble with the payment form above?
+            </p>
+            <SubscribeButton />
+          </div>
         </CardContent>
       </Card>
 
       {/* Additional Information */}
-      <div className="mt-8 text-center text-sm text-gray-500">
+      <div className="text-center text-sm text-gray-500">
         <p>
           Secure payments powered by Stripe. Cancel anytime. Questions? Contact us at{" "}
           <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
