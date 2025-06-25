@@ -70,7 +70,7 @@ export function registerStripeRoutes(app: Express) {
         payment_method_types: ['card'],
         line_items: [
           {
-            price: 'price_1RdfF5Kg2vbmnySC9XnvK8oL', // Your Boost plan price ID
+            price: 'price_1Rdf4dKg2vbmnySCwtGMmTyI', // Your Boost plan price ID
             quantity: 1,
           },
         ],
