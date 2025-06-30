@@ -6,11 +6,11 @@ import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 
-// Fallback subscription button
-function DirectSubscriptionButton() {
+// Subscription button component
+function SubscriptionButton({ className = "", children }: { className?: string; children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleDirectBilling = async () => {
+  const handleSubscribe = async () => {
     setIsLoading(true);
     try {
       const response = await fetch('/api/stripe/create-checkout-session', {
@@ -37,78 +37,56 @@ function DirectSubscriptionButton() {
   };
 
   return (
-    <div className="text-center p-6">
-      <Button 
-        onClick={handleDirectBilling}
-        disabled={isLoading}
-        className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {isLoading ? 'Creating session...' : 'Subscribe to Boost - £20/month'}
-      </Button>
-      <p className="text-sm text-gray-500 mt-3">
-        Secure billing powered by Stripe
-      </p>
-    </div>
+    <Button 
+      onClick={handleSubscribe}
+      disabled={isLoading}
+      className={className}
+    >
+      {isLoading ? 'Creating session...' : children}
+    </Button>
   );
 }
 
-// Stripe pricing table component  
-function StripeEmbedded({ userEmail }: { userEmail: string }) {
-  const [stripeLoaded, setStripeLoaded] = useState(false);
-  const [tableCreated, setTableCreated] = useState(false);
-
-  useEffect(() => {
-    // Load Stripe pricing table script
-    if (!document.querySelector('script[src="https://js.stripe.com/v3/pricing-table.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://js.stripe.com/v3/pricing-table.js';
-      script.async = true;
-      script.onload = () => {
-        console.log('Stripe pricing table script loaded');
-        setStripeLoaded(true);
-      };
-      script.onerror = () => {
-        console.error('Failed to load Stripe pricing table script');
-      };
-      document.head.appendChild(script);
-    } else {
-      setStripeLoaded(true);
-    }
-  }, []);
-
+// Professional subscription pricing section
+function SubscriptionPricing() {
   return (
-    <div className="stripe-pricing-wrapper">
-      {!stripeLoaded && (
-        <div className="text-center py-8">
-          <p className="text-gray-600">Loading payment options...</p>
+    <div className="space-y-6">
+      {/* Monthly Plan */}
+      <div className="bg-gradient-to-r from-blue-50 to-green-50 p-6 rounded-lg border-2 border-blue-200">
+        <div className="flex justify-between items-center mb-4">
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Monthly Plan</h3>
+            <p className="text-gray-600">Perfect for growing businesses</p>
+          </div>
+          <div className="text-right">
+            <div className="text-3xl font-bold text-blue-600">£20</div>
+            <div className="text-sm text-gray-500">per month</div>
+          </div>
         </div>
-      )}
-      
-      <div 
-        ref={(el) => {
-          if (el && !tableCreated && stripeLoaded && userEmail) {
-            try {
-              const stripeTable = document.createElement('stripe-pricing-table');
-              stripeTable.setAttribute('pricing-table-id', 'prctbl_1RdfF5Kg2vbmnySCTutO3Dxl');
-              stripeTable.setAttribute('publishable-key', 'pk_live_51RHYTVKg2vbmnySC4HlTH8BPbpmVOucrDxtkfJab9kR0lzpEvVdJXVLZog7W66IK8tO30WRinlLHx8FCmA1lAYQ500rtdrhWPD');
-              stripeTable.setAttribute('customer-email', userEmail);
-              el.appendChild(stripeTable);
-              setTableCreated(true);
-              console.log('Stripe pricing table created with email:', userEmail);
-            } catch (error) {
-              console.error('Error creating Stripe pricing table:', error);
-            }
-          }
-        }}
-        style={{ minHeight: stripeLoaded ? '300px' : '0px' }}
-      />
-      
-      {/* Always show fallback button in development */}
-      <div className="mt-6 pt-6 border-t">
-        <p className="text-center text-gray-600 mb-4">
-          Alternative payment method:
-        </p>
-        <DirectSubscriptionButton />
+        <SubscriptionButton className="w-full bg-green-600 hover:bg-green-700 text-white py-3 text-lg font-semibold">
+          Subscribe Monthly - £20/month
+        </SubscriptionButton>
+      </div>
+
+      {/* Annual Plan */}
+      <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border-2 border-purple-200 relative">
+        <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+          <Badge className="bg-purple-600 text-white px-3 py-1">Most Popular</Badge>
+        </div>
+        <div className="flex justify-between items-center mb-4">
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Annual Plan</h3>
+            <p className="text-gray-600">Save 17% with yearly billing</p>
+          </div>
+          <div className="text-right">
+            <div className="text-3xl font-bold text-purple-600">£200</div>
+            <div className="text-sm text-gray-500">per year</div>
+            <div className="text-xs text-green-600 font-medium">Save £40/year</div>
+          </div>
+        </div>
+        <SubscriptionButton className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 text-lg font-semibold">
+          Subscribe Annually - £200/year
+        </SubscriptionButton>
       </div>
     </div>
   );
@@ -176,8 +154,8 @@ export default function UpgradePage() {
             </div>
           </div>
 
-          {/* Stripe Pricing Table */}
-          <StripeEmbedded userEmail={user?.email || ''} />
+          {/* Subscription Pricing */}
+          <SubscriptionPricing />
         </CardContent>
       </Card>
 
