@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import BusinessContactsCard from '@/components/dashboard/business-contacts-card';
 
 // Types for the analytics data
 interface MonthlyStats {
@@ -170,6 +171,7 @@ export default function AdminPortal() {
           <TabsTrigger value="users">User Growth</TabsTrigger>
           <TabsTrigger value="companies">Organization Growth</TabsTrigger>
           <TabsTrigger value="logins">Login Activity</TabsTrigger>
+          <TabsTrigger value="contacts">Business Contacts</TabsTrigger>
         </TabsList>
         
         <TabsContent value="users" className="mt-0">
@@ -260,6 +262,10 @@ export default function AdminPortal() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+        
+        <TabsContent value="contacts" className="mt-0">
+          <BusinessContactsCard />
         </TabsContent>
       </Tabs>
     </div>

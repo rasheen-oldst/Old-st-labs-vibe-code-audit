@@ -138,6 +138,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- June 25, 2025. Added Business Contacts section to Central Plexus admin area with company info, Buybill IDs, and key contact details
 - June 25, 2025. Fixed Stripe checkout configuration - resolved email validation errors and price ID mismatches
 - June 25, 2025. Updated Stripe integration to use actual user email addresses instead of constructed ones
 - June 25, 2025. Restored professional Stripe pricing table with monthly/annual subscription options

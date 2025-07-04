@@ -23,7 +23,6 @@ import { SustainabilityMaturityChart } from "@/components/dashboard/sustainabili
 import { SuggestedActionsCard } from "@/components/dashboard/suggested-actions-card";
 import { DocumentTopicsChart } from "@/components/dashboard/document-topics-chart";
 import { ProfileCompletionAlert } from "@/components/dashboard/profile-completion-alert";
-import BusinessContactsCard from "@/components/dashboard/business-contacts-card";
 import { useCompanyImagesCount } from "@/hooks/use-company-images-count";
 import { 
   Document, 
@@ -361,11 +360,6 @@ export default function Dashboard() {
               isLoading={businessDocsLoading || contractsLoading}
               onCreateDocument={() => setIsBusinessDocModalOpen(true)}
             />
-          </div>
-
-          {/* Business Contacts */}
-          <div className="mb-8">
-            <BusinessContactsCard />
           </div>
 
           {/* Vendor Approval Requests */}
