@@ -223,14 +223,14 @@ async function performContractAnalysis(
 
     | Clause Number | Issue Description | Proposed Amendment |
     |---------------|-------------------|-------------------|
-    | [Actual clause number from contract] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
+    | Clause 3.2 | The scope of work is too vague... | Amend to include specific tasks... |
 
     **CONTRACT OMISSIONS**
     [Only include this section if there are missing clauses]
 
     | Missing Element | Proposed Solution |
     |-----------------|-------------------|
-    | [Issue the contract doesn't cover] | [Proposed wording to resolve the issue] |
+    | Indemnification | Add an indemnification clause... |
 
     **GENERAL RECOMMENDATIONS**
     • [Bullet point recommendations for overall contract improvement]
@@ -243,6 +243,7 @@ async function performContractAnalysis(
     IMPORTANT INSTRUCTIONS:
     - Always reference actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")
     - Format tables properly with clear markdown syntax
+    - Do NOT repeat header row content in the first data row of tables
     - Provide specific contract clause excerpts where relevant
     - Be precise about which sections of the contract have issues
     
@@ -540,14 +541,14 @@ Overall Risk Score: [1-10] - [Risk Level Description]
 
 | Clause Number | Issue Description | Proposed Amendment |
 |---------------|-------------------|-------------------|
-| [Actual clause number from contract] | [Clear explanation of why this should be amended] | [Proposed contract text to resolve the issue] |
+| Clause 3.2 | The scope of work is too vague... | Amend to include specific tasks... |
 
 **CONTRACT OMISSIONS**
 [Only include this section if there are missing clauses]
 
 | Missing Element | Proposed Solution |
 |-----------------|-------------------|
-| [Issue the contract doesn't cover] | [Proposed wording to resolve the issue] |
+| Indemnification | Add an indemnification clause... |
 
 **GENERAL RECOMMENDATIONS**
 • [Bullet point recommendations for overall contract improvement]
@@ -570,6 +571,7 @@ Please analyze the contract for:
 IMPORTANT INSTRUCTIONS:
 - Always reference actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")
 - Format tables properly with clear markdown syntax
+- Do NOT repeat header row content in the first data row of tables
 - Provide specific contract clause excerpts where relevant
 - Be precise about which sections of the contract have issues
 
