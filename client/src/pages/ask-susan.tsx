@@ -33,6 +33,18 @@ export default function AskSusanPage() {
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
+  // Get AI usage data to check limits
+  const { data: aiUsage } = useQuery<{
+    totalUsage: number;
+    freeLimit: number;
+    hasSubscription: boolean;
+    remaining: number | string;
+    isLimitReached: boolean;
+  }>({
+    queryKey: ['/api/ai-usage'],
+    staleTime: 1000 * 60, // 1 minute
+  });
+
   const {
     chatHistory,
     isLoadingHistory,
@@ -440,18 +452,40 @@ export default function AskSusanPage() {
             )}
           </CardContent>
           <Separator />
+          
+          {/* Usage Limit Notification */}
+          {aiUsage?.isLimitReached && (
+            <div className="p-4 pb-2">
+              <Alert className="border-orange-200 bg-orange-50">
+                <AlertCircle className="h-4 w-4 text-orange-600" />
+                <AlertTitle className="text-orange-800">AI Usage Limit Reached</AlertTitle>
+                <AlertDescription className="text-orange-700">
+                  You've used all {aiUsage.freeLimit} free AI interactions. 
+                  <Button 
+                    variant="link" 
+                    className="p-0 h-auto text-orange-600 font-medium underline ml-1"
+                    onClick={() => window.location.href = '/upgrade'}
+                  >
+                    Upgrade to Boost
+                  </Button>
+                  {" "}for unlimited AI access.
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+          
           <form onSubmit={handleSubmit} className="p-4">
             <div className="flex gap-2">
               <Input
-                placeholder="How can I help with your business operations today?"
+                placeholder={aiUsage?.isLimitReached ? "Upgrade to Boost to continue using AI features" : "How can I help with your business operations today?"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                disabled={isSending}
+                disabled={isSending || aiUsage?.isLimitReached}
                 className="flex-1"
               />
               <Button 
                 type="submit" 
-                disabled={isSending || !query.trim()}
+                disabled={isSending || !query.trim() || aiUsage?.isLimitReached}
               >
                 {isSending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
