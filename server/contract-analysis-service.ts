@@ -567,14 +567,11 @@ Please analyze the contract for:
 7. Any unusual or concerning terms
 8. Recommendations based on company profile
 
-Format your response with these sections using proper document styling (DO NOT use markdown hashes):
-- SUMMARY: A brief overview of the contract
-- RISK SCORE: A number from 1-10 (1 being lowest risk, 10 being highest)
-- KEY ISSUES: A bullet list of the main legal concerns
-- RECOMMENDATIONS: Specific advice to address the issues
-- COMPLIANCE NOTES: How this contract aligns with company's certifications and insurance
-
-Use proper document formatting with clear section headers. Format section titles in ALL CAPS followed by a colon, then start the content on a new line. DO NOT use markdown hash symbols (###) for headers.
+IMPORTANT INSTRUCTIONS:
+- Always reference actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")
+- Format tables properly with clear markdown syntax
+- Provide specific contract clause excerpts where relevant
+- Be precise about which sections of the contract have issues
 
 Important: This is an AI analysis and should not replace professional legal advice. The analysis is based on pattern recognition and general legal principles.`;
 
