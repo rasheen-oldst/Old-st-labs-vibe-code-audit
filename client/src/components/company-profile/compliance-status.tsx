@@ -19,6 +19,7 @@ const complianceTypes = [
   { name: 'Carbon Neutral', type: 'company', key: 'isCarbonNeutral' },
   { name: 'Professional Indemnity Insurance', type: 'insurance', key: 'Professional Indemnity' },
   { name: 'Public Liability Insurance', type: 'insurance', key: 'Public Liability' },
+  { name: 'Cyber Insurance', type: 'insurance', key: 'Cyber' },
   { name: 'Privacy Policy', type: 'document', key: 'Privacy Policy' },
   { name: 'Supply Chain Policy', type: 'document', key: 'Supply Chain Policy' },
 ];
@@ -196,9 +197,13 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     // - Amber if expiring within 30 days
     // - Red if expired or not available
     if (type === 'insurance') {
+      console.log(`Looking for ${key} insurance in:`, insurances.map(i => i.type));
+      
       const insurance = insurances.find(i => 
         i.type.toLowerCase().includes(key.toLowerCase())
       );
+      
+      console.log(`Found insurance for ${key}:`, insurance);
       
       // If no insurance found, show as expired/red (according to updated business rule)
       if (!insurance) {
