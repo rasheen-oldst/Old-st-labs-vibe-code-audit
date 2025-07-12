@@ -1211,6 +1211,16 @@ IMPORTANT: Format the output as HTML with proper formatting:
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
       }
       
+      // Convert currency value to proper numeric format if it exists
+      if (parsedBody.value && typeof parsedBody.value === 'string') {
+        // Clean and convert currency value to number
+        const cleanValue = parsedBody.value.replace(/[£$€¥₹₽¢₦₨₩₪₫₡₲₴₵₸₼₾₿\s,]/g, '');
+        const numericValue = parseFloat(cleanValue);
+        if (!isNaN(numericValue)) {
+          parsedBody.value = numericValue.toString();
+        }
+      }
+      
       // Combine request body with user and company information
       const insuranceData = insertInsuranceSchema.parse({
         ...parsedBody,
@@ -1257,6 +1267,16 @@ IMPORTANT: Format the output as HTML with proper formatting:
       let parsedBody = { ...req.body };
       if (parsedBody.expiryDate && typeof parsedBody.expiryDate === 'string') {
         parsedBody.expiryDate = new Date(parsedBody.expiryDate);
+      }
+      
+      // Convert currency value to proper numeric format if it exists
+      if (parsedBody.value && typeof parsedBody.value === 'string') {
+        // Clean and convert currency value to number
+        const cleanValue = parsedBody.value.replace(/[£$€¥₹₽¢₦₨₩₪₫₡₲₴₵₸₼₾₿\s,]/g, '');
+        const numericValue = parseFloat(cleanValue);
+        if (!isNaN(numericValue)) {
+          parsedBody.value = numericValue.toString();
+        }
       }
       
       // Add updatedBy field

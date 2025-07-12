@@ -33,11 +33,22 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
 
+// Helper function to clean currency input
+function cleanCurrencyValue(value: string): string {
+  // Remove currency symbols, spaces, and commas, keep only numbers and decimals
+  return value.replace(/[£$€¥₹₽¢₦₨₩₪₫₡₲₴₵₸₼₾₿\s,]/g, '');
+}
+
 const insuranceFormSchema = z.object({
   type: z.string().min(2, { message: "Type is required and must be at least 2 characters" }),
   issuer: z.string().min(2, { message: "Issuer is required and must be at least 2 characters" }),
   policyNumber: z.string().optional(),
-  value: z.string().min(1, { message: "Coverage amount is required" }),
+  value: z.string()
+    .min(1, { message: "Coverage amount is required" })
+    .refine((val) => {
+      const cleaned = cleanCurrencyValue(val);
+      return !isNaN(parseFloat(cleaned)) && parseFloat(cleaned) > 0;
+    }, { message: "Please enter a valid coverage amount" }),
   expiryDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: "Please enter a valid date",
   }),
@@ -156,25 +167,28 @@ export default function InsurancePage() {
   // Create insurance mutation
   const createInsurance = useMutation({
     mutationFn: async (data: InsuranceFormValues) => {
+      // Clean the currency value before sending to backend
+      const cleanedData = {
+        ...data,
+        value: cleanCurrencyValue(data.value)
+      };
+      
       // Handle file upload if there is one
-      if (data.certificateFile instanceof File) {
+      if (cleanedData.certificateFile instanceof File) {
         const reader = new FileReader();
         const certificateDataUrl = await new Promise<string>((resolve) => {
           reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(data.certificateFile);
+          reader.readAsDataURL(cleanedData.certificateFile);
         });
         
         // Replace the file object with the data URL
-        data = {
-          ...data,
-          certificateFile: certificateDataUrl,
-        };
+        cleanedData.certificateFile = certificateDataUrl;
       }
       
       // Set the status based on expiry date
-      data.status = getStatusFromDate(data.expiryDate);
+      cleanedData.status = getStatusFromDate(cleanedData.expiryDate);
       
-      const res = await apiRequest("POST", "/api/insurances", data);
+      const res = await apiRequest("POST", "/api/insurances", cleanedData);
       return await res.json();
     },
     onSuccess: () => {
@@ -204,27 +218,30 @@ export default function InsurancePage() {
   // Update insurance mutation
   const updateInsurance = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: InsuranceFormValues }) => {
+      // Clean the currency value before sending to backend
+      const cleanedData = {
+        ...data,
+        value: cleanCurrencyValue(data.value)
+      };
+      
       // Handle file upload if there is one
-      if (data.certificateFile instanceof File) {
+      if (cleanedData.certificateFile instanceof File) {
         const reader = new FileReader();
         const certificateDataUrl = await new Promise<string>((resolve) => {
           reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(data.certificateFile);
+          reader.readAsDataURL(cleanedData.certificateFile);
         });
         
         // Replace the file object with the data URL
-        data = {
-          ...data,
-          certificateFile: certificateDataUrl,
-        };
+        cleanedData.certificateFile = certificateDataUrl;
       }
       
       // Set the status based on expiry date if not archived
-      if (data.status !== "archived") {
-        data.status = getStatusFromDate(data.expiryDate);
+      if (cleanedData.status !== "archived") {
+        cleanedData.status = getStatusFromDate(cleanedData.expiryDate);
       }
       
-      const res = await apiRequest("PUT", `/api/insurances/${id}`, data);
+      const res = await apiRequest("PUT", `/api/insurances/${id}`, cleanedData);
       return await res.json();
     },
     onSuccess: () => {
