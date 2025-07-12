@@ -571,17 +571,17 @@ export default function CertificationsPage() {
   
   // Filter certifications
   const filteredCertifications = certifications?.filter((certification: CertificationType) => {
-    // Skip archived certifications unless explicitly showing them
-    if (!showArchived && certification.status === "archived") return false;
-    
     // Apply search filter if there's a search term
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
-      return (
+      const matchesSearch = (
         certification.type.toLowerCase().includes(searchLower) ||
         certification.issuer.toLowerCase().includes(searchLower) ||
         (certification.certificationNumber && certification.certificationNumber.toLowerCase().includes(searchLower))
       );
+      // If searching, exclude archived unless explicitly on archived tab
+      if (activeTab !== "archived" && certification.status === "archived") return false;
+      return matchesSearch;
     }
     
     // Apply tab filter
@@ -596,7 +596,8 @@ export default function CertificationsPage() {
         return certification.status === "archived";
       case "all":
       default:
-        return true;
+        // All tab should NOT show archived certifications
+        return certification.status !== "archived";
     }
   });
   

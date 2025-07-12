@@ -2274,8 +2274,8 @@ export class DatabaseStorage implements IStorage {
   async getCertification(id: number): Promise<Certification | undefined> {
     const [certification] = await db.select().from(certifications).where(eq(certifications.id, id));
     
-    if (certification && certification.expiryDate) {
-      // Ensure status is up-to-date with current date
+    if (certification && certification.expiryDate && certification.status !== "archived") {
+      // Ensure status is up-to-date with current date, but skip archived certifications
       const today = new Date();
       const expiryDate = new Date(certification.expiryDate);
       const threeMonthsFromNow = new Date();
@@ -2322,6 +2322,11 @@ export class DatabaseStorage implements IStorage {
     
     // Process each certification record to ensure status reflects current date
     for (const certification of result) {
+      // Skip status recalculation for archived certifications
+      if (certification.status === "archived") {
+        continue;
+      }
+      
       if (certification.expiryDate) {
         const expiryDate = new Date(certification.expiryDate);
         let newStatus = certification.status;
