@@ -39,6 +39,22 @@ function cleanCurrencyValue(value: string): string {
   return value.replace(/[£$€¥₹₽¢₦₨₩₪₫₡₲₴₵₸₼₾₿\s,]/g, '');
 }
 
+// Helper function to format currency for display
+function formatCurrency(value: string | number | null): string {
+  if (!value) return "-";
+  
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+  if (isNaN(numValue)) return "-";
+  
+  // Format with British pound symbol and proper number formatting
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: 'GBP',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(numValue);
+}
+
 const insuranceFormSchema = z.object({
   type: z.string().min(2, { message: "Type is required and must be at least 2 characters" }),
   issuer: z.string().min(2, { message: "Issuer is required and must be at least 2 characters" }),
@@ -143,12 +159,8 @@ export default function InsurancePage() {
   // Insurance list query
   const { data: insurances, isLoading, refetch } = useQuery<InsuranceType[]>({
     queryKey: ["/api/insurances"],
-    onSuccess: (data) => {
-      console.log("Received insurances:", data);
-    },
-    onError: (error) => {
-      console.error("Failed to fetch insurances:", error);
-    }
+    staleTime: 0, // Always consider data stale to force refresh
+    gcTime: 0, // Don't cache for long to ensure fresh data
   });
   
   // Set up form
@@ -200,6 +212,8 @@ export default function InsurancePage() {
       
       // Invalidate the cache to fetch fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+      // Force immediate refetch
+      refetch();
       
       toast({
         title: "Insurance added",
@@ -254,6 +268,8 @@ export default function InsurancePage() {
       
       // Invalidate the cache to fetch fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+      // Force immediate refetch
+      refetch();
       
       toast({
         title: "Insurance updated",
@@ -278,6 +294,8 @@ export default function InsurancePage() {
     onSuccess: () => {
       // Invalidate the cache to fetch fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+      // Force immediate refetch
+      refetch();
       
       toast({
         title: "Insurance deleted",
@@ -302,6 +320,8 @@ export default function InsurancePage() {
     onSuccess: () => {
       // Invalidate the cache to fetch fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+      // Force immediate refetch
+      refetch();
       
       toast({
         title: "Insurance archived",
@@ -622,7 +642,7 @@ export default function InsurancePage() {
                     <TableCell>{insurance.issuer}</TableCell>
                     <TableCell>{insurance.policyNumber || "-"}</TableCell>
                     <TableCell>{format(new Date(insurance.expiryDate), "MMM d, yyyy")}</TableCell>
-                    <TableCell>{insurance.value || "-"}</TableCell>
+                    <TableCell>{formatCurrency(insurance.value)}</TableCell>
                     <TableCell>
                       {insurance.certificateFile ? (
                         <Button
