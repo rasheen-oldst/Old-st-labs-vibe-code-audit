@@ -31,6 +31,7 @@ function Router() {
       <Route path="/public/companies/:uniqueId" component={PublicProfile} />
       <Route path="/companies/:uniqueId" component={PublicProfile} />
       <ProtectedRoute path="/" component={() => <Layout><Dashboard /></Layout>} />
+      <ProtectedRoute path="/dashboard" component={() => <Layout><Dashboard /></Layout>} />
       <ProtectedRoute path="/company" component={() => <Layout><CompanyProfile /></Layout>} />
       <ProtectedRoute path="/insurance" component={() => <Layout><Insurance /></Layout>} />
       <ProtectedRoute path="/certifications" component={() => <Layout><Certifications /></Layout>} />
