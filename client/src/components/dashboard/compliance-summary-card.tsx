@@ -11,6 +11,10 @@ interface ComplianceSummaryCardProps {
 }
 
 export default function ComplianceSummaryCard({ certifications, insurances, isLoading }: ComplianceSummaryCardProps) {
+  // Debug logging to understand what's happening
+  console.log('ComplianceSummaryCard - insurances:', insurances);
+  console.log('ComplianceSummaryCard - certifications:', certifications);
+  
   if (isLoading) {
     return (
       <Card>
@@ -36,18 +40,38 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
   const ninetyDaysFromNow = new Date();
   ninetyDaysFromNow.setDate(currentDate.getDate() + 90);
   
-  // Count items with various statuses
+  // Count items with various statuses - prioritize database status over date calculations
   const expired = [
-    ...(certifications || []).filter(cert => new Date(cert.expiryDate) < currentDate),
-    ...(insurances || []).filter(ins => new Date(ins.expiryDate) < currentDate)
+    ...(certifications || []).filter(cert => {
+      // Check database status first
+      if (cert.status === 'expired') return true;
+      if (cert.status === 'current') return false;
+      // Fall back to date calculation if no status
+      return new Date(cert.expiryDate) < currentDate;
+    }),
+    ...(insurances || []).filter(ins => {
+      // Check database status first
+      if (ins.status === 'expired') return true;
+      if (ins.status === 'current') return false;
+      // Fall back to date calculation if no status
+      return new Date(ins.expiryDate) < currentDate;
+    })
   ];
   
   const expiringSoon = [
     ...(certifications || []).filter(cert => {
+      // Check database status first
+      if (cert.status === 'renewal_due') return true;
+      if (cert.status === 'current' || cert.status === 'expired') return false;
+      // Fall back to date calculation if no status
       const expiryDate = new Date(cert.expiryDate);
       return expiryDate >= currentDate && expiryDate <= ninetyDaysFromNow;
     }),
     ...(insurances || []).filter(ins => {
+      // Check database status first
+      if (ins.status === 'renewal_due') return true;
+      if (ins.status === 'current' || ins.status === 'expired') return false;
+      // Fall back to date calculation if no status
       const expiryDate = new Date(ins.expiryDate);
       return expiryDate >= currentDate && expiryDate <= thirtyDaysFromNow;
     })
@@ -55,10 +79,18 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
   
   const valid = [
     ...(certifications || []).filter(cert => {
+      // Check database status first
+      if (cert.status === 'current') return true;
+      if (cert.status === 'expired' || cert.status === 'renewal_due') return false;
+      // Fall back to date calculation if no status
       const expiryDate = new Date(cert.expiryDate);
       return expiryDate > ninetyDaysFromNow;
     }),
     ...(insurances || []).filter(ins => {
+      // Check database status first
+      if (ins.status === 'current') return true;
+      if (ins.status === 'expired' || ins.status === 'renewal_due') return false;
+      // Fall back to date calculation if no status
       const expiryDate = new Date(ins.expiryDate);
       return expiryDate > thirtyDaysFromNow;
     })
