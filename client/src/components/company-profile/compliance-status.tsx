@@ -199,11 +199,20 @@ export const ComplianceStatus = ({ companyUniqueId }: ComplianceStatusProps) => 
     if (type === 'insurance') {
       console.log(`Looking for ${key} insurance in:`, insurances.map(i => i.type));
       
-      const insurance = insurances.find(i => 
+      // Find all matching insurances, then prioritize non-archived ones
+      const matchingInsurances = insurances.filter(i => 
         i.type.toLowerCase().includes(key.toLowerCase())
       );
       
-      console.log(`Found insurance for ${key}:`, insurance);
+      console.log(`Found ${matchingInsurances.length} matching ${key} insurances:`, matchingInsurances);
+      
+      // Prioritize non-archived insurances, then by most recent creation date
+      const insurance = matchingInsurances
+        .filter(i => i.status !== 'archived')  // Exclude archived first
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())[0] || // Get most recent
+        matchingInsurances[0]; // Fallback to any match if all are archived
+      
+      console.log(`Selected insurance for ${key}:`, insurance);
       
       // If no insurance found, show as expired/red (according to updated business rule)
       if (!insurance) {

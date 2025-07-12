@@ -41,8 +41,11 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
   ninetyDaysFromNow.setDate(currentDate.getDate() + 90);
   
   // Count items with various statuses - prioritize database status over date calculations
+  // Also exclude archived records from compliance calculations
   const expired = [
     ...(certifications || []).filter(cert => {
+      // Skip archived records
+      if (cert.status === 'archived') return false;
       // Check database status first
       if (cert.status === 'expired') return true;
       if (cert.status === 'current') return false;
@@ -50,6 +53,8 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
       return new Date(cert.expiryDate) < currentDate;
     }),
     ...(insurances || []).filter(ins => {
+      // Skip archived records
+      if (ins.status === 'archived') return false;
       // Check database status first
       if (ins.status === 'expired') return true;
       if (ins.status === 'current') return false;
@@ -60,6 +65,8 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
   
   const expiringSoon = [
     ...(certifications || []).filter(cert => {
+      // Skip archived records
+      if (cert.status === 'archived') return false;
       // Check database status first
       if (cert.status === 'renewal_due') return true;
       if (cert.status === 'current' || cert.status === 'expired') return false;
@@ -68,6 +75,8 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
       return expiryDate >= currentDate && expiryDate <= ninetyDaysFromNow;
     }),
     ...(insurances || []).filter(ins => {
+      // Skip archived records
+      if (ins.status === 'archived') return false;
       // Check database status first
       if (ins.status === 'renewal_due') return true;
       if (ins.status === 'current' || ins.status === 'expired') return false;
@@ -79,6 +88,8 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
   
   const valid = [
     ...(certifications || []).filter(cert => {
+      // Skip archived records
+      if (cert.status === 'archived') return false;
       // Check database status first
       if (cert.status === 'current') return true;
       if (cert.status === 'expired' || cert.status === 'renewal_due') return false;
@@ -87,6 +98,8 @@ export default function ComplianceSummaryCard({ certifications, insurances, isLo
       return expiryDate > ninetyDaysFromNow;
     }),
     ...(insurances || []).filter(ins => {
+      // Skip archived records
+      if (ins.status === 'archived') return false;
       // Check database status first
       if (ins.status === 'current') return true;
       if (ins.status === 'expired' || ins.status === 'renewal_due') return false;
