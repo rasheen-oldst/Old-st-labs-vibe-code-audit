@@ -55,6 +55,20 @@ function formatCurrency(value: string | number | null): string {
   }).format(numValue);
 }
 
+// Helper function to invalidate all related queries
+function invalidateRelatedQueries(queryClient: any, refetch: any) {
+  // Invalidate the cache to fetch fresh data
+  queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+  // Also invalidate dashboard and compliance queries that depend on insurance data
+  queryClient.invalidateQueries({ queryKey: ["/api/certifications"] });
+  queryClient.invalidateQueries({ queryKey: ["/api/contracts"] });
+  // Invalidate compliance status endpoints 
+  queryClient.invalidateQueries({ queryKey: ["/api/public/companies"] });
+  queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+  // Force immediate refetch
+  refetch();
+}
+
 const insuranceFormSchema = z.object({
   type: z.string().min(2, { message: "Type is required and must be at least 2 characters" }),
   issuer: z.string().min(2, { message: "Issuer is required and must be at least 2 characters" }),
@@ -210,10 +224,8 @@ export default function InsurancePage() {
       setIsViewDialogOpen(false);
       setCertificatePreview(null);
       
-      // Invalidate the cache to fetch fresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
-      // Force immediate refetch
-      refetch();
+      // Invalidate all related queries
+      invalidateRelatedQueries(queryClient, refetch);
       
       toast({
         title: "Insurance added",
@@ -266,10 +278,8 @@ export default function InsurancePage() {
       setIsViewDialogOpen(false);
       setCertificatePreview(null);
       
-      // Invalidate the cache to fetch fresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
-      // Force immediate refetch
-      refetch();
+      // Invalidate all related queries
+      invalidateRelatedQueries(queryClient, refetch);
       
       toast({
         title: "Insurance updated",
@@ -292,10 +302,8 @@ export default function InsurancePage() {
       return await res.json();
     },
     onSuccess: () => {
-      // Invalidate the cache to fetch fresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
-      // Force immediate refetch
-      refetch();
+      // Invalidate all related queries
+      invalidateRelatedQueries(queryClient, refetch);
       
       toast({
         title: "Insurance deleted",
@@ -318,10 +326,8 @@ export default function InsurancePage() {
       return await res.json();
     },
     onSuccess: () => {
-      // Invalidate the cache to fetch fresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
-      // Force immediate refetch
-      refetch();
+      // Invalidate all related queries
+      invalidateRelatedQueries(queryClient, refetch);
       
       toast({
         title: "Insurance archived",
