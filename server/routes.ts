@@ -26,7 +26,7 @@ import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes
 import { registerStripeRoutes } from './stripe-routes';
 import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { 
   insertCompanySchema, 
   insertDocumentSchema, 
