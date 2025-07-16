@@ -119,4 +119,78 @@ export function registerStripeRoutes(app: Express) {
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // Manual subscription linking endpoint for paid users
+  app.post("/api/stripe/link-subscription", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    try {
+      const user = req.user;
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+      
+      const company = await storage.getCompany(user.companyId);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+      
+      // Initialize Stripe
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+      
+      console.log('Searching for subscriptions for email:', user.email);
+      
+      // Search for customers by email
+      const customers = await stripe.customers.list({
+        email: user.email,
+        limit: 10
+      });
+      
+      console.log('Found customers:', customers.data.length);
+      
+      for (const customer of customers.data) {
+        console.log('Checking customer:', customer.id);
+        
+        // Get subscriptions for this customer
+        const subscriptions = await stripe.subscriptions.list({
+          customer: customer.id,
+          status: 'active',
+          limit: 10
+        });
+        
+        console.log('Found active subscriptions:', subscriptions.data.length);
+        
+        if (subscriptions.data.length > 0) {
+          const subscription = subscriptions.data[0];
+          console.log('Linking subscription:', subscription.id);
+          
+          // Update company with both customer and subscription IDs
+          await storage.updateUserStripeInfo(user.companyId, {
+            customerId: customer.id,
+            subscriptionId: subscription.id
+          });
+          
+          console.log(`Successfully linked subscription ${subscription.id} to company ${user.companyId}`);
+          
+          return res.json({ 
+            success: true,
+            message: "Subscription linked successfully",
+            subscriptionId: subscription.id
+          });
+        }
+      }
+      
+      res.json({ 
+        success: false,
+        message: "No active subscriptions found for this email"
+      });
+      
+    } catch (error) {
+      console.error('Error linking subscription:', error);
+      res.status(500).json({ error: "Failed to link subscription" });
+    }
+  });
 }
