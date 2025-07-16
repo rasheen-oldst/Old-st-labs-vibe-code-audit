@@ -396,13 +396,25 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Get current month usage
       const currentUsage = await storage.getAiUsage(companyId, currentYear, currentMonth);
       
+      // Get total lifetime usage
+      const totalUsageResult = await db
+        .select({
+          totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+        })
+        .from(aiChatUsage)
+        .where(eq(aiChatUsage.companyId, companyId));
+
+      const totalUsage = totalUsageResult[0]?.totalCount || 0;
+      
       // Get company info to check subscription status
       const company = await storage.getCompany(companyId);
       const hasSubscription = !!company?.stripeSubscriptionId;
       
       const freeLimit = 10;
       const usedCount = currentUsage?.requestCount || 0;
-      const remainingCount = hasSubscription ? "unlimited" : Math.max(0, freeLimit - usedCount);
+      const remainingCount = hasSubscription ? "unlimited" : Math.max(0, freeLimit - totalUsage);
+
+      console.log(`AI Usage Debug - Company: ${companyId}, Subscription: ${company?.stripeSubscriptionId}, HasSubscription: ${hasSubscription}`);
 
       res.json({
         currentMonth: {
@@ -410,9 +422,12 @@ IMPORTANT: Format the output as HTML with proper formatting:
           year: currentYear,
           month: currentMonth
         },
-        isLimitReached: !hasSubscription && usedCount >= freeLimit,
-        isPremium: hasSubscription,
-        freeLimit: freeLimit
+        totalUsage: totalUsage,
+        freeLimit: freeLimit,
+        hasSubscription: hasSubscription,
+        remaining: remainingCount,
+        isLimitReached: !hasSubscription && totalUsage >= freeLimit,
+        isPremium: hasSubscription
       });
 
     } catch (error) {
@@ -4895,41 +4910,7 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
     }
   });
   
-  // Get AI usage stats for current company
-  app.get("/api/ai-usage", isAuthenticated, async (req, res) => {
-    try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(400).json({ message: "Company ID required" });
-      }
 
-      // Get company subscription status
-      const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
-      
-      // Get total lifetime usage
-      const totalUsageResult = await db
-        .select({
-          totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
-        })
-        .from(aiChatUsage)
-        .where(eq(aiChatUsage.companyId, companyId));
-
-      const totalUsage = totalUsageResult[0]?.totalCount || 0;
-      const hasSubscription = !!company?.stripeSubscriptionId;
-      const freeLimit = 10;
-
-      res.json({
-        totalUsage: totalUsage,
-        freeLimit: freeLimit,
-        hasSubscription: hasSubscription,
-        remaining: hasSubscription ? "unlimited" : Math.max(0, freeLimit - totalUsage),
-        isLimitReached: !hasSubscription && totalUsage >= freeLimit
-      });
-    } catch (error) {
-      console.error("Error fetching AI usage:", error);
-      res.status(500).json({ message: "Failed to fetch AI usage" });
-    }
-  });
   
   // Delete a specific chat message
   app.delete("/api/ai-chat/:messageId", isAuthenticated, async (req, res) => {
