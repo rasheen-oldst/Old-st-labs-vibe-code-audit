@@ -400,11 +400,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         </div>
       </div>`;
       
-      // Add document approver section at the bottom
-      const approverSection = generateDocumentApprover();
-      
-      // Set the formatted content with document control info and approver section
-      setGeneratedContent(documentControl + formattedContent + approverSection);
+      // Set the formatted content with document control info (no approval section for drafts)
+      setGeneratedContent(documentControl + formattedContent);
       setIsGenerating(false);
       
       toast({
@@ -453,9 +450,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       data.title = suggestedTitle;
     }
     
-    // Ensure the document has an approver section (if it doesn't already)
+    // Only add approver section for published documents, not drafts
     let finalContent = editorContent || generatedContent || data.content;
-    if (finalContent && !finalContent.includes("Document Approval")) {
+    if (action === "publish" && finalContent && !finalContent.includes("Document Approval")) {
       const approverSection = generateDocumentApprover();
       finalContent = finalContent + approverSection;
       // Update the state to show the complete content
@@ -498,13 +495,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       }
     } else {
       // When leaving edit mode (going back to view mode)
-      // If user edited content but didn't add approver section, ensure we add it
-      if (editorContent && !editorContent.includes("Document Approval")) {
-        const approverSection = generateDocumentApprover();
-        const updatedContent = editorContent + approverSection;
-        setEditorContent(updatedContent);
-        form.setValue("content", updatedContent);
-      }
+      // No need to auto-add approval section since drafts shouldn't have them
     }
     setIsEditing(!isEditing);
   };

@@ -1917,6 +1917,10 @@ export class DatabaseStorage implements IStorage {
     const doc = await this.getBusinessDocument(id);
     if (!doc) return undefined;
     
+    // Get user and company information for approval section
+    const user = await this.getUser(userId);
+    const company = await this.getCompany(doc.companyId);
+    
     const now = new Date();
     let reviewDate = new Date(now);
     reviewDate.setDate(reviewDate.getDate() + 364); // Set review date to one year minus one day
@@ -1936,10 +1940,31 @@ export class DatabaseStorage implements IStorage {
     
     const newVersion = `${majorVersion}.${minorVersion}`;
     
+    // Add approval section to content if it doesn't already exist
+    let updatedContent = doc.content;
+    if (updatedContent && !updatedContent.includes("Document Approval")) {
+      const approverName = user ? `${user.firstName} ${user.lastName}` : 'Authorized User';
+      const directorPosition = company?.directors && Array.isArray(company.directors) && company.directors.length > 0 
+        ? (company.directors[0] as any)?.position || 'Director'
+        : 'Director';
+      
+      const todayFormatted = now.toISOString().split('T')[0];
+      
+      const approvalSection = `<div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
+        <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
+        <p><strong>Approved by:</strong> <strong>${approverName}</strong></p>
+        <p><strong>Position:</strong> ${directorPosition}</p>
+        <p><strong>Date:</strong> ${todayFormatted}</p>
+      </div>`;
+      
+      updatedContent = updatedContent + approvalSection;
+    }
+    
     const [updatedDoc] = await db.update(businessDocuments)
       .set({
         status: "Published",
         version: newVersion,
+        content: updatedContent,
         publishedAt: now,
         reviewDate: reviewDate,
         updatedAt: now,
