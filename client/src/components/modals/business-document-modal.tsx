@@ -46,6 +46,7 @@ const DOCUMENT_TOPICS = [
   "Modern Slavery",
   "Quality",
   "Risk Management",
+  "Social Value",
   "Supply Chain"
 ];
 
@@ -158,6 +159,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       "Modern Slavery": "ISO 37001, ISO 20400, BS 25700:2022, ISO/CD 37200, UK Modern Slavery Act 2015, UN Guiding Principles",
       "Quality": "ISO 9001:2015, ISO 9004, ISO 10001-10008, ISO 10005 - Quality Plans",
       "Risk Management": "ISO 31000:2018, ISO 31010, ISO/IEC 31022, ISO 22301, ISO 22317, ISO 22320",
+      "Social Value": "ISO 26000:2010, ISO 20400:2017, UN Sustainable Development Goals (SDGs), Social Value Act 2012, UN Global Compact, GRI Standards",
       "Supply Chain": "ISO 28000, ISO 28001, ISO 28002, ISO 20400, ISO 22301, ISO 44001"
     };
     
