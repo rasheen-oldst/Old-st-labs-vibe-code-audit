@@ -230,10 +230,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     mutationFn: async (data: FormValues) => {
       return createDocumentWithStatus(data, "Draft");
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       console.log("Document draft saved successfully:", data);
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
+      // Force refetch of business documents to ensure the list updates immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       
       toast({
         title: "Draft saved",
@@ -270,10 +273,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       console.log("Document created and published successfully:", data);
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
+      // Force refetch of business documents to ensure the list updates immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       
       toast({
         title: "Document published",
