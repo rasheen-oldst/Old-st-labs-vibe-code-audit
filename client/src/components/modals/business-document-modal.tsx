@@ -223,92 +223,20 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     </div>`;
   };
 
-  // Create business document mutation
-  const createBusinessDocument = useMutation({
+  // Create business document mutation (draft)
+  const createBusinessDocumentDraft = useMutation({
     mutationFn: async (data: FormValues) => {
-      // Format the title to include organization name first
-      let formattedTitle = data.title || `${data.documentType} for ${data.topic}`;
-      if (company?.name && !formattedTitle.startsWith(company.name)) {
-        formattedTitle = `${company.name} ${data.topic} ${data.documentType}`;
-      }
-      
-      // Get the document content
-      let finalContent = editorContent || generatedContent || data.content;
-      
-      // Convert ISO string dates to Date objects to fix validation error
-      // The backend expects actual Date objects, not strings
-      const createdDate = new Date(today);
-      const reviewDueDate = new Date(reviewDate);
-      
-      // Create form data with the generated content
-      const formData = {
-        title: formattedTitle,
-        type: data.documentType,
-        content: finalContent,
-        publiclyAvailable: data.isPubliclyAvailable,
-        category: data.topic,
-        description: `${data.documentType} for ${data.topic}`,
-        status: "Draft", // Always start as draft to match server expectations
-        createdAt: createdDate,
-        reviewDate: reviewDueDate,
-        keywords: [data.topic, data.documentType],
-        // Add document creator's real name
-        createdBy: userData?.id,
-        creatorName: creatorName,
-        // Add relevant standards to the document description
-        isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
-                     documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
-                     documentTopicStandards.includes("ISO 27001") ? "ISO 27001" :
-                     documentTopicStandards.includes("ISO 45001") ? "ISO 45001" :
-                     documentTopicStandards.includes("ISO 22301") ? "ISO 22301" :
-                     documentTopicStandards.includes("ISO 50001") ? "ISO 50001" : "None"
-      };
-      
-      console.log("Submitting document data:", formData);
-
-      const response = await apiRequest("POST", "/api/business-documents", formData);
-      
-      // If the response is not ok, throw an error with details
-      if (!response.ok) {
-        const errorResponse = await response.json();
-        throw new Error(errorResponse.message || "Failed to create document");
-      }
-      
-      const jsonResponse = await response.json();
-      console.log("Response from server:", jsonResponse);
-      return jsonResponse;
+      return createDocumentWithStatus(data, "Draft");
     },
     onSuccess: (data) => {
-      console.log("Document created successfully:", data);
-      // Refresh both document tables to ensure immediate UI update
+      console.log("Document draft saved successfully:", data);
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       
-      // Once created, attempt to publish the document
-      if (data && data.id) {
-        // Call the publish endpoint
-        apiRequest("POST", `/api/business-documents/${data.id}/publish`)
-          .then(async (response) => {
-            const publishResult = await response.json();
-            console.log("Document published:", publishResult);
-            
-            // Refresh again after publishing
-            queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-            
-            toast({
-              title: "Document published",
-              description: "The document has been created and published successfully.",
-            });
-          })
-          .catch(error => {
-            console.error("Error publishing document:", error);
-            toast({
-              title: "Document created but not published",
-              description: "The document was created as a draft but could not be published.",
-              variant: "destructive"
-            });
-          });
-      }
+      toast({
+        title: "Draft saved",
+        description: "The document has been saved as a draft.",
+      });
       
       onClose();
       form.reset();
@@ -318,12 +246,103 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     },
     onError: (error) => {
       toast({
-        title: "Failed to create document",
+        title: "Failed to save draft",
         description: error.message,
         variant: "destructive"
       });
     }
   });
+
+  // Create and publish business document mutation
+  const createBusinessDocumentPublished = useMutation({
+    mutationFn: async (data: FormValues) => {
+      const document = await createDocumentWithStatus(data, "Draft");
+      
+      // Now publish it
+      const response = await apiRequest("POST", `/api/business-documents/${document.id}/publish`);
+      
+      if (!response.ok) {
+        const errorResponse = await response.json();
+        throw new Error(errorResponse.message || "Failed to publish document");
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      console.log("Document created and published successfully:", data);
+      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
+      toast({
+        title: "Document published",
+        description: "The document has been created and published successfully.",
+      });
+      
+      onClose();
+      form.reset();
+      setGeneratedContent("");
+      setEditorContent("");
+      setIsEditing(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create and publish document",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Helper function to create document with specified status
+  const createDocumentWithStatus = async (data: FormValues, status: "Draft" | "Published") => {
+    // Format the title to include organization name first
+    let formattedTitle = data.title || `${data.documentType} for ${data.topic}`;
+    if (company?.name && !formattedTitle.startsWith(company.name)) {
+      formattedTitle = `${company.name} ${data.topic} ${data.documentType}`;
+    }
+    
+    // Get the document content
+    let finalContent = editorContent || generatedContent || data.content;
+    
+    // Convert ISO string dates to Date objects to fix validation error
+    const createdDate = new Date(today);
+    const reviewDueDate = new Date(reviewDate);
+    
+    // Create form data with the generated content
+    const formData = {
+      title: formattedTitle,
+      type: data.documentType,
+      content: finalContent,
+      publiclyAvailable: data.isPubliclyAvailable,
+      category: data.topic,
+      description: `${data.documentType} for ${data.topic}`,
+      status: status,
+      createdAt: createdDate,
+      reviewDate: reviewDueDate,
+      keywords: [data.topic, data.documentType],
+      createdBy: userData?.id,
+      creatorName: creatorName,
+      isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
+                   documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
+                   documentTopicStandards.includes("ISO 27001") ? "ISO 27001" :
+                   documentTopicStandards.includes("ISO 45001") ? "ISO 45001" :
+                   documentTopicStandards.includes("ISO 22301") ? "ISO 22301" :
+                   documentTopicStandards.includes("ISO 50001") ? "ISO 50001" : "None"
+    };
+    
+    console.log("Submitting document data:", formData);
+
+    const response = await apiRequest("POST", "/api/business-documents", formData);
+    
+    if (!response.ok) {
+      const errorResponse = await response.json();
+      throw new Error(errorResponse.message || "Failed to create document");
+    }
+    
+    const jsonResponse = await response.json();
+    console.log("Response from server:", jsonResponse);
+    return jsonResponse;
+  };
 
   // AI Content generation mutation
   const generateContent = useMutation({
@@ -403,8 +422,19 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     }
   });
 
-  // Handle form submission
+  // Handle form submission for publishing
   const onSubmit = (data: FormValues) => {
+    validateAndSubmit(data, "publish");
+  };
+
+  // Handle draft submission
+  const onSaveDraft = () => {
+    const data = form.getValues();
+    validateAndSubmit(data, "draft");
+  };
+
+  // Validate and submit helper function
+  const validateAndSubmit = (data: FormValues, action: "draft" | "publish") => {
     // Validate content length
     const contentToCheck = editorContent || generatedContent || data.content;
     if (!contentToCheck || contentToCheck.trim().length < 10) {
@@ -420,6 +450,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     if (!data.title && company?.name) {
       const suggestedTitle = `${company.name} ${data.topic} ${data.documentType}`;
       form.setValue("title", suggestedTitle);
+      data.title = suggestedTitle;
     }
     
     // Ensure the document has an approver section (if it doesn't already)
@@ -436,7 +467,11 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       form.setValue("content", finalContent);
     }
     
-    createBusinessDocument.mutate(data);
+    if (action === "draft") {
+      createBusinessDocumentDraft.mutate(data);
+    } else {
+      createBusinessDocumentPublished.mutate(data);
+    }
   };
 
   // Handle AI generation
@@ -705,13 +740,28 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   Cancel
                 </Button>
                 <Button 
-                  type="submit" 
-                  disabled={createBusinessDocument.isPending || isGenerating}
+                  type="button"
+                  variant="outline"
+                  onClick={onSaveDraft}
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
                 >
-                  {createBusinessDocument.isPending ? (
+                  {createBusinessDocumentDraft.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Creating document...
+                      Saving draft...
+                    </>
+                  ) : (
+                    "Save Draft"
+                  )}
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
+                >
+                  {createBusinessDocumentPublished.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Creating & publishing...
                     </>
                   ) : (
                     "Create & Publish Document"
