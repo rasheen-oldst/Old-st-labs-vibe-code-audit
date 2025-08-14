@@ -61,8 +61,11 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
       const res = await apiRequest("POST", "/api/documents", formData);
       return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+    onSuccess: async () => {
+      // Force refetch of documents to ensure the list updates immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/documents"] });
+      
       toast({
         title: "Document uploaded successfully",
         description: "The document has been added to your library.",

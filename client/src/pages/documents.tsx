@@ -54,6 +54,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
 import BusinessDocumentModal from "@/components/modals/business-document-modal";
 import EditBusinessDocumentModal from "@/components/modals/edit-business-document-modal";
+import EditDocumentModal from "@/components/modals/edit-document-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -73,6 +74,8 @@ export default function Documents() {
   const [documentToArchive, setDocumentToArchive] = useState<number | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [documentToEdit, setDocumentToEdit] = useState<BusinessDocument | null>(null);
+  const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
+  const [generalDocumentToEdit, setGeneralDocumentToEdit] = useState<Document | null>(null);
   
   // Fetch regular documents
   const { 
@@ -450,7 +453,14 @@ export default function Documents() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>Edit details</DropdownMenuItem>
+                                    <DropdownMenuItem 
+                                      onSelect={() => {
+                                        setGeneralDocumentToEdit(doc);
+                                        setIsEditDocumentModalOpen(true);
+                                      }}
+                                    >
+                                      Edit details
+                                    </DropdownMenuItem>
                                     <AlertDialog open={documentToDelete === doc.id} onOpenChange={(open) => {
                                       if (!open) setDocumentToDelete(null);
                                     }}>
@@ -929,6 +939,16 @@ export default function Documents() {
           setDocumentToEdit(null);
         }}
         document={documentToEdit}
+      />
+      
+      {/* Edit General Document Modal */}
+      <EditDocumentModal
+        isOpen={isEditDocumentModalOpen}
+        onClose={() => {
+          setIsEditDocumentModalOpen(false);
+          setGeneralDocumentToEdit(null);
+        }}
+        document={generalDocumentToEdit}
       />
     </div>
   );
