@@ -993,7 +993,17 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
       }
       
-      const documentData = insertDocumentSchema.partial().parse(req.body);
+      // Convert expirationDate string to Date object before parsing
+      let processedBody = { ...req.body };
+      if (req.body.expirationDate) {
+        const expirationDate = safelyConvertToDate(req.body.expirationDate, "expirationDate", res);
+        if (expirationDate === null && req.body.expirationDate) {
+          return; // Error response already sent by safelyConvertToDate
+        }
+        processedBody.expirationDate = expirationDate;
+      }
+      
+      const documentData = insertDocumentSchema.partial().parse(processedBody);
       const updatedDocument = await storage.updateDocument(documentId, documentData);
       
       // Log activity
