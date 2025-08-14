@@ -69,7 +69,8 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
         name: data.name,
         type: data.type,
         status: data.status,
-        expirationDate: data.expirationDate?.toISOString(),
+        // Send as YYYY-MM-DD format for date handling
+        expirationDate: data.expirationDate ? data.expirationDate.toISOString().split('T')[0] : undefined,
       };
       
       const res = await apiRequest("PUT", `/api/documents/${document.id}`, updateData);
