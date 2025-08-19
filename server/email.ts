@@ -25,8 +25,8 @@ interface EmailOptions {
  * @returns Promise<boolean> Success status
  */
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
-  // Default from address
-  const from = options.from || 'noreply@buybill.app';
+  // Default from address - use verified SendGrid sender
+  const from = options.from || 'dan@buybill.co';
   
   if (!mailService) {
     console.log('Email service not initialized. Cannot send email to:', options.to);
@@ -68,7 +68,7 @@ export async function sendInvitationEmail(
   token: string
 ): Promise<boolean> {
   const subject = `You've been invited to join ${companyName} on Buybill`;
-  const baseUrl = process.env.APP_URL || 'http://localhost:3000';
+  const baseUrl = process.env.APP_URL || 'https://buybill.co';
   const registrationLink = `${baseUrl}/auth?token=${token}`;
   
   const html = `

@@ -2972,7 +2972,10 @@ IMPORTANT: Format the output as HTML with proper formatting:
       }
       
       // Generate setup link regardless of email status
-      const baseUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 5000}`;
+      // Use the current request's host for the setup link
+      const protocol = req.secure || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+      const host = req.get('host');
+      const baseUrl = process.env.APP_URL || `${protocol}://${host}`;
       const setupLink = `${baseUrl}/auth?token=${resetToken}`;
       
       res.status(201).json({
