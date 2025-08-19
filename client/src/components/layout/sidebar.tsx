@@ -214,7 +214,7 @@ export default function Sidebar({ isMobileOpen, onMobileClose }: { isMobileOpen:
             onClick={handleNavigation}
           >
             <Settings className="h-5 w-5 mr-3" />
-            <span>Settings</span>
+            <span>Settings & Account</span>
           </Link>
 
           {/* Logout button */}

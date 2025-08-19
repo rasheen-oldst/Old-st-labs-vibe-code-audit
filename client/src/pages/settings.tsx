@@ -365,19 +365,8 @@ export default function Settings() {
     );
   };
 
-  // If the current user is not an administrator, don't allow access
-  if (user?.role !== "administrator") {
-    return (
-      <div className="flex flex-col items-center justify-center h-full p-4">
-        <Lock className="w-16 h-16 text-neutral-300 mb-4" />
-        <h1 className="text-2xl font-bold text-neutral-700 mb-2">Access Restricted</h1>
-        <p className="text-neutral-500 text-center max-w-md">
-          You do not have permission to access the settings page. 
-          Please contact your administrator for assistance.
-        </p>
-      </div>
-    );
-  }
+  // Determine if user can access user management
+  const canManageUsers = user?.role === "administrator";
 
   // Change Password Form component
   function ChangePasswordForm() {
@@ -489,21 +478,36 @@ export default function Settings() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground">
-            Manage your company settings and user permissions
+            Manage your settings and user permissions
           </p>
         </div>
       </div>
 
-      <Tabs defaultValue="users" className="space-y-4">
+      <Tabs defaultValue={canManageUsers ? "users" : "account"} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="users">User Management</TabsTrigger>
-          <TabsTrigger value="company" disabled>Company Settings</TabsTrigger>
+          {canManageUsers ? (
+            <TabsTrigger value="users">User Management</TabsTrigger>
+          ) : (
+            <TabsTrigger value="users" disabled className="opacity-50 cursor-not-allowed">User Management</TabsTrigger>
+          )}
           <TabsTrigger value="account">My Account</TabsTrigger>
           <TabsTrigger value="billing">Billing & Subscription</TabsTrigger>
-          <TabsTrigger value="notifications" disabled>Notifications</TabsTrigger>
         </TabsList>
 
         <TabsContent value="users" className="space-y-4">
+          {!canManageUsers ? (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center justify-center py-8">
+                  <Lock className="w-12 h-12 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold text-muted-foreground mb-2">Access Restricted</h3>
+                  <p className="text-sm text-muted-foreground text-center max-w-md">
+                    Only administrators can manage users. Contact your administrator for assistance.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <div>
@@ -776,6 +780,7 @@ export default function Settings() {
               </div>
             </CardFooter>
           </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="account" className="space-y-4">
