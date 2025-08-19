@@ -2971,9 +2971,18 @@ IMPORTANT: Format the output as HTML with proper formatting:
         console.warn("SENDGRID_API_KEY not set, skipping invitation email");
       }
       
+      // Generate setup link regardless of email status
+      const baseUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 5000}`;
+      const setupLink = `${baseUrl}/auth?token=${resetToken}`;
+      
       res.status(201).json({
         ...userWithoutPassword,
-        invitationSent: emailSent
+        invitationSent: emailSent,
+        setupLink: setupLink,
+        resetToken: resetToken, // Include for manual sharing if needed
+        message: emailSent 
+          ? "User created and invitation email sent successfully" 
+          : "User created. Email failed - please share the setup link manually"
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

@@ -55,7 +55,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { X, Check, UserPlus, Lock, Mail, Eye, Pencil, Trash } from "lucide-react";
+import { X, Check, UserPlus, Lock, Mail, Eye, Pencil, Trash, Copy } from "lucide-react";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -111,6 +111,8 @@ export default function Settings() {
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [editUserOpen, setEditUserOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [setupLinkModalOpen, setSetupLinkModalOpen] = useState(false);
+  const [setupLink, setSetupLink] = useState<string>("");
 
   // Fetch users for the current company
   const { data: users, isLoading } = useQuery<User[]>({
@@ -169,12 +171,27 @@ export default function Settings() {
       const res = await apiRequest("POST", "/api/users", data);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({
-        title: "User invited",
-        description: "An invitation email has been sent to the user",
-      });
+      
+      if (data.invitationSent) {
+        toast({
+          title: "User invited successfully",
+          description: "An invitation email has been sent to the user",
+        });
+      } else {
+        // Show setup link if email failed
+        toast({
+          title: "User created - Email failed",
+          description: "Copy the setup link below and send it to the user manually",
+          variant: "destructive",
+        });
+        
+        // Store the setup link to show in a modal or alert
+        setSetupLink(data.setupLink);
+        setSetupLinkModalOpen(true);
+      }
+      
       setAddUserOpen(false);
       addUserForm.reset();
     },
@@ -587,6 +604,56 @@ export default function Settings() {
                       </DialogFooter>
                     </form>
                   </Form>
+                </DialogContent>
+              </Dialog>
+              
+              {/* Setup Link Modal */}
+              <Dialog open={setupLinkModalOpen} onOpenChange={setSetupLinkModalOpen}>
+                <DialogContent className="max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle>Share Account Setup Link</DialogTitle>
+                    <DialogDescription>
+                      The invitation email failed to send. Please copy the link below and share it with the new user manually.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="p-4 bg-muted rounded-lg">
+                      <p className="text-sm font-medium mb-2">Setup Link:</p>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          readOnly
+                          value={setupLink}
+                          className="font-mono text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            navigator.clipboard.writeText(setupLink);
+                            toast({
+                              title: "Copied to clipboard",
+                              description: "The setup link has been copied to your clipboard",
+                            });
+                          }}
+                        >
+                          Copy
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      <p>Instructions to share with the user:</p>
+                      <ol className="list-decimal list-inside mt-2 space-y-1">
+                        <li>Click the setup link above</li>
+                        <li>Create a username and password</li>
+                        <li>Complete the account setup process</li>
+                        <li>The link expires in 7 days</li>
+                      </ol>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button onClick={() => setSetupLinkModalOpen(false)}>
+                      Close
+                    </Button>
+                  </DialogFooter>
                 </DialogContent>
               </Dialog>
             </CardHeader>
