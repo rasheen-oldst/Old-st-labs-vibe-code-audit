@@ -172,7 +172,9 @@ export default function Settings() {
       return res.json();
     },
     onSuccess: (data) => {
+      // Aggressively refresh the user list
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.refetchQueries({ queryKey: ["/api/users"] });
       
       if (data.invitationSent) {
         toast({
@@ -222,11 +224,14 @@ export default function Settings() {
       return res.json();
     },
     onSuccess: (updatedUser) => {
+      // Aggressively refresh the user list
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.refetchQueries({ queryKey: ["/api/users"] });
       
       // If current user updated their own profile, refresh user data
       if (user?.id === selectedUser?.id) {
         queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+        queryClient.refetchQueries({ queryKey: ["/api/user"] });
       }
       
       toast({
@@ -251,7 +256,9 @@ export default function Settings() {
       await apiRequest("DELETE", `/api/users/${userId}`);
     },
     onSuccess: () => {
+      // Aggressively refresh the user list
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.refetchQueries({ queryKey: ["/api/users"] });
       toast({
         title: "User deleted",
         description: "The user has been removed from the system",
