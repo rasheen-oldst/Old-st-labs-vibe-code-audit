@@ -2,10 +2,10 @@ import type { Express, Request, Response } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
 import { storage, generateUniqueId } from "./storage";
-import { setupAuth } from "./auth";
+import { setupAuth, hashPassword, generateSecurePassword } from "./auth";
 import { z } from "zod";
 import { randomBytes } from "crypto";
-import { sendInvitationEmail } from "./email";
+import { sendInvitationEmail, sendUserCredentialsEmail } from "./email";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -2895,24 +2895,23 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ message: "Email address is already in use" });
       }
       
-      // Generate a unique temporary username
+      // Generate a unique username and secure password
       const username = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}.${Date.now()}`;
+      const temporaryPassword = generateSecurePassword(12);
+      const hashedPassword = await hashPassword(temporaryPassword);
       
-      // Generate a random reset token for the account setup
-      const resetToken = randomBytes(32).toString('hex');
-      
-      // Create the user record
+      // Create the user record with actual credentials
       const newUser = await storage.createUser({
         username,
-        password: 'placeholder-will-be-set-by-user', // Will be reset by the user
+        password: hashedPassword,
         firstName: userData.firstName,
         lastName: userData.lastName,
         email: userData.email,
         role: userData.role,
         companyId: req.user!.companyId,
         jobTitle: userData.jobTitle || null,
-        resetToken,
-        resetTokenExpiry: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        resetToken: null, // No token needed - user gets direct credentials
+        resetTokenExpiry: null,
         failedLoginAttempts: null,
         lastLogin: null,
         lastActive: null,
@@ -2940,52 +2939,53 @@ IMPORTANT: Format the output as HTML with proper formatting:
         const company = await storage.getCompany(req.user!.companyId!);
         
         if (!company) {
-          console.error("Failed to find organization for invitation email");
+          console.error("Failed to find organization for credentials email");
         } else {
-          // Send invitation email via SendGrid
-          emailSent = await sendInvitationEmail(
+          // Send credentials email via SendGrid
+          emailSent = await sendUserCredentialsEmail(
             userData.email,
             userData.firstName,
             `${req.user!.firstName} ${req.user!.lastName}`,
             company.name || "your organization",
             userData.role,
-            resetToken
+            username,
+            temporaryPassword
           );
           
           if (emailSent) {
             // Log email sent activity
             await storage.createActivity({
               userId: req.user!.id,
-              action: "sent invitation",
-              details: `Sent invitation email to ${userData.email}`,
+              action: "sent credentials",
+              details: `Sent user credentials email to ${userData.email}`,
               entityType: "user",
               entityId: newUser.id
             });
             
-            console.log(`Invitation email sent to ${userData.email}`);
+            console.log(`User credentials email sent to ${userData.email}`);
           } else {
-            console.error(`Failed to send invitation email to ${userData.email}`);
+            console.error(`Failed to send credentials email to ${userData.email}`);
           }
         }
       } else {
-        console.warn("SENDGRID_API_KEY not set, skipping invitation email");
+        console.warn("SENDGRID_API_KEY not set, skipping credentials email");
       }
       
-      // Generate setup link regardless of email status
-      // Use the current request's host for the setup link
+      // Generate login link for manual sharing if needed
       const protocol = req.secure || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
       const host = req.get('host');
       const baseUrl = process.env.APP_URL || `${protocol}://${host}`;
-      const setupLink = `${baseUrl}/auth?token=${resetToken}`;
+      const loginLink = `${baseUrl}/auth`;
       
       res.status(201).json({
         ...userWithoutPassword,
         invitationSent: emailSent,
-        setupLink: setupLink,
-        resetToken: resetToken, // Include for manual sharing if needed
+        loginLink: loginLink,
+        username: username,
+        temporaryPassword: emailSent ? null : temporaryPassword, // Only show password if email failed
         message: emailSent 
-          ? "User created and invitation email sent successfully" 
-          : "User created. Email failed - please share the setup link manually"
+          ? "User created and credentials email sent successfully" 
+          : "User created. Email failed - please share the login credentials manually"
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

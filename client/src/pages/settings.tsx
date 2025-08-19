@@ -189,8 +189,8 @@ export default function Settings() {
           variant: "destructive",
         });
         
-        // Store the setup link to show in a modal or alert
-        setSetupLink(data.setupLink);
+        // Store the login credentials to show in a modal 
+        setSetupLink(`Username: ${data.username}\nPassword: ${data.temporaryPassword}\nLogin at: ${data.loginLink}`);
         setSetupLinkModalOpen(true);
       }
       
@@ -618,19 +618,20 @@ export default function Settings() {
               <Dialog open={setupLinkModalOpen} onOpenChange={setSetupLinkModalOpen}>
                 <DialogContent className="max-w-2xl">
                   <DialogHeader>
-                    <DialogTitle>Share Account Setup Link</DialogTitle>
+                    <DialogTitle>Share User Login Credentials</DialogTitle>
                     <DialogDescription>
-                      The invitation email failed to send. Please copy the link below and share it with the new user manually.
+                      The credentials email failed to send. Please copy the login details below and share them with the new user manually.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
                     <div className="p-4 bg-muted rounded-lg">
-                      <p className="text-sm font-medium mb-2">Setup Link:</p>
+                      <p className="text-sm font-medium mb-2">Login Credentials:</p>
                       <div className="flex items-center gap-2">
-                        <Input
+                        <textarea
                           readOnly
                           value={setupLink}
-                          className="font-mono text-sm"
+                          className="w-full p-3 font-mono text-sm bg-white border rounded resize-none"
+                          rows={3}
                         />
                         <Button
                           size="sm"
@@ -638,7 +639,7 @@ export default function Settings() {
                             navigator.clipboard.writeText(setupLink);
                             toast({
                               title: "Copied to clipboard",
-                              description: "The setup link has been copied to your clipboard",
+                              description: "The login credentials have been copied to your clipboard",
                             });
                           }}
                         >
@@ -649,10 +650,10 @@ export default function Settings() {
                     <div className="text-sm text-muted-foreground">
                       <p>Instructions to share with the user:</p>
                       <ol className="list-decimal list-inside mt-2 space-y-1">
-                        <li>Click the setup link above</li>
-                        <li>Create a username and password</li>
-                        <li>Complete the account setup process</li>
-                        <li>The link expires in 7 days</li>
+                        <li>Go to the login page using the provided link</li>
+                        <li>Use the username and password above to log in</li>
+                        <li>Change your password immediately after first login</li>
+                        <li>Contact your administrator if you need help</li>
                       </ol>
                     </div>
                   </div>
