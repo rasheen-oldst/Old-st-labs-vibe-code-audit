@@ -225,7 +225,7 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
             onClick={handleNavigation}
           >
             <Settings className="h-5 w-5 mr-3" style={iconStyle} />
-            <span style={navLinkStyle}>Settings</span>
+            <span style={navLinkStyle}>Settings & Account</span>
           </Link>
 
           {/* Logout button */}
