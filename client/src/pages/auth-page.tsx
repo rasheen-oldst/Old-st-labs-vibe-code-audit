@@ -69,10 +69,14 @@ export default function AuthPage() {
     const params = new URLSearchParams(search);
     const token = params.get("token");
     
+    console.log("Auth page - search params:", search);
+    console.log("Auth page - token found:", token);
+    
     if (token) {
       setInvitationToken(token);
       setInvitationMode(true);
       setActiveTab("register"); // Automatically switch to register tab if token is present
+      console.log("Auth page - invitation mode activated with token:", token);
     }
   }, [search]);
 
@@ -416,11 +420,11 @@ export default function AuthPage() {
               <Card className="border-[#1E1E28]/10 shadow-md bg-white">
                 <CardHeader className="border-b border-[#1E1E28]/10 pb-6">
                   <CardTitle className="text-xl text-[#1E1E28]">
-                    {invitationMode ? "Accept Invitation" : "Create an account"}
+                    {invitationMode ? "Accept Your Invitation" : "Create an account"}
                   </CardTitle>
                   <CardDescription className="text-[#1E1E28]/70">
                     {invitationMode 
-                      ? "Complete your account setup to join your organization"
+                      ? "You've been invited to join an organization. Create your account below to get started."
                       : "Join Buybill to manage your business operations"
                     }
                   </CardDescription>
