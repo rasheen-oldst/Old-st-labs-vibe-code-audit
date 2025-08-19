@@ -115,7 +115,7 @@ export default function Settings() {
   const [setupLink, setSetupLink] = useState<string>("");
 
   // Fetch users for the current company
-  const { data: users, isLoading } = useQuery<User[]>({
+  const { data: users, isLoading, refetch: refetchUsers } = useQuery<User[]>({
     queryKey: ["/api/users"],
     queryFn: async () => {
       const res = await fetch("/api/users");
@@ -126,6 +126,8 @@ export default function Settings() {
       const userData = await res.json();
       return Array.isArray(userData) ? userData.filter(user => user !== null && user !== undefined) : [];
     },
+    staleTime: 0, // Always refetch to get fresh data
+    gcTime: 0,    // Don't cache the data
   });
 
   // Form for adding a new user
@@ -171,10 +173,13 @@ export default function Settings() {
       const res = await apiRequest("POST", "/api/users", data);
       return res.json();
     },
-    onSuccess: (data) => {
-      // Aggressively refresh the user list
+    onSuccess: async (data) => {
+      // Force complete cache refresh
+      queryClient.removeQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.refetchQueries({ queryKey: ["/api/users"] });
+      
+      // Explicitly refetch the users data
+      await refetchUsers();
       
       if (data.invitationSent) {
         toast({
@@ -223,16 +228,19 @@ export default function Settings() {
       const res = await apiRequest("PATCH", `/api/users/${selectedUser.id}`, updateData);
       return res.json();
     },
-    onSuccess: (updatedUser) => {
-      // Aggressively refresh the user list
+    onSuccess: async (updatedUser) => {
+      // Force complete cache refresh
+      queryClient.removeQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.refetchQueries({ queryKey: ["/api/users"] });
       
       // If current user updated their own profile, refresh user data
       if (user?.id === selectedUser?.id) {
         queryClient.invalidateQueries({ queryKey: ["/api/user"] });
         queryClient.refetchQueries({ queryKey: ["/api/user"] });
       }
+      
+      // Explicitly refetch the users data
+      await refetchUsers();
       
       toast({
         title: "User updated",
@@ -255,10 +263,15 @@ export default function Settings() {
     mutationFn: async (userId: number) => {
       await apiRequest("DELETE", `/api/users/${userId}`);
     },
-    onSuccess: () => {
-      // Aggressively refresh the user list
+    onSuccess: async () => {
+      // Force complete cache refresh with multiple methods
+      queryClient.removeQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.refetchQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      
+      // Explicitly refetch the users data
+      await refetchUsers();
+      
       toast({
         title: "User deleted",
         description: "The user has been removed from the system",
