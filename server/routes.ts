@@ -2895,8 +2895,21 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ message: "Email address is already in use" });
       }
       
-      // Generate a unique username and secure password
-      const username = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}.${Date.now()}`;
+      // Generate a simple incremental username
+      const baseUsername = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}`;
+      let username = `${baseUsername}1`;
+      let counter = 1;
+      
+      // Check if username exists and increment until we find a unique one
+      while (true) {
+        const existingUser = await storage.getUserByUsername(username);
+        if (!existingUser) {
+          break;
+        }
+        counter++;
+        username = `${baseUsername}${counter}`;
+      }
+      
       const temporaryPassword = generateSecurePassword(12);
       const hashedPassword = await hashPassword(temporaryPassword);
       
@@ -2971,11 +2984,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
         console.warn("SENDGRID_API_KEY not set, skipping credentials email");
       }
       
-      // Generate login link for manual sharing if needed
-      const protocol = req.secure || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-      const host = req.get('host');
-      const baseUrl = process.env.APP_URL || `${protocol}://${host}`;
-      const loginLink = `${baseUrl}/auth`;
+      // Use the production login link
+      const loginLink = 'https://app.buybill.co/auth';
       
       res.status(201).json({
         ...userWithoutPassword,

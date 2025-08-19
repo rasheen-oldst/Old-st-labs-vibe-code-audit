@@ -70,8 +70,7 @@ export async function sendUserCredentialsEmail(
   temporaryPassword: string
 ): Promise<boolean> {
   const subject = `Your Buybill account has been created for ${companyName}`;
-  const baseUrl = process.env.APP_URL || 'https://buybill.co';
-  const loginLink = `${baseUrl}/auth`;
+  const loginLink = 'https://app.buybill.co/auth';
   
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
