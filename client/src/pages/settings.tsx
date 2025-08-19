@@ -476,7 +476,7 @@ export default function Settings() {
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Settings & Account</h1>
           <p className="text-muted-foreground">
             Manage your settings and user permissions
           </p>
