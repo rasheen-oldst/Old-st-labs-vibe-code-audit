@@ -178,6 +178,9 @@ export function registerStripeRoutes(app: Express) {
           : 'price_1RyE1DKg2vbmnySCSbay4XZJ'; // Monthly (£20/month)
       }
       
+      console.log('Country:', country);
+      console.log('Selected price ID:', priceId);
+      
       // Create or retrieve customer
       let customerId = company.stripeCustomerId;
       if (!customerId) {
