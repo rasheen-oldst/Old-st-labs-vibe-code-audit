@@ -137,6 +137,101 @@ export function registerStripeRoutes(app: Express) {
     }
   });
 
+  // Create Stripe subscription intent for embedded payments
+  app.post("/api/stripe/create-subscription-intent", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    try {
+      const user = req.user;
+      const { plan = 'monthly' } = req.body; // Accept plan parameter (monthly/annual)
+      
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+      
+      const company = await storage.getCompany(user.companyId);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+      
+      // Initialize Stripe
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+      
+      console.log('Creating Stripe subscription intent for user:', user.email, 'Plan:', plan);
+      
+      // Determine country-based pricing
+      const country = company.country || 'United Kingdom';
+      let priceId: string;
+      
+      // UK pricing (default)
+      if (country === 'United Kingdom' || country === 'UK') {
+        priceId = plan === 'annual' 
+          ? 'price_uk_annual_200gbp'  // You'll need to create this in Stripe
+          : 'price_uk_monthly_20gbp'; // You'll need to create this in Stripe
+      } else {
+        // For other countries, use USD pricing as fallback
+        priceId = plan === 'annual'
+          ? 'price_usd_annual_240usd' // You'll need to create this in Stripe
+          : 'price_usd_monthly_25usd'; // You'll need to create this in Stripe
+      }
+      
+      // Create or retrieve customer
+      let customerId = company.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: `${user.firstName} ${user.lastName}`,
+          metadata: {
+            companyId: company.id.toString(),
+            userId: user.id.toString(),
+            companyName: company.name,
+          },
+        });
+        customerId = customer.id;
+        
+        // Update company with customer ID
+        await storage.updateStripeCustomerId(company.id, customerId);
+      }
+      
+      // Create subscription with incomplete status for embedded payment
+      const subscription = await stripe.subscriptions.create({
+        customer: customerId,
+        items: [{
+          price: priceId,
+        }],
+        payment_behavior: 'default_incomplete',
+        payment_settings: {
+          save_default_payment_method: 'on_subscription',
+        },
+        expand: ['latest_invoice.payment_intent'],
+        metadata: {
+          companyId: company.id.toString(),
+          userId: user.id.toString(),
+          plan: plan,
+          country: country,
+        },
+      });
+
+      const paymentIntent = subscription.latest_invoice?.payment_intent;
+      if (!paymentIntent || typeof paymentIntent === 'string') {
+        throw new Error('Failed to create payment intent');
+      }
+
+      console.log('Stripe subscription intent created successfully:', subscription.id);
+
+      res.json({ 
+        clientSecret: paymentIntent.client_secret,
+        subscriptionId: subscription.id 
+      });
+    } catch (error) {
+      console.error('Error creating subscription intent:', error);
+      res.status(500).json({ error: "Failed to create subscription intent" });
+    }
+  });
+
   // Get subscription status for current user's company
   app.get("/api/subscription/status", async (req, res) => {
     if (!req.isAuthenticated()) {

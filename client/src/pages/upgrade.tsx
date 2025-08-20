@@ -5,8 +5,79 @@ import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { useStripe, Elements, PaymentElement, useElements } from '@stripe/react-stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
 
-// Subscription button component
+// Make sure to call `loadStripe` outside of a component's render to avoid
+// recreating the `Stripe` object on every render.
+if (!import.meta.env.VITE_STRIPE_PUBLIC_KEY) {
+  throw new Error('Missing required Stripe key: VITE_STRIPE_PUBLIC_KEY');
+}
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
+
+// Embedded subscription form component
+function EmbeddedSubscriptionForm({ 
+  plan, 
+  onSuccess 
+}: { 
+  plan: 'monthly' | 'annual';
+  onSuccess: () => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    if (!stripe || !elements) {
+      setIsLoading(false);
+      return;
+    }
+
+    const { error } = await stripe.confirmPayment({
+      elements,
+      confirmParams: {
+        return_url: window.location.origin + '/settings?success=true',
+      },
+    });
+
+    if (error) {
+      toast({
+        title: "Payment Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Payment Successful",
+        description: "Welcome to Boost! Unlimited AI interactions unlocked.",
+      });
+      onSuccess();
+    }
+    setIsLoading(false);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="p-4 border rounded-lg bg-gray-50">
+        <PaymentElement />
+      </div>
+      <Button 
+        type="submit" 
+        disabled={!stripe || isLoading} 
+        className="w-full py-3 text-lg font-semibold"
+      >
+        {isLoading ? 'Processing...' : `Subscribe ${plan === 'monthly' ? '£20/month' : '£200/year'}`}
+      </Button>
+    </form>
+  );
+}
+
+// Subscription button component that opens embedded payment
 function SubscriptionButton({ 
   className = "", 
   children, 
@@ -16,12 +87,14 @@ function SubscriptionButton({
   children: React.ReactNode;
   plan?: 'monthly' | 'annual';
 }) {
-  const [isLoading, setIsLoading] = useState(false);
-
+  const [showPayment, setShowPayment] = useState(false);
+  const [clientSecret, setClientSecret] = useState("");
+  const [isLoadingIntent, setIsLoadingIntent] = useState(false);
+  
   const handleSubscribe = async () => {
-    setIsLoading(true);
+    setIsLoadingIntent(true);
     try {
-      const response = await fetch('/api/stripe/create-checkout-session', {
+      const response = await fetch('/api/stripe/create-subscription-intent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -32,26 +105,52 @@ function SubscriptionButton({
       const data = await response.json();
       
       if (response.ok) {
-        window.location.href = data.url;
+        setClientSecret(data.clientSecret);
+        setShowPayment(true);
       } else {
-        console.error('Error creating checkout session:', data.error);
-        alert('Failed to create checkout session. Please try again.');
+        console.error('Error creating subscription:', data.error);
+        alert('Failed to start subscription. Please try again.');
       }
     } catch (error) {
       console.error('Error:', error);
       alert('An error occurred. Please try again.');
     } finally {
-      setIsLoading(false);
+      setIsLoadingIntent(false);
     }
   };
+
+  const handlePaymentSuccess = () => {
+    setShowPayment(false);
+    window.location.href = '/settings?success=true';
+  };
+
+  if (showPayment && clientSecret) {
+    return (
+      <div className="space-y-4">
+        <Elements stripe={stripePromise} options={{ clientSecret }}>
+          <EmbeddedSubscriptionForm 
+            plan={plan} 
+            onSuccess={handlePaymentSuccess}
+          />
+        </Elements>
+        <Button 
+          variant="outline" 
+          onClick={() => setShowPayment(false)}
+          className="w-full"
+        >
+          Back to Plans
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <Button 
       onClick={handleSubscribe}
-      disabled={isLoading}
+      disabled={isLoadingIntent}
       className={className}
     >
-      {isLoading ? 'Creating session...' : children}
+      {isLoadingIntent ? 'Starting...' : children}
     </Button>
   );
 }
