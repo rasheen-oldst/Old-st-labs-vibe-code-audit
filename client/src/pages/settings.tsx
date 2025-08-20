@@ -368,6 +368,176 @@ export default function Settings() {
   // Determine if user can access user management
   const canManageUsers = user?.role === "administrator";
 
+  // Billing Section component
+  function BillingSection() {
+    const [isLoadingPortal, setIsLoadingPortal] = useState(false);
+    const { toast } = useToast();
+    
+    // Fetch subscription status
+    const { data: subscriptionData, isLoading: isLoadingSubscription } = useQuery({
+      queryKey: ["/api/stripe/subscription-details"],
+      enabled: !!user,
+    });
+
+    // Fetch AI usage data
+    const { data: aiUsage } = useQuery({
+      queryKey: ["/api/ai-usage"],
+      enabled: !!user,
+    });
+
+    const handleOpenPortal = async () => {
+      setIsLoadingPortal(true);
+      try {
+        const response = await fetch('/api/stripe/create-portal-session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          window.open(data.url, '_blank');
+        } else {
+          console.error('Error creating portal session:', data.error);
+          toast({
+            title: "Error",
+            description: "Failed to open billing portal. Please try again.",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        toast({
+          title: "Error", 
+          description: "An error occurred. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoadingPortal(false);
+      }
+    };
+
+    if (isLoadingSubscription) {
+      return (
+        <div className="space-y-4">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      );
+    }
+
+    const hasActiveSubscription = subscriptionData?.hasActiveSubscription;
+    const subscription = subscriptionData?.subscription;
+    const aiUsageCount = (aiUsage as any)?.currentMonth?.count || 0;
+
+    return (
+      <div className="space-y-6">
+        {/* Current Plan Status */}
+        <div className="border rounded-lg p-4 bg-gray-50">
+          <h4 className="font-semibold text-gray-900 mb-2">Current Plan</h4>
+          <div className="flex items-center justify-between">
+            <div>
+              {hasActiveSubscription ? (
+                <>
+                  <p className="text-sm text-gray-600">
+                    You are currently on the <strong>Boost Plan</strong>
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Unlimited AI interactions • All premium features included
+                  </p>
+                  {subscription && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      {subscription.plan.currency.toUpperCase()} {(subscription.plan.amount / 100).toFixed(2)} 
+                      per {subscription.plan.interval} • Status: {subscription.status}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-600">
+                    You are currently on the <strong>Free Plan</strong>
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {aiUsageCount} of 10 lifetime AI interactions used • Basic features included
+                  </p>
+                </>
+              )}
+            </div>
+            {!hasActiveSubscription && (
+              <Link href="/upgrade">
+                <Button variant="outline" size="sm">
+                  Upgrade to Boost
+                </Button>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Subscription Management */}
+        {hasActiveSubscription ? (
+          <div className="border rounded-lg p-4">
+            <h4 className="font-semibold text-gray-900 mb-2">Manage Subscription</h4>
+            <p className="text-sm text-gray-600 mb-4">
+              Access your Stripe customer portal to manage your billing information, 
+              download invoices, update payment methods, and cancel your subscription.
+            </p>
+            <Button 
+              variant="outline" 
+              onClick={handleOpenPortal}
+              disabled={isLoadingPortal}
+              className="w-full sm:w-auto"
+            >
+              {isLoadingPortal ? 'Opening Portal...' : 'Open Billing Portal'}
+            </Button>
+          </div>
+        ) : (
+          <div className="border rounded-lg p-4">
+            <h4 className="font-semibold text-gray-900 mb-2">Available Plans</h4>
+            <p className="text-sm text-gray-600 mb-4">
+              Upgrade to Boost for unlimited AI interactions and premium features.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="border rounded-md p-3 bg-blue-50">
+                <div className="font-medium text-blue-900">Monthly Plan</div>
+                <div className="text-2xl font-bold text-blue-600">£20</div>
+                <div className="text-sm text-blue-700">per month</div>
+              </div>
+              <div className="border rounded-md p-3 bg-purple-50">
+                <div className="font-medium text-purple-900">Annual Plan</div>
+                <div className="text-2xl font-bold text-purple-600">£200</div>
+                <div className="text-sm text-purple-700">per year • Save £40</div>
+              </div>
+            </div>
+            <Link href="/upgrade">
+              <Button className="w-full mt-4">
+                View All Plans & Upgrade
+              </Button>
+            </Link>
+          </div>
+        )}
+
+        {/* Support Information */}
+        <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
+          <h4 className="font-semibold text-blue-900 mb-2">Need Help?</h4>
+          <p className="text-sm text-blue-700 mb-3">
+            If you have any questions about billing or need assistance with your subscription, 
+            our support team is here to help.
+          </p>
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => window.open('mailto:support@buybill.co?subject=Billing Support', '_blank')}
+            className="border-blue-300 text-blue-700 hover:bg-blue-100"
+          >
+            Contact Support
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // Change Password Form component
   function ChangePasswordForm() {
     const { toast } = useToast();
@@ -806,58 +976,7 @@ export default function Settings() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Current Plan Status */}
-              <div className="border rounded-lg p-4 bg-gray-50">
-                <h4 className="font-semibold text-gray-900 mb-2">Current Plan</h4>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">
-                      You are currently on the <strong>Free Plan</strong>
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      10 lifetime AI interactions • Basic features included
-                    </p>
-                  </div>
-                  <Link href="/upgrade">
-                    <Button variant="outline" size="sm">
-                      Upgrade to Boost
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Stripe Customer Portal */}
-              <div className="border rounded-lg p-4">
-                <h4 className="font-semibold text-gray-900 mb-2">Manage Subscription</h4>
-                <p className="text-sm text-gray-600 mb-4">
-                  Access your Stripe customer portal to manage your billing information, 
-                  download invoices, and update payment methods.
-                </p>
-                <Button 
-                  variant="outline" 
-                  onClick={() => window.open('https://billing.stripe.com/p/login/fZu00k9WU7X06WvfASds400', '_blank')}
-                  className="w-full sm:w-auto"
-                >
-                  Open Billing Portal
-                </Button>
-              </div>
-
-              {/* Support Information */}
-              <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
-                <h4 className="font-semibold text-blue-900 mb-2">Need Help?</h4>
-                <p className="text-sm text-blue-700 mb-3">
-                  If you have any questions about billing or need assistance with your subscription, 
-                  our support team is here to help.
-                </p>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => window.open('mailto:support@buybill.co?subject=Billing Support', '_blank')}
-                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
-                >
-                  Contact Support
-                </Button>
-              </div>
+              <BillingSection />
             </CardContent>
           </Card>
         </TabsContent>

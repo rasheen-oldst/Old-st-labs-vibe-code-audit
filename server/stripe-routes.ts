@@ -52,6 +52,8 @@ export function registerStripeRoutes(app: Express) {
     
     try {
       const user = req.user;
+      const { plan = 'monthly' } = req.body; // Accept plan parameter (monthly/annual)
+      
       if (!user?.companyId) {
         return res.status(400).json({ error: "No company associated with user" });
       }
@@ -65,25 +67,64 @@ export function registerStripeRoutes(app: Express) {
       const Stripe = (await import('stripe')).default;
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
       
-      console.log('Creating Stripe checkout session for user:', user.email);
+      console.log('Creating Stripe checkout session for user:', user.email, 'Plan:', plan);
+      
+      // Determine country-based pricing
+      const country = company.country || 'United Kingdom';
+      let priceId: string;
+      
+      // UK pricing (default)
+      if (country === 'United Kingdom' || country === 'UK') {
+        priceId = plan === 'annual' 
+          ? 'price_uk_annual_200gbp'  // You'll need to create this in Stripe
+          : 'price_uk_monthly_20gbp'; // You'll need to create this in Stripe
+      } else {
+        // For other countries, use USD pricing as fallback
+        priceId = plan === 'annual'
+          ? 'price_usd_annual_240usd' // You'll need to create this in Stripe
+          : 'price_usd_monthly_25usd'; // You'll need to create this in Stripe
+      }
+      
+      // Create or retrieve customer
+      let customerId = company.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: `${user.firstName} ${user.lastName}`,
+          metadata: {
+            companyId: company.id.toString(),
+            userId: user.id.toString(),
+            companyName: company.name,
+          },
+        });
+        customerId = customer.id;
+        
+        // Update company with customer ID
+        await storage.updateStripeCustomerId(company.id, customerId);
+      }
       
       // Create checkout session
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
+        customer: customerId,
         line_items: [
           {
-            price: 'price_1Rdf4dKg2vbmnySCwtGMmTyI', // Your Boost plan price ID
+            price: priceId,
             quantity: 1,
           },
         ],
         mode: 'subscription',
-        success_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?success=true`,
+        success_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?success=true&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/upgrade?cancelled=true`,
-        customer_email: user.email, // Use actual user email
         allow_promotion_codes: true,
+        automatic_tax: {
+          enabled: true,
+        },
         metadata: {
           companyId: company.id.toString(),
           userId: user.id.toString(),
+          plan: plan,
+          country: country,
         },
       });
       
@@ -167,11 +208,8 @@ export function registerStripeRoutes(app: Express) {
           const subscription = subscriptions.data[0];
           console.log('Linking subscription:', subscription.id);
           
-          // Update company with both customer and subscription IDs
-          await storage.updateUserStripeInfo(user.companyId, {
-            customerId: customer.id,
-            subscriptionId: subscription.id
-          });
+          // Update company with both customer and subscription IDs  
+          await storage.updateCompanyStripeSubscription(customer.id, subscription.id);
           
           console.log(`Successfully linked subscription ${subscription.id} to company ${user.companyId}`);
           
@@ -191,6 +229,90 @@ export function registerStripeRoutes(app: Express) {
     } catch (error) {
       console.error('Error linking subscription:', error);
       res.status(500).json({ error: "Failed to link subscription" });
+    }
+  });
+
+  // Create Stripe billing portal session
+  app.post("/api/stripe/create-portal-session", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const user = req.user;
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+
+      const company = await storage.getCompany(user.companyId);
+      if (!company?.stripeCustomerId) {
+        return res.status(400).json({ error: "No Stripe customer found" });
+      }
+
+      // Initialize Stripe
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+      console.log('Creating Stripe billing portal session for customer:', company.stripeCustomerId);
+
+      // Create billing portal session
+      const session = await stripe.billingPortal.sessions.create({
+        customer: company.stripeCustomerId,
+        return_url: `${process.env.REPLIT_DOMAIN || 'http://localhost:5000'}/settings?tab=billing`,
+      });
+
+      console.log('Stripe billing portal session created:', session.id);
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error('Error creating billing portal session:', error);
+      res.status(500).json({ error: "Failed to create billing portal session" });
+    }
+  });
+
+  // Get detailed subscription info
+  app.get("/api/stripe/subscription-details", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const user = req.user;
+      if (!user?.companyId) {
+        return res.status(400).json({ error: "No company associated with user" });
+      }
+
+      const company = await storage.getCompany(user.companyId);
+      if (!company?.stripeSubscriptionId) {
+        return res.json({ hasActiveSubscription: false });
+      }
+
+      // Initialize Stripe
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+      const subscription = await stripe.subscriptions.retrieve(company.stripeSubscriptionId);
+      const product = await stripe.products.retrieve(subscription.items.data[0].price.product as string);
+
+      res.json({
+        hasActiveSubscription: true,
+        subscription: {
+          id: subscription.id,
+          status: subscription.status,
+          current_period_start: subscription.current_period_start,
+          current_period_end: subscription.current_period_end,
+          cancel_at_period_end: subscription.cancel_at_period_end,
+          plan: {
+            name: (product as any).name || 'Boost Plan',
+            amount: subscription.items.data[0].price.unit_amount,
+            currency: subscription.items.data[0].price.currency,
+            interval: subscription.items.data[0].price.recurring?.interval,
+          }
+        }
+      });
+    } catch (error) {
+      console.error('Error getting subscription details:', error);
+      res.status(500).json({ error: "Failed to get subscription details" });
     }
   });
 }

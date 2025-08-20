@@ -7,7 +7,15 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 
 // Subscription button component
-function SubscriptionButton({ className = "", children }: { className?: string; children: React.ReactNode }) {
+function SubscriptionButton({ 
+  className = "", 
+  children, 
+  plan = 'monthly' 
+}: { 
+  className?: string; 
+  children: React.ReactNode;
+  plan?: 'monthly' | 'annual';
+}) {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubscribe = async () => {
@@ -18,6 +26,7 @@ function SubscriptionButton({ className = "", children }: { className?: string; 
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ plan }),
       });
       
       const data = await response.json();
@@ -63,7 +72,10 @@ function SubscriptionPricing() {
             <div className="text-sm text-gray-500">per month</div>
           </div>
         </div>
-        <SubscriptionButton className="w-full bg-green-600 hover:bg-green-700 text-white py-3 text-lg font-semibold">
+        <SubscriptionButton 
+          plan="monthly"
+          className="w-full bg-green-600 hover:bg-green-700 text-white py-3 text-lg font-semibold"
+        >
           Subscribe Monthly - £20/month
         </SubscriptionButton>
       </div>
@@ -84,7 +96,10 @@ function SubscriptionPricing() {
             <div className="text-xs text-green-600 font-medium">Save £40/year</div>
           </div>
         </div>
-        <SubscriptionButton className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 text-lg font-semibold">
+        <SubscriptionButton 
+          plan="annual"
+          className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 text-lg font-semibold"
+        >
           Subscribe Annually - £200/year
         </SubscriptionButton>
       </div>
