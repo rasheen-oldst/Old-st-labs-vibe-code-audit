@@ -76,13 +76,13 @@ export function registerStripeRoutes(app: Express) {
       // UK pricing (default) - Using your actual Stripe price IDs
       if (country === 'United Kingdom' || country === 'UK') {
         priceId = plan === 'annual' 
-          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ'  // Assuming this is annual
-          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
+          ? 'price_1RyE6pKg2vbmnySCQdrRJrt6'  // Annual (£200/year)
+          : 'price_1RyE1DKg2vbmnySCSbay4XZJ'; // Monthly (£20/month)
       } else {
         // For other countries, use same prices for now (you can create separate USD prices later)
         priceId = plan === 'annual'
-          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ' // Assuming this is annual
-          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
+          ? 'price_1RyE6pKg2vbmnySCQdrRJrt6' // Annual (£200/year)
+          : 'price_1RyE1DKg2vbmnySCSbay4XZJ'; // Monthly (£20/month)
       }
       
       // Create or retrieve customer
@@ -169,13 +169,13 @@ export function registerStripeRoutes(app: Express) {
       // UK pricing (default) - Using your actual Stripe price IDs
       if (country === 'United Kingdom' || country === 'UK') {
         priceId = plan === 'annual' 
-          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ'  // Assuming this is annual
-          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
+          ? 'price_1RyE6pKg2vbmnySCQdrRJrt6'  // Annual (£200/year)
+          : 'price_1RyE1DKg2vbmnySCSbay4XZJ'; // Monthly (£20/month)
       } else {
         // For other countries, use same prices for now (you can create separate USD prices later)
         priceId = plan === 'annual'
-          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ' // Assuming this is annual
-          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
+          ? 'price_1RyE6pKg2vbmnySCQdrRJrt6' // Annual (£200/year)
+          : 'price_1RyE1DKg2vbmnySCSbay4XZJ'; // Monthly (£20/month)
       }
       
       // Create or retrieve customer
