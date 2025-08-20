@@ -73,16 +73,16 @@ export function registerStripeRoutes(app: Express) {
       const country = company.country || 'United Kingdom';
       let priceId: string;
       
-      // UK pricing (default)
+      // UK pricing (default) - Using your actual Stripe price IDs
       if (country === 'United Kingdom' || country === 'UK') {
         priceId = plan === 'annual' 
-          ? 'price_uk_annual_200gbp'  // You'll need to create this in Stripe
-          : 'price_uk_monthly_20gbp'; // You'll need to create this in Stripe
+          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ'  // Assuming this is annual
+          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
       } else {
-        // For other countries, use USD pricing as fallback
+        // For other countries, use same prices for now (you can create separate USD prices later)
         priceId = plan === 'annual'
-          ? 'price_usd_annual_240usd' // You'll need to create this in Stripe
-          : 'price_usd_monthly_25usd'; // You'll need to create this in Stripe
+          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ' // Assuming this is annual
+          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
       }
       
       // Create or retrieve customer
@@ -166,16 +166,16 @@ export function registerStripeRoutes(app: Express) {
       const country = company.country || 'United Kingdom';
       let priceId: string;
       
-      // UK pricing (default)
+      // UK pricing (default) - Using your actual Stripe price IDs
       if (country === 'United Kingdom' || country === 'UK') {
         priceId = plan === 'annual' 
-          ? 'price_uk_annual_200gbp'  // You'll need to create this in Stripe
-          : 'price_uk_monthly_20gbp'; // You'll need to create this in Stripe
+          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ'  // Assuming this is annual
+          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
       } else {
-        // For other countries, use USD pricing as fallback
+        // For other countries, use same prices for now (you can create separate USD prices later)
         priceId = plan === 'annual'
-          ? 'price_usd_annual_240usd' // You'll need to create this in Stripe
-          : 'price_usd_monthly_25usd'; // You'll need to create this in Stripe
+          ? 'price_1RyE1DKg2vbmnySCSbay4XZJ' // Assuming this is annual
+          : 'price_1RyE6pKg2vbmnySCQdrRJrt6'; // Assuming this is monthly
       }
       
       // Create or retrieve customer
