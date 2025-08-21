@@ -200,6 +200,12 @@ export function registerStripeRoutes(app: Express) {
       }
       
       // Create subscription with incomplete status for embedded payment
+      console.log('Creating subscription with:', {
+        customer: customerId,
+        priceId: priceId,
+        plan: plan
+      });
+      
       const subscription = await stripe.subscriptions.create({
         customer: customerId,
         items: [{
@@ -217,9 +223,20 @@ export function registerStripeRoutes(app: Express) {
           country: country,
         },
       });
+      
+      console.log('Subscription created:', {
+        id: subscription.id,
+        status: subscription.status,
+        latest_invoice: subscription.latest_invoice ? 'exists' : 'missing'
+      });
 
       const paymentIntent = subscription.latest_invoice?.payment_intent;
       if (!paymentIntent || typeof paymentIntent === 'string') {
+        console.error('Payment intent issue:', {
+          paymentIntent: paymentIntent,
+          latest_invoice: subscription.latest_invoice,
+          subscription_id: subscription.id
+        });
         throw new Error('Failed to create payment intent');
       }
 
