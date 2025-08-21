@@ -230,14 +230,33 @@ export function registerStripeRoutes(app: Express) {
         latest_invoice: subscription.latest_invoice ? 'exists' : 'missing'
       });
 
-      const paymentIntent = subscription.latest_invoice?.payment_intent;
+      // For embedded payments, we need to ensure the invoice has a payment intent
+      let paymentIntent = subscription.latest_invoice?.payment_intent;
+      
       if (!paymentIntent || typeof paymentIntent === 'string') {
-        console.error('Payment intent issue:', {
-          paymentIntent: paymentIntent,
-          latest_invoice: subscription.latest_invoice,
-          subscription_id: subscription.id
-        });
-        throw new Error('Failed to create payment intent');
+        console.log('No payment intent found, creating one for the invoice...');
+        
+        // Get the invoice and create a payment intent for it
+        const invoice = subscription.latest_invoice;
+        if (invoice && typeof invoice === 'object') {
+          // Create a payment intent for the invoice amount
+          paymentIntent = await stripe.paymentIntents.create({
+            amount: invoice.amount_due,
+            currency: invoice.currency,
+            customer: customerId,
+            metadata: {
+              invoice_id: invoice.id,
+              subscription_id: subscription.id,
+              companyId: company.id.toString(),
+              plan: plan
+            }
+          });
+        }
+      }
+      
+      if (!paymentIntent || typeof paymentIntent === 'string') {
+        console.error('Still no payment intent after attempting to create one');
+        throw new Error('Failed to create payment intent for embedded payment');
       }
 
       console.log('Stripe subscription intent created successfully:', subscription.id);
