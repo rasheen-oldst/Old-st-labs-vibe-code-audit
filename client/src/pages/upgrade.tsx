@@ -81,7 +81,7 @@ function EmbeddedSubscriptionForm({
 export default function Upgrade() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [isAnnual, setIsAnnual] = useState(false);
+  const [isAnnual, setIsAnnual] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual' | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [isCreatingSubscription, setIsCreatingSubscription] = useState(false);
