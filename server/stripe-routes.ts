@@ -5,7 +5,23 @@ export function registerStripeRoutes(app: Express) {
   // Stripe webhook handler for subscription updates
   app.post("/api/stripe/webhook", async (req, res) => {
     try {
-      const event = req.body;
+      const sig = req.headers['stripe-signature'];
+      
+      if (!process.env.STRIPE_WEBHOOK_SECRET) {
+        console.error('STRIPE_WEBHOOK_SECRET not configured');
+        return res.status(400).send('Webhook secret not configured');
+      }
+      
+      // Verify webhook signature for security
+      let event;
+      try {
+        const Stripe = (await import('stripe')).default;
+        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+        event = stripe.webhooks.constructEvent(req.body, sig as string, process.env.STRIPE_WEBHOOK_SECRET);
+      } catch (err) {
+        console.log('Webhook signature verification failed:', err);
+        return res.status(400).send('Webhook signature verification failed');
+      }
       
       // Handle the subscription events
       switch (event.type) {
@@ -200,12 +216,6 @@ export function registerStripeRoutes(app: Express) {
       }
       
       // Create subscription with incomplete status for embedded payment
-      console.log('Creating subscription with:', {
-        customer: customerId,
-        priceId: priceId,
-        plan: plan
-      });
-      
       const subscription = await stripe.subscriptions.create({
         customer: customerId,
         items: [{
@@ -223,19 +233,11 @@ export function registerStripeRoutes(app: Express) {
           country: country,
         },
       });
-      
-      console.log('Subscription created:', {
-        id: subscription.id,
-        status: subscription.status,
-        latest_invoice: subscription.latest_invoice ? 'exists' : 'missing'
-      });
 
       // For embedded payments, we need to ensure the invoice has a payment intent
       let paymentIntent = subscription.latest_invoice?.payment_intent;
       
       if (!paymentIntent || typeof paymentIntent === 'string') {
-        console.log('No payment intent found, creating one for the invoice...');
-        
         // Get the invoice and create a payment intent for it
         const invoice = subscription.latest_invoice;
         if (invoice && typeof invoice === 'object') {
@@ -255,11 +257,8 @@ export function registerStripeRoutes(app: Express) {
       }
       
       if (!paymentIntent || typeof paymentIntent === 'string') {
-        console.error('Still no payment intent after attempting to create one');
         throw new Error('Failed to create payment intent for embedded payment');
       }
-
-      console.log('Stripe subscription intent created successfully:', subscription.id);
 
       res.json({ 
         clientSecret: paymentIntent.client_secret,
