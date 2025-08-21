@@ -2,7 +2,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Check, Star, Zap, Shield, Users, Clock, MessageSquare } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -77,22 +78,29 @@ function EmbeddedSubscriptionForm({
   );
 }
 
-// Subscription button component that opens embedded payment
-function SubscriptionButton({ 
-  className = "", 
-  children, 
-  plan = 'monthly' 
-}: { 
-  className?: string; 
-  children: React.ReactNode;
-  plan?: 'monthly' | 'annual';
-}) {
-  const [showPayment, setShowPayment] = useState(false);
-  const [clientSecret, setClientSecret] = useState("");
-  const [isLoadingIntent, setIsLoadingIntent] = useState(false);
-  
-  const handleSubscribe = async () => {
-    setIsLoadingIntent(true);
+export default function Upgrade() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [isAnnual, setIsAnnual] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual' | null>(null);
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [isCreatingSubscription, setIsCreatingSubscription] = useState(false);
+
+  // Fetch current AI usage
+  const { data: aiUsage, isLoading: usageLoading } = useQuery({
+    queryKey: ["/api/ai-usage"],
+  });
+
+  // Fetch current subscription status
+  const { data: subscriptionDetails } = useQuery({
+    queryKey: ["/api/stripe/subscription-details"],
+    retry: false,
+  });
+
+  const handleSubscribe = async (plan: 'monthly' | 'annual') => {
+    setIsCreatingSubscription(true);
+    setSelectedPlan(plan);
+    
     try {
       const response = await fetch('/api/stripe/create-subscription-intent', {
         method: 'POST',
@@ -101,186 +109,306 @@ function SubscriptionButton({
         },
         body: JSON.stringify({ plan }),
       });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setClientSecret(data.clientSecret);
-        setShowPayment(true);
-      } else {
-        console.error('Error creating subscription:', data.error);
-        alert('Failed to start subscription. Please try again.');
+
+      if (!response.ok) {
+        throw new Error('Failed to create subscription');
       }
+
+      const data = await response.json();
+      setClientSecret(data.clientSecret);
     } catch (error) {
-      console.error('Error:', error);
-      alert('An error occurred. Please try again.');
+      console.error('Error creating subscription:', error);
+      toast({
+        title: "Error",
+        description: "Failed to start subscription. Please try again.",
+        variant: "destructive",
+      });
+      setSelectedPlan(null);
     } finally {
-      setIsLoadingIntent(false);
+      setIsCreatingSubscription(false);
     }
   };
 
-  const handlePaymentSuccess = () => {
-    setShowPayment(false);
-    window.location.href = '/settings?success=true';
-  };
+  const features = [
+    {
+      icon: <MessageSquare className="w-5 h-5" />,
+      title: "Unlimited AI Interactions",
+      description: "Chat with Susan, your AI operations director, without limits"
+    },
+    {
+      icon: <Zap className="w-5 h-5" />,
+      title: "Advanced Contract Analysis",
+      description: "AI-powered contract review and risk assessment"
+    },
+    {
+      icon: <Shield className="w-5 h-5" />,
+      title: "Priority Support", 
+      description: "Get help when you need it with priority assistance"
+    },
+    {
+      icon: <Users className="w-5 h-5" />,
+      title: "Team Collaboration",
+      description: "Enhanced features for team workflow management"
+    },
+    {
+      icon: <Clock className="w-5 h-5" />,
+      title: "Advanced Reporting",
+      description: "Detailed analytics and compliance reporting"
+    }
+  ];
 
-  if (showPayment && clientSecret) {
+  // Show payment form if a plan is selected
+  if (selectedPlan && clientSecret) {
     return (
-      <div className="space-y-4">
-        <Elements stripe={stripePromise} options={{ clientSecret }}>
-          <EmbeddedSubscriptionForm 
-            plan={plan} 
-            onSuccess={handlePaymentSuccess}
-          />
-        </Elements>
-        <Button 
-          variant="outline" 
-          onClick={() => setShowPayment(false)}
-          className="w-full"
-        >
-          Back to Plans
-        </Button>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12">
+        <div className="max-w-2xl mx-auto px-4">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-gray-900 mb-4">Complete Your Subscription</h1>
+            <p className="text-gray-600">
+              You're subscribing to Boost Plan - {selectedPlan === 'monthly' ? '£20/month' : '£200/year'}
+            </p>
+          </div>
+          
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Star className="w-5 h-5 text-yellow-500" />
+                Boost Plan - {selectedPlan === 'monthly' ? 'Monthly' : 'Annual'}
+              </CardTitle>
+              <CardDescription>
+                Unlock unlimited AI-powered operations for your business
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Elements stripe={stripePromise} options={{ clientSecret }}>
+                <EmbeddedSubscriptionForm 
+                  plan={selectedPlan}
+                  onSuccess={() => {
+                    // Redirect to settings after successful payment
+                    window.location.href = '/settings?success=true';
+                  }}
+                />
+              </Elements>
+            </CardContent>
+          </Card>
+
+          <div className="text-center mt-6">
+            <Button 
+              variant="ghost" 
+              onClick={() => {
+                setSelectedPlan(null);
+                setClientSecret(null);
+              }}
+            >
+              ← Back to Plans
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <Button 
-      onClick={handleSubscribe}
-      disabled={isLoadingIntent}
-      className={className}
-    >
-      {isLoadingIntent ? 'Starting...' : children}
-    </Button>
-  );
-}
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="text-center mb-16">
+          <Badge variant="secondary" className="mb-4">
+            <Star className="w-4 h-4 mr-1" />
+            Boost Your Operations
+          </Badge>
+          <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-6">
+            Choose Your <span className="text-blue-600">Boost</span> Plan
+          </h1>
+          <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+            Unlock unlimited AI-powered operations management for your business. 
+            Get unlimited interactions with Susan, advanced contract analysis, and priority support.
+          </p>
+        </div>
 
-// Professional subscription pricing section
-function SubscriptionPricing() {
-  return (
-    <div className="space-y-6">
-      {/* Monthly Plan */}
-      <div className="bg-gradient-to-r from-blue-50 to-green-50 p-6 rounded-lg border-2 border-blue-200">
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h3 className="text-xl font-bold text-gray-900">Monthly Plan</h3>
-            <p className="text-gray-600">Perfect for growing businesses</p>
+        {/* Current Usage */}
+        {!usageLoading && aiUsage && typeof aiUsage === 'object' && 'currentMonth' in aiUsage && (
+          <div className="max-w-2xl mx-auto mb-12">
+            <Card className="bg-blue-50 border-blue-200">
+              <CardContent className="p-6 text-center">
+                <h3 className="text-lg font-semibold text-blue-900 mb-2">Current Plan: Free</h3>
+                <p className="text-blue-700">
+                  You've used <span className="font-bold">{(aiUsage as any).currentMonth?.count || 0} of 10</span> free AI interactions this lifetime
+                </p>
+                {((aiUsage as any).currentMonth?.count || 0) >= 10 && (
+                  <p className="text-red-600 font-medium mt-2">
+                    You've reached your free interaction limit. Upgrade to continue using AI features.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
           </div>
-          <div className="text-right">
-            <div className="text-3xl font-bold text-blue-600">£20</div>
-            <div className="text-sm text-gray-500">per month</div>
+        )}
+
+        {/* Billing Toggle */}
+        <div className="flex items-center justify-center mb-12">
+          <div className="flex items-center gap-4 p-1 bg-white rounded-lg border shadow-sm">
+            <span className={`px-4 py-2 text-sm font-medium ${!isAnnual ? 'text-blue-600' : 'text-gray-500'}`}>
+              Monthly
+            </span>
+            <Switch
+              checked={isAnnual}
+              onCheckedChange={setIsAnnual}
+              className="data-[state=checked]:bg-blue-600"
+            />
+            <span className={`px-4 py-2 text-sm font-medium ${isAnnual ? 'text-blue-600' : 'text-gray-500'}`}>
+              Annual
+            </span>
+            {isAnnual && (
+              <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800">
+                Save £40
+              </Badge>
+            )}
           </div>
         </div>
-        <SubscriptionButton 
-          plan="monthly"
-          className="w-full bg-green-600 hover:bg-green-700 text-white py-3 text-lg font-semibold"
-        >
-          Subscribe Monthly - £20/month
-        </SubscriptionButton>
-      </div>
 
-      {/* Annual Plan */}
-      <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border-2 border-purple-200 relative">
-        <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-          <Badge className="bg-purple-600 text-white px-3 py-1">Most Popular</Badge>
+        {/* Pricing Cards */}
+        <div className="grid lg:grid-cols-2 gap-8 max-w-5xl mx-auto mb-16">
+          {/* Free Plan */}
+          <Card className="relative border-gray-200">
+            <CardHeader className="text-center pb-8">
+              <CardTitle className="text-2xl">Free Plan</CardTitle>
+              <CardDescription className="text-base">Perfect for trying out Buybill</CardDescription>
+              <div className="mt-4">
+                <span className="text-4xl font-bold">£0</span>
+                <span className="text-gray-500 ml-2">forever</span>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-500" />
+                  <span>10 lifetime AI interactions</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-500" />
+                  <span>Basic compliance tracking</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-500" />
+                  <span>Document management</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-500" />
+                  <span>Supplier relationship tools</span>
+                </div>
+              </div>
+              <Button variant="outline" className="w-full mt-6" disabled>
+                Current Plan
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Boost Plan */}
+          <Card className="relative border-blue-200 shadow-lg scale-105">
+            <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+              <Badge className="bg-blue-600 text-white px-4 py-1">
+                Most Popular
+              </Badge>
+            </div>
+            <CardHeader className="text-center pb-8 pt-8">
+              <CardTitle className="text-2xl text-blue-600">Boost Plan</CardTitle>
+              <CardDescription className="text-base">Unlimited AI-powered operations</CardDescription>
+              <div className="mt-4">
+                <span className="text-4xl font-bold">
+                  £{isAnnual ? '200' : '20'}
+                </span>
+                <span className="text-gray-500 ml-2">
+                  per {isAnnual ? 'year' : 'month'}
+                </span>
+                {isAnnual && (
+                  <div className="text-sm text-green-600 font-medium mt-1">
+                    Save £40/year
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span className="font-medium">Unlimited AI interactions</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span>Advanced contract analysis</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span>Priority customer support</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span>Advanced AI features</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span>Team collaboration tools</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-500" />
+                  <span>Advanced reporting & analytics</span>
+                </div>
+              </div>
+              <Button 
+                className="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-semibold"
+                onClick={() => handleSubscribe(isAnnual ? 'annual' : 'monthly')}
+                disabled={isCreatingSubscription}
+              >
+                {isCreatingSubscription ? 'Starting...' : `Subscribe ${isAnnual ? '£200/year' : '£20/month'}`}
+              </Button>
+            </CardContent>
+          </Card>
         </div>
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h3 className="text-xl font-bold text-gray-900">Annual Plan</h3>
-            <p className="text-gray-600">Save 17% with yearly billing</p>
-          </div>
-          <div className="text-right">
-            <div className="text-3xl font-bold text-purple-600">£200</div>
-            <div className="text-sm text-gray-500">per year</div>
-            <div className="text-xs text-green-600 font-medium">Save £40/year</div>
+
+        {/* Features Section */}
+        <div className="max-w-4xl mx-auto mb-16">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+            What You Get with Boost
+          </h2>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {features.map((feature, index) => (
+              <div key={index} className="text-center">
+                <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-lg mb-4">
+                  <div className="text-blue-600">
+                    {feature.icon}
+                  </div>
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  {feature.title}
+                </h3>
+                <p className="text-gray-600">
+                  {feature.description}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
-        <SubscriptionButton 
-          plan="annual"
-          className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 text-lg font-semibold"
-        >
-          Subscribe Annually - £200/year
-        </SubscriptionButton>
-      </div>
-    </div>
-  );
-}
 
-export default function UpgradePage() {
-  const { user } = useAuth();
-  
-  const { data: aiUsage } = useQuery({
-    queryKey: ["/api/ai-usage"],
-    enabled: !!user,
-  }) as { data: any };
-
-  return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">
-          Upgrade to Boost
-        </h1>
-        <p className="text-lg text-gray-600">
-          Unlock unlimited AI interactions with Susan, your operations director
-        </p>
-      </div>
-
-      {/* Current Plan Status */}
-      <div className="bg-gray-50 border rounded-lg p-6 mb-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">Current Plan: Free</h3>
-            <p className="text-gray-600">
-              You've used {(aiUsage as any)?.currentMonth?.count || 0} of 10 free AI interactions
-            </p>
+        {/* Security & Trust */}
+        <div className="text-center py-12 border-t">
+          <div className="flex items-center justify-center gap-8 text-sm text-gray-500">
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4" />
+              <span>Secure payments powered by Stripe</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              <span>Cancel anytime</span>
+            </div>
           </div>
-          <Badge variant="outline">Limited</Badge>
+          <p className="mt-4 text-gray-600">
+            Questions? Contact us at{" "}
+            <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
+              support@buybill.co
+            </a>
+          </p>
         </div>
-      </div>
-
-      {/* Subscription Card */}
-      <Card id="stripe-pricing-section">
-        <CardHeader>
-          <CardTitle>Boost Plan - £20/month</CardTitle>
-          <CardDescription>
-            Unlock unlimited AI-powered operations for your business
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {/* Benefits List */}
-          <div className="grid md:grid-cols-2 gap-4 p-4 bg-blue-50 rounded-lg mb-6">
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <span className="font-semibold">Unlimited AI interactions</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <span>Unlimited contract analysis</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <span>Priority support</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <span>Advanced AI features</span>
-            </div>
-          </div>
-
-          {/* Subscription Pricing */}
-          <SubscriptionPricing />
-        </CardContent>
-      </Card>
-
-      {/* Additional Information */}
-      <div className="text-center text-sm text-gray-500">
-        <p>
-          Secure payments powered by Stripe. Cancel anytime. Questions? Contact us at{" "}
-          <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
-            support@buybill.co
-          </a>
-        </p>
       </div>
     </div>
   );

@@ -496,7 +496,7 @@ export default function Settings() {
           <div className="border rounded-lg p-4">
             <h4 className="font-semibold text-gray-900 mb-2">Available Plans</h4>
             <p className="text-sm text-gray-600 mb-4">
-              Upgrade to Boost for unlimited AI interactions and premium features.
+              Unlock unlimited AI interactions and premium business operations features with our Boost Plan.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="border rounded-md p-3 bg-blue-50">
@@ -511,8 +511,8 @@ export default function Settings() {
               </div>
             </div>
             <Link href="/upgrade">
-              <Button className="w-full mt-4">
-                View All Plans & Upgrade
+              <Button className="w-full mt-4 bg-blue-600 hover:bg-blue-700">
+                Upgrade Now
               </Button>
             </Link>
           </div>
