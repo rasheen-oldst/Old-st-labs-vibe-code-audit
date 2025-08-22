@@ -5123,5 +5123,64 @@ Respond with only the recommendation, no explanation.`;
   });
 
   const httpServer = createServer(app);
+  // Admin endpoint to populate missing director information for existing companies
+  app.post("/api/admin/populate-missing-contacts", isAdmin, async (req, res) => {
+    try {
+      console.log("Starting to populate missing company contacts...");
+      
+      // Get all companies
+      const companies = await storage.getCompanies();
+      const updatedCompanies = [];
+      
+      for (const company of companies) {
+        // Skip if company already has directors
+        if (company.directors && Array.isArray(company.directors) && company.directors.length > 0) {
+          continue;
+        }
+        
+        // Get users associated with this company
+        const users = await storage.getUsers();
+        const companyUsers = users.filter(user => user.companyId === company.id);
+        
+        if (companyUsers.length > 0) {
+          // Get the first user (likely the administrator/creator)
+          const firstUser = companyUsers[0];
+          
+          // Update company with director information
+          const updatedCompany = await storage.updateCompany(company.id, {
+            directors: [{
+              name: `${firstUser.firstName} ${firstUser.lastName}`,
+              email: firstUser.email,
+              position: firstUser.role === 'administrator' ? 'Administrator' : 'Contact'
+            }]
+          });
+          
+          if (updatedCompany) {
+            updatedCompanies.push({
+              companyId: company.id,
+              companyName: company.name,
+              contactName: `${firstUser.firstName} ${firstUser.lastName}`,
+              contactEmail: firstUser.email
+            });
+            console.log(`Updated ${company.name} with contact: ${firstUser.email}`);
+          }
+        }
+      }
+      
+      res.json({
+        success: true,
+        message: `Successfully populated contacts for ${updatedCompanies.length} companies`,
+        updatedCompanies
+      });
+      
+    } catch (error) {
+      console.error('Error populating missing contacts:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Failed to populate missing contacts" 
+      });
+    }
+  });
+
   return httpServer;
 }
