@@ -533,14 +533,15 @@ export default function Settings() {
             If you have any questions about billing or need assistance with your subscription, 
             our support team is here to help.
           </p>
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => window.location.href = 'mailto:dan@buybill.co?subject=Billing Support'}
-            className="border-blue-300 text-blue-700 hover:bg-blue-100"
-          >
-            Contact Support
-          </Button>
+          <a href="mailto:dan@buybill.co?subject=Billing%20Support">
+            <Button 
+              variant="outline" 
+              size="sm"
+              className="border-blue-300 text-blue-700 hover:bg-blue-100"
+            >
+              Contact Support
+            </Button>
+          </a>
         </div>
       </div>
     );
