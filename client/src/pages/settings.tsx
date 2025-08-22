@@ -528,7 +528,7 @@ export default function Settings() {
           <Button 
             variant="outline" 
             size="sm"
-            onClick={() => window.open('mailto:support@buybill.co?subject=Billing Support', '_blank')}
+            onClick={() => window.open('mailto:dan@buybill.co?subject=Billing Support', '_blank')}
             className="border-blue-300 text-blue-700 hover:bg-blue-100"
           >
             Contact Support

@@ -404,8 +404,8 @@ export default function Upgrade() {
           </div>
           <p className="mt-4 text-gray-600">
             Questions? Contact us at{" "}
-            <a href="mailto:support@buybill.co" className="text-blue-600 hover:underline">
-              support@buybill.co
+            <a href="mailto:dan@buybill.co" className="text-blue-600 hover:underline">
+              dan@buybill.co
             </a>
           </p>
         </div>
