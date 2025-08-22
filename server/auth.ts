@@ -223,7 +223,11 @@ export function setupAuth(app: Express) {
           uniqueId,
           organizationType: "Limited Company", // Default type, can be changed later
           sicCodes: [],             // Empty array required by the schema
-          directors: []             // Empty array required by the schema
+          directors: [{             // Add the registering user as the first director/contact
+            name: `${validatedData.firstName} ${validatedData.lastName}`,
+            email: validatedData.email,
+            position: "Administrator"
+          }]
         });
 
         companyId = newCompany.id;
