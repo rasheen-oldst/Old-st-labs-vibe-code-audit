@@ -450,7 +450,15 @@ export default function Settings() {
                   {subscription && (
                     <p className="text-xs text-gray-500 mt-1">
                       {subscription.plan.currency.toUpperCase()} {(subscription.plan.amount / 100).toFixed(2)} 
-                      per {subscription.plan.interval} • Status: {subscription.status}
+                      per {subscription.plan.interval} • Status: {
+                        subscription.status === 'active' ? 'Active' :
+                        subscription.status === 'incomplete' ? 'Active (Payment Processed)' :
+                        subscription.status === 'trialing' ? 'Trial Period' :
+                        subscription.status === 'past_due' ? 'Payment Due' :
+                        subscription.status === 'canceled' ? 'Cancelled' :
+                        subscription.status === 'unpaid' ? 'Payment Required' :
+                        'Active'
+                      }
                     </p>
                   )}
                 </>
