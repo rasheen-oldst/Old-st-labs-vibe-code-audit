@@ -5139,8 +5139,7 @@ Respond with only the recommendation, no explanation.`;
         }
         
         // Get users associated with this company
-        const users = await storage.getUsers();
-        const companyUsers = users.filter(user => user.companyId === company.id);
+        const companyUsers = await storage.getUsersByCompany(company.id);
         
         if (companyUsers.length > 0) {
           // Get the first user (likely the administrator/creator)
