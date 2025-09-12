@@ -125,6 +125,9 @@ export default function Settings() {
   const [setupLinkModalOpen, setSetupLinkModalOpen] = useState(false);
   const [setupLink, setSetupLink] = useState<string>("");
   
+  // Check if user can manage other users (must be admin)
+  const canManageUsers = user?.role === "administrator";
+  
   // Get tab from URL params
   const urlParams = new URLSearchParams(location.split('?')[1] || '');
   const defaultTab = urlParams.get('tab') || (canManageUsers ? "users" : "account");
@@ -385,8 +388,6 @@ export default function Settings() {
     );
   };
 
-  // Determine if user can access user management
-  const canManageUsers = user?.role === "administrator";
 
   // Billing Section component
   function BillingSection() {
