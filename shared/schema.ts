@@ -23,7 +23,15 @@ export const users = pgTable("users", {
   isLocked: boolean("is_locked").default(false),
   // Session tracking
   lastActive: timestamp("last_active"),
-  createdAt: timestamp("created_at").defaultNow()
+  createdAt: timestamp("created_at").defaultNow(),
+  // Notification preferences
+  emailNotificationFrequency: text("email_notification_frequency", { 
+    enum: ["daily", "weekly", "monthly"] 
+  }).default("monthly").notNull(),
+  systemNotificationsEnabled: boolean("system_notifications_enabled").default(true).notNull(),
+  educationalEmailsEnabled: boolean("educational_emails_enabled").default(true).notNull(),
+  marketingEmailsEnabled: boolean("marketing_emails_enabled").default(false).notNull(),
+  lastNotificationSent: timestamp("last_notification_sent")
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -43,6 +51,11 @@ export const insertUserSchema = createInsertSchema(users).pick({
   isLocked: true,
   lastActive: true,
   createdAt: true,
+  emailNotificationFrequency: true,
+  systemNotificationsEnabled: true,
+  educationalEmailsEnabled: true,
+  marketingEmailsEnabled: true,
+  lastNotificationSent: true,
 });
 
 // Company model
