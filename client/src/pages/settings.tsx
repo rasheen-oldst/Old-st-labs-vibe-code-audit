@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 
 import {
   Card,
@@ -55,7 +56,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { X, Check, UserPlus, Lock, Mail, Eye, Pencil, Trash, Copy } from "lucide-react";
+import { X, Check, UserPlus, Lock, Mail, Eye, Pencil, Trash, Copy, Bell, Settings as SettingsIcon } from "lucide-react";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -101,18 +102,37 @@ const changePasswordSchema = z.object({
   path: ["confirmPassword"],
 });
 
+// Form validation schema for notification preferences
+const notificationPreferencesSchema = z.object({
+  emailNotificationFrequency: z.enum(["daily", "weekly", "monthly"]),
+  systemNotificationsEnabled: z.boolean(),
+  educationalEmailsEnabled: z.boolean(),
+  marketingEmailsEnabled: z.boolean(),
+});
+
 type AddUserFormValues = z.infer<typeof addUserSchema>;
 type UpdateUserFormValues = z.infer<typeof updateUserSchema>;
 type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+type NotificationPreferencesFormValues = z.infer<typeof notificationPreferencesSchema>;
 
 export default function Settings() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [location, navigate] = useLocation();
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [editUserOpen, setEditUserOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [setupLinkModalOpen, setSetupLinkModalOpen] = useState(false);
   const [setupLink, setSetupLink] = useState<string>("");
+  
+  // Get tab from URL params
+  const urlParams = new URLSearchParams(location.split('?')[1] || '');
+  const defaultTab = urlParams.get('tab') || (canManageUsers ? "users" : "account");
+  
+  const handleTabChange = (value: string) => {
+    const newUrl = `/settings?tab=${value}`;
+    navigate(newUrl);
+  };
 
   // Fetch users for the current company
   const { data: users, isLoading, refetch: refetchUsers } = useQuery<User[]>({
@@ -428,8 +448,8 @@ export default function Settings() {
       );
     }
 
-    const hasActiveSubscription = subscriptionData?.hasActiveSubscription;
-    const subscription = subscriptionData?.subscription;
+    const hasActiveSubscription = (subscriptionData as any)?.hasActiveSubscription || false;
+    const subscription = (subscriptionData as any)?.subscription || null;
     const aiUsageCount = (aiUsage as any)?.currentMonth?.count || 0;
 
     return (
@@ -651,6 +671,283 @@ export default function Settings() {
     );
   }
 
+  // Notification Preferences Section component
+  function NotificationSection() {
+    const { toast } = useToast();
+    const [isUpdating, setIsUpdating] = useState(false);
+    
+    // Fetch current notification preferences
+    const { data: notificationPrefs, isLoading: isLoadingPrefs } = useQuery({
+      queryKey: ["/api/notification-preferences"],
+      enabled: !!user,
+    });
+    
+    // Form for notification preferences
+    const notificationForm = useForm<NotificationPreferencesFormValues>({
+      resolver: zodResolver(notificationPreferencesSchema),
+      defaultValues: {
+        emailNotificationFrequency: "monthly",
+        systemNotificationsEnabled: true,
+        educationalEmailsEnabled: true,
+        marketingEmailsEnabled: false,
+      },
+    });
+    
+    // Update form when data loads
+    useEffect(() => {
+      if (notificationPrefs) {
+        const prefs = notificationPrefs as any;
+        notificationForm.reset({
+          emailNotificationFrequency: prefs.emailNotificationFrequency || "monthly",
+          systemNotificationsEnabled: prefs.systemNotificationsEnabled !== false,
+          educationalEmailsEnabled: prefs.educationalEmailsEnabled !== false,
+          marketingEmailsEnabled: prefs.marketingEmailsEnabled === true,
+        });
+      }
+    }, [notificationPrefs, notificationForm]);
+    
+    // Mutation for updating notification preferences
+    const updateNotificationMutation = useMutation({
+      mutationFn: async (data: NotificationPreferencesFormValues) => {
+        const res = await apiRequest("PATCH", "/api/notification-preferences", data);
+        return res.json();
+      },
+      onSuccess: () => {
+        toast({
+          title: "Notification preferences updated",
+          description: "Your email notification settings have been saved successfully",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/notification-preferences"] });
+      },
+      onError: (error: Error) => {
+        toast({
+          title: "Failed to update preferences",
+          description: error.message,
+          variant: "destructive",
+        });
+      },
+    });
+
+    // Mutation for testing notification email
+    const testNotificationMutation = useMutation({
+      mutationFn: async () => {
+        const res = await apiRequest("POST", "/api/notifications/test", {});
+        return res.json();
+      },
+      onSuccess: (data) => {
+        toast({
+          title: "Test notification sent!",
+          description: `A test email was sent to ${data.emailAddress}. Check your inbox.`,
+        });
+      },
+      onError: (error: Error) => {
+        toast({
+          title: "Failed to send test notification",
+          description: error.message,
+          variant: "destructive",
+        });
+      },
+    });
+    
+    const onNotificationSubmit = (data: NotificationPreferencesFormValues) => {
+      setIsUpdating(true);
+      updateNotificationMutation.mutate(data, {
+        onSettled: () => {
+          setIsUpdating(false);
+        }
+      });
+    };
+    
+    if (isLoadingPrefs) {
+      return (
+        <div className="space-y-4">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      );
+    }
+    
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Bell className="h-5 w-5" />
+              <CardTitle>Email Notification Preferences</CardTitle>
+            </div>
+            <CardDescription>
+              Manage how frequently you receive system alerts, educational content, and business insights
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...notificationForm}>
+              <form onSubmit={notificationForm.handleSubmit(onNotificationSubmit)} className="space-y-6">
+                {/* Email Frequency */}
+                <FormField
+                  control={notificationForm.control}
+                  name="emailNotificationFrequency"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email Frequency</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select frequency" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="daily">Daily - Get daily updates about your business</SelectItem>
+                          <SelectItem value="weekly">Weekly - Get weekly summaries and insights</SelectItem>
+                          <SelectItem value="monthly">Monthly - Get monthly reports and important alerts only</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <div className="space-y-4">
+                  <h4 className="font-medium">Notification Types</h4>
+                  
+                  {/* System Notifications */}
+                  <FormField
+                    control={notificationForm.control}
+                    name="systemNotificationsEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <div className="space-y-0.5">
+                          <FormLabel className="text-base font-medium">
+                            System Notifications (Required)
+                          </FormLabel>
+                          <p className="text-sm text-muted-foreground">
+                            Critical alerts about overdue insurances, expiring contracts, compliance issues, and account status updates
+                          </p>
+                        </div>
+                        <FormControl>
+                          <input
+                            type="checkbox"
+                            checked={true}
+                            disabled={true}
+                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Educational Emails */}
+                  <FormField
+                    control={notificationForm.control}
+                    name="educationalEmailsEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <div className="space-y-0.5">
+                          <FormLabel className="text-base font-medium">
+                            Educational Content & Business Insights
+                          </FormLabel>
+                          <p className="text-sm text-muted-foreground">
+                            Business maturity suggestions, growth opportunities, compliance best practices, and industry insights
+                          </p>
+                        </div>
+                        <FormControl>
+                          <input
+                            type="checkbox"
+                            checked={field.value}
+                            onChange={field.onChange}
+                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Marketing Emails */}
+                  <FormField
+                    control={notificationForm.control}
+                    name="marketingEmailsEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <div className="space-y-0.5">
+                          <FormLabel className="text-base font-medium">
+                            Product Updates & Feature Announcements
+                          </FormLabel>
+                          <p className="text-sm text-muted-foreground">
+                            New feature releases, product updates, and promotional content about Buybill services
+                          </p>
+                        </div>
+                        <FormControl>
+                          <input
+                            type="checkbox"
+                            checked={field.value}
+                            onChange={field.onChange}
+                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <div className="flex gap-3">
+                  <Button 
+                    type="submit" 
+                    disabled={isUpdating || updateNotificationMutation.isPending}
+                    className="flex-1"
+                  >
+                    {isUpdating ? "Saving..." : "Save Preferences"}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline"
+                    onClick={() => testNotificationMutation.mutate()}
+                    disabled={testNotificationMutation.isPending}
+                  >
+                    {testNotificationMutation.isPending ? "Sending..." : "Send Test Email"}
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+        
+        {/* Help Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">About Email Notifications</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 text-sm">
+              <div>
+                <h4 className="font-medium text-blue-900 mb-2">System Notifications Include:</h4>
+                <ul className="space-y-1 text-gray-600 ml-4">
+                  <li>• Insurance certificates expiring within 30 days</li>
+                  <li>• Overdue contract renewals and action items</li>
+                  <li>• Supply chain partner compliance status changes</li>
+                  <li>• Account billing and subscription updates</li>
+                </ul>
+              </div>
+              <div>
+                <h4 className="font-medium text-green-900 mb-2">Educational Content Includes:</h4>
+                <ul className="space-y-1 text-gray-600 ml-4">
+                  <li>• Personalized business maturity improvement suggestions</li>
+                  <li>• Industry-specific compliance guidance and best practices</li>
+                  <li>• Sustainability and carbon reduction opportunities</li>
+                  <li>• Supply chain optimization recommendations</li>
+                </ul>
+              </div>
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <p className="text-sm text-blue-700">
+                <strong>Note:</strong> System notifications are required and sent at least monthly to ensure you don't miss critical business requirements. 
+                All emails include direct links to relevant sections in your Buybill dashboard for quick action.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -662,7 +959,7 @@ export default function Settings() {
         </div>
       </div>
 
-      <Tabs defaultValue={canManageUsers ? "users" : "account"} className="space-y-4">
+      <Tabs value={defaultTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList>
           {canManageUsers ? (
             <TabsTrigger value="users">User Management</TabsTrigger>
@@ -671,6 +968,7 @@ export default function Settings() {
           )}
           <TabsTrigger value="account">My Account</TabsTrigger>
           <TabsTrigger value="billing">Billing & Subscription</TabsTrigger>
+          <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>
 
         <TabsContent value="users" className="space-y-4">
@@ -988,6 +1286,10 @@ export default function Settings() {
               <BillingSection />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="space-y-4">
+          <NotificationSection />
         </TabsContent>
       </Tabs>
 

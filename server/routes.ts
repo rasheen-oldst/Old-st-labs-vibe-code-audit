@@ -24,6 +24,7 @@ import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service'
 import { analyzeContract, analyzeContractFile, ContractAnalysisProvider } from './contract-analysis-service';
 import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
 import { registerStripeRoutes } from './stripe-routes';
+import { registerNotificationRoutes } from './notification-routes';
 import { db } from "./db";
 import { aiChatUsage } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -258,6 +259,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Set up Stripe routes
   registerStripeRoutes(app);
+  
+  // Set up Notification routes
+  registerNotificationRoutes(app);
   
   // ISO 14001 Context generation routes
   app.post("/api/generate-iso-context", async (req, res) => {
