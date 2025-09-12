@@ -117,7 +117,7 @@ export function registerNotificationRoutes(app: Express) {
       // Send email
       const emailSent = await sendEmail({
         to: user[0].email,
-        from: process.env.SENDGRID_FROM_EMAIL || 'noreply@buybill.app',
+        from: process.env.SENDGRID_FROM_EMAIL || 'dan@buybill.co',
         subject: emailContent.subject,
         text: emailContent.text,
         html: emailContent.html
