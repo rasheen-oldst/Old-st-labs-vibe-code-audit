@@ -129,14 +129,25 @@ export default function Settings() {
   // Check if user can manage other users (must be admin)
   const canManageUsers = user?.role === "administrator";
   
-  // Get tab from URL params
+  // Get tab from URL params or set default
   const urlParams = new URLSearchParams(location.split('?')[1] || '');
-  const defaultTab = urlParams.get('tab') || (canManageUsers ? "users" : "account");
+  const urlTab = urlParams.get('tab');
+  const [activeTab, setActiveTab] = useState(urlTab || (canManageUsers ? "users" : "account"));
   
   const handleTabChange = (value: string) => {
+    setActiveTab(value);
     const newUrl = `/settings?tab=${value}`;
     navigate(newUrl);
   };
+  
+  // Update active tab when URL changes
+  useEffect(() => {
+    const urlParams = new URLSearchParams(location.split('?')[1] || '');
+    const urlTab = urlParams.get('tab');
+    if (urlTab && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [location, activeTab]);
 
   // Fetch users for the current company
   const { data: users, isLoading, refetch: refetchUsers } = useQuery<User[]>({
@@ -956,7 +967,7 @@ export default function Settings() {
         </div>
       </div>
 
-      <Tabs value={defaultTab} onValueChange={handleTabChange} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList>
           {canManageUsers ? (
             <TabsTrigger value="users">User Management</TabsTrigger>
