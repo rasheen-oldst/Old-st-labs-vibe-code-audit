@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -825,11 +826,10 @@ export default function Settings() {
                           </p>
                         </div>
                         <FormControl>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={true}
                             disabled={true}
-                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50"
+                            className="disabled:opacity-50"
                           />
                         </FormControl>
                       </FormItem>
@@ -851,11 +851,9 @@ export default function Settings() {
                           </p>
                         </div>
                         <FormControl>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={field.value}
-                            onChange={field.onChange}
-                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            onCheckedChange={field.onChange}
                           />
                         </FormControl>
                       </FormItem>
@@ -877,11 +875,9 @@ export default function Settings() {
                           </p>
                         </div>
                         <FormControl>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={field.value}
-                            onChange={field.onChange}
-                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            onCheckedChange={field.onChange}
                           />
                         </FormControl>
                       </FormItem>
