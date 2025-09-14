@@ -322,7 +322,7 @@ export default function AuthPage() {
                                   />
                                 </FormControl>
                                 <FormMessage />
-                                <div className="flex justify-start mt-1">
+                                <div className="flex justify-end mt-1">
                                   <Button 
                                     type="button" 
                                     variant="link" 
