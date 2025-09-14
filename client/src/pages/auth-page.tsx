@@ -19,6 +19,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Eye, EyeOff, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import buybillLogo from "@assets/BUYBILL_Logo-01.png";
 
 const loginSchema = z.object({
@@ -63,6 +64,8 @@ export default function AuthPage() {
   const [showRegisterPassword, setShowRegisterPassword] = useState<boolean>(false);
   const [forgotPassword, setForgotPassword] = useState<boolean>(false);
   const [resetEmailSent, setResetEmailSent] = useState<boolean>(false);
+  const [showUsernameReminder, setShowUsernameReminder] = useState<boolean>(false);
+  const [usernameReminderSent, setUsernameReminderSent] = useState<boolean>(false);
 
   // Parse the URL search params to extract token if present
   useEffect(() => {
@@ -172,6 +175,18 @@ export default function AuthPage() {
     },
   });
 
+  // Username reminder email form
+  const usernameReminderForm = useForm({
+    resolver: zodResolver(
+      z.object({
+        email: z.string().email({ message: "Please enter a valid email address" }),
+      })
+    ),
+    defaultValues: {
+      email: "",
+    },
+  });
+
   // Request password reset
   async function onRequestPasswordReset(data: { email: string }) {
     try {
@@ -195,6 +210,40 @@ export default function AuthPage() {
     } catch (error) {
       console.error('Reset password error:', error);
       resetPasswordForm.setError('email', { 
+        type: 'manual', 
+        message: 'An error occurred. Please try again later.' 
+      });
+    }
+  }
+
+  // Request username reminder
+  async function onRequestUsernameReminder(data: { email: string }) {
+    try {
+      const response = await fetch('/api/username-reminder', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+      
+      if (response.ok) {
+        setUsernameReminderSent(true);
+        setTimeout(() => {
+          setShowUsernameReminder(false);
+          setUsernameReminderSent(false);
+          usernameReminderForm.reset();
+        }, 3000);
+      } else {
+        const errorData = await response.json();
+        usernameReminderForm.setError('email', { 
+          type: 'manual', 
+          message: errorData.message || 'Failed to send username reminder' 
+        });
+      }
+    } catch (error) {
+      console.error('Username reminder error:', error);
+      usernameReminderForm.setError('email', { 
         type: 'manual', 
         message: 'An error occurred. Please try again later.' 
       });
@@ -269,9 +318,21 @@ export default function AuthPage() {
                                   <Input 
                                     placeholder="Enter your username" 
                                     {...field} 
+                                    data-testid="input-username"
                                   />
                                 </FormControl>
                                 <FormMessage />
+                                <div className="flex justify-start mt-1">
+                                  <Button 
+                                    type="button" 
+                                    variant="link" 
+                                    className="h-auto p-0 text-sm text-gray-500 hover:text-gray-700"
+                                    onClick={() => setShowUsernameReminder(true)}
+                                    data-testid="link-forgot-username"
+                                  >
+                                    Forgot your username?
+                                  </Button>
+                                </div>
                               </FormItem>
                             )}
                           />
@@ -648,6 +709,83 @@ export default function AuthPage() {
           </div>
         </div>
       </div>
+
+      {/* Username Reminder Dialog */}
+      <Dialog open={showUsernameReminder} onOpenChange={setShowUsernameReminder}>
+        <DialogContent className="sm:max-w-[425px]" data-testid="dialog-username-reminder">
+          <DialogHeader>
+            <DialogTitle>Username Reminder</DialogTitle>
+            <DialogDescription>
+              Enter your email address to receive your username
+            </DialogDescription>
+          </DialogHeader>
+
+          {!usernameReminderSent ? (
+            <Form {...usernameReminderForm}>
+              <form onSubmit={usernameReminderForm.handleSubmit(onRequestUsernameReminder)} className="space-y-4">
+                <FormField
+                  control={usernameReminderForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email Address</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="email" 
+                          placeholder="Enter your email address" 
+                          {...field} 
+                          data-testid="input-reminder-email"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowUsernameReminder(false);
+                      usernameReminderForm.reset();
+                    }}
+                    data-testid="button-cancel-reminder"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={usernameReminderForm.formState.isSubmitting}
+                    data-testid="button-submit-reminder"
+                  >
+                    {usernameReminderForm.formState.isSubmitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      "Send Username"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          ) : (
+            <div className="text-center py-4">
+              <Alert className="mb-4 bg-green-50 border-green-200">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <AlertTitle className="text-green-700">Email Sent</AlertTitle>
+                <AlertDescription className="text-green-600" data-testid="text-reminder-success">
+                  If a username is associated with that email address, it has been sent to you.
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
