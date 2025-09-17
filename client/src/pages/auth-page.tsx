@@ -431,7 +431,7 @@ export default function AuthPage() {
                     </CardHeader>
                     <CardContent>
                       <Form {...resetPasswordForm}>
-                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="off">
+                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="nope">
                           <FormField
                             control={resetPasswordForm.control}
                             name="email"
@@ -440,11 +440,15 @@ export default function AuthPage() {
                                 <FormLabel>Email</FormLabel>
                                 <FormControl>
                                   <Input 
-                                    type="email" 
+                                    type="text" 
                                     placeholder="Enter your email address" 
-                                    {...field}
+                                    value={field.value}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                    onBlur={field.onBlur}
+                                    name="password-reset-email"
                                     data-testid="input-reset-email"
-                                    autoComplete="off"
+                                    autoComplete="nope"
+                                    spellCheck={false}
                                   />
                                 </FormControl>
                                 <FormMessage />

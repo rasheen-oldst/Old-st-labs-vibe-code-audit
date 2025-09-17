@@ -42,12 +42,12 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
-localPort = 36301
-externalPort = 3000
+localPort = 34315
+externalPort = 3001
 
 [[ports]]
-localPort = 43883
-externalPort = 3001
+localPort = 36301
+externalPort = 3000
 
 [agent]
 integrations = ["javascript_stripe==1.0.0"]
