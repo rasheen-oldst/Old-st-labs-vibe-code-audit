@@ -435,7 +435,12 @@ export default function AuthPage() {
                               <FormItem>
                                 <FormLabel>Email</FormLabel>
                                 <FormControl>
-                                  <Input type="email" placeholder="Enter your email address" {...field} />
+                                  <Input 
+                                    type="email" 
+                                    placeholder="Enter your email address" 
+                                    {...field}
+                                    data-testid="input-reset-email"
+                                  />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
