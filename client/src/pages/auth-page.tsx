@@ -372,9 +372,13 @@ export default function AuthPage() {
                               variant="link" 
                               className="h-auto p-0 text-sm"
                               onClick={() => {
+                                // Clear the login form first to prevent field contamination
+                                const currentResetEmail = resetPasswordForm.getValues("email");
+                                resetPasswordForm.reset({ email: "" });
                                 setForgotPassword(true);
-                                resetPasswordForm.reset();
                                 setResetEmailSent(false);
+                                // Force a re-render by resetting after a tick
+                                setTimeout(() => resetPasswordForm.reset({ email: "" }), 0);
                               }}
                             >
                               Forgot password?
@@ -431,7 +435,7 @@ export default function AuthPage() {
                     </CardHeader>
                     <CardContent>
                       <Form {...resetPasswordForm}>
-                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="nope">
+                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="off">
                           <FormField
                             control={resetPasswordForm.control}
                             name="email"
@@ -440,14 +444,15 @@ export default function AuthPage() {
                                 <FormLabel>Email</FormLabel>
                                 <FormControl>
                                   <Input 
-                                    type="text" 
+                                    key="reset-email-input"
+                                    type="email" 
                                     placeholder="Enter your email address" 
-                                    value={field.value}
-                                    onChange={(e) => field.onChange(e.target.value)}
-                                    onBlur={field.onBlur}
-                                    name="password-reset-email"
+                                    {...field}
+                                    value={field.value || ""}
+                                    name="reset-password-email-field"
+                                    id="reset-password-email-field"
                                     data-testid="input-reset-email"
-                                    autoComplete="nope"
+                                    autoComplete="email"
                                     spellCheck={false}
                                   />
                                 </FormControl>
@@ -477,7 +482,7 @@ export default function AuthPage() {
                               onClick={() => {
                                 setForgotPassword(false);
                                 setResetEmailSent(false);
-                                resetPasswordForm.reset();
+                                resetPasswordForm.reset({ email: "" });
                               }}
                             >
                               Back to Login
