@@ -371,7 +371,11 @@ export default function AuthPage() {
                               type="button" 
                               variant="link" 
                               className="h-auto p-0 text-sm"
-                              onClick={() => setForgotPassword(true)}
+                              onClick={() => {
+                                setForgotPassword(true);
+                                resetPasswordForm.reset();
+                                setResetEmailSent(false);
+                              }}
                             >
                               Forgot password?
                             </Button>
@@ -427,7 +431,7 @@ export default function AuthPage() {
                     </CardHeader>
                     <CardContent>
                       <Form {...resetPasswordForm}>
-                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4">
+                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="off">
                           <FormField
                             control={resetPasswordForm.control}
                             name="email"
@@ -441,10 +445,10 @@ export default function AuthPage() {
                                     value={field.value || ""}
                                     onChange={field.onChange}
                                     onBlur={field.onBlur}
-                                    name={field.name}
+                                    name="reset-email"
                                     ref={field.ref}
                                     data-testid="input-reset-email"
-                                    autoComplete="email"
+                                    autoComplete="new-password"
                                   />
                                 </FormControl>
                                 <FormMessage />
