@@ -163,17 +163,10 @@ export default function AuthPage() {
     }
   }, [invitationToken, registerForm]);
 
-  // Password reset email form
-  const resetPasswordForm = useForm({
-    resolver: zodResolver(
-      z.object({
-        email: z.string().email({ message: "Please enter a valid email address" }),
-      })
-    ),
-    defaultValues: {
-      email: "",
-    },
-  });
+  // Password reset state (using regular state instead of form library)
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetEmailError, setResetEmailError] = useState("");
+  const [isResetSubmitting, setIsResetSubmitting] = useState(false);
 
   // Username reminder email form
   const usernameReminderForm = useForm({
@@ -187,32 +180,44 @@ export default function AuthPage() {
     },
   });
 
-  // Request password reset
-  async function onRequestPasswordReset(data: { email: string }) {
+  // Request password reset (using regular form submission)
+  async function onRequestPasswordReset(e: React.FormEvent) {
+    e.preventDefault();
+    setResetEmailError("");
+    
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!resetEmail.trim()) {
+      setResetEmailError("Email is required");
+      return;
+    }
+    if (!emailRegex.test(resetEmail)) {
+      setResetEmailError("Please enter a valid email address");
+      return;
+    }
+
+    setIsResetSubmitting(true);
     try {
       const response = await fetch('/api/reset-password-request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ email: resetEmail.trim() }),
       });
       
       if (response.ok) {
         setResetEmailSent(true);
+        setResetEmail("");
       } else {
         const errorData = await response.json();
-        resetPasswordForm.setError('email', { 
-          type: 'manual', 
-          message: errorData.message || 'Failed to send reset email' 
-        });
+        setResetEmailError(errorData.message || 'Failed to send reset email');
       }
     } catch (error) {
-      console.error('Reset password error:', error);
-      resetPasswordForm.setError('email', { 
-        type: 'manual', 
-        message: 'An error occurred. Please try again later.' 
-      });
+      console.error('Reset password request failed:', error);
+      setResetEmailError('Network error. Please try again.');
+    } finally {
+      setIsResetSubmitting(false);
     }
   }
 
@@ -372,13 +377,11 @@ export default function AuthPage() {
                               variant="link" 
                               className="h-auto p-0 text-sm"
                               onClick={() => {
-                                // Clear the login form first to prevent field contamination
-                                const currentResetEmail = resetPasswordForm.getValues("email");
-                                resetPasswordForm.reset({ email: "" });
+                                // Clear reset email state completely
+                                setResetEmail("");
+                                setResetEmailError("");
                                 setForgotPassword(true);
                                 setResetEmailSent(false);
-                                // Force a re-render by resetting after a tick
-                                setTimeout(() => resetPasswordForm.reset({ email: "" }), 0);
                               }}
                             >
                               Forgot password?
@@ -434,39 +437,34 @@ export default function AuthPage() {
                       )}
                     </CardHeader>
                     <CardContent>
-                      <Form {...resetPasswordForm}>
-                        <form onSubmit={resetPasswordForm.handleSubmit(onRequestPasswordReset)} className="space-y-4" autoComplete="off">
-                          <FormField
-                            control={resetPasswordForm.control}
-                            name="email"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Email</FormLabel>
-                                <FormControl>
-                                  <Input 
-                                    key="reset-email-input"
-                                    type="email" 
-                                    placeholder="Enter your email address" 
-                                    {...field}
-                                    value={field.value || ""}
-                                    name="reset-password-email-field"
-                                    id="reset-password-email-field"
-                                    data-testid="input-reset-email"
-                                    autoComplete="email"
-                                    spellCheck={false}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
+                        <form onSubmit={onRequestPasswordReset} className="space-y-4" autoComplete="off">
+                          <div className="space-y-2">
+                            <label htmlFor="reset-email-field" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                              Email
+                            </label>
+                            <Input 
+                              id="reset-email-field"
+                              type="email" 
+                              placeholder="Enter your email address" 
+                              value={resetEmail}
+                              onChange={(e) => setResetEmail(e.target.value)}
+                              name="reset-password-email-unique"
+                              data-testid="input-reset-email"
+                              autoComplete="off"
+                              spellCheck={false}
+                              className="w-full"
+                            />
+                            {resetEmailError && (
+                              <p className="text-sm font-medium text-destructive">{resetEmailError}</p>
                             )}
-                          />
+                          </div>
                           <div className="flex flex-col space-y-2">
                             <Button 
                               type="submit" 
                               className="w-full"
-                              disabled={resetPasswordForm.formState.isSubmitting}
+                              disabled={isResetSubmitting}
                             >
-                              {resetPasswordForm.formState.isSubmitting ? (
+                              {isResetSubmitting ? (
                                 <>
                                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                   Sending...
@@ -482,14 +480,14 @@ export default function AuthPage() {
                               onClick={() => {
                                 setForgotPassword(false);
                                 setResetEmailSent(false);
-                                resetPasswordForm.reset({ email: "" });
+                                setResetEmail("");
+                                setResetEmailError("");
                               }}
                             >
                               Back to Login
                             </Button>
                           </div>
                         </form>
-                      </Form>
                     </CardContent>
                   </>
                 )}
