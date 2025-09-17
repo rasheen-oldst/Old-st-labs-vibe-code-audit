@@ -438,8 +438,13 @@ export default function AuthPage() {
                                   <Input 
                                     type="email" 
                                     placeholder="Enter your email address" 
-                                    {...field}
+                                    value={field.value || ""}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                    name={field.name}
+                                    ref={field.ref}
                                     data-testid="input-reset-email"
+                                    autoComplete="email"
                                   />
                                 </FormControl>
                                 <FormMessage />
