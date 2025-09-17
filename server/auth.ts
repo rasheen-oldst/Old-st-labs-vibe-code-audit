@@ -7,6 +7,7 @@ import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser, InsertSession } from "@shared/schema";
 import { z } from "zod";
+import { sendEmail } from './email.js';
 
 declare global {
   namespace Express {
@@ -571,8 +572,6 @@ export function setupAuth(app: Express) {
       const resetLink = `${baseUrl}/reset-password?token=${token}`;
       
       try {
-        // Import from email.ts without changing the structure
-        const { sendEmail } = require('./email');
         
         await sendEmail({
           to: email,

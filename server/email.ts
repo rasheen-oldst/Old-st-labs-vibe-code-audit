@@ -1,10 +1,10 @@
-import { MailService } from '@sendgrid/mail';
+import sgMail from '@sendgrid/mail';
 
 // Initialize SendGrid client if API key is available
-let mailService: MailService | null = null;
+let mailService: typeof sgMail | null = null;
 
 if (process.env.SENDGRID_API_KEY) {
-  mailService = new MailService();
+  mailService = sgMail;
   mailService.setApiKey(process.env.SENDGRID_API_KEY);
   console.log('SendGrid email service initialized');
 } else {
