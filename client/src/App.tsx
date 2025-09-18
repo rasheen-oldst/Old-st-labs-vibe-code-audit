@@ -20,10 +20,48 @@ import CarbonEmissions from "@/pages/carbon-emissions";
 import UpgradePage from "@/pages/upgrade";
 import { ProtectedRoute } from "./lib/protected-route";
 import Layout from "./components/layout/layout";
-import { AuthProvider } from "./hooks/use-auth";
+import { AuthProvider, useAuth } from "./hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { Toaster } from "@/components/ui/toaster";
+import OrganizationSelection from "@/components/organization-selection";
 
 function Router() {
+  const { user, isLoading: authLoading } = useAuth();
+  const { 
+    userOrganizations, 
+    currentOrganization, 
+    isLoading: orgsLoading, 
+    switchOrganization 
+  } = useOrganizations();
+
+  // Show loading while auth or orgs are checking
+  if (authLoading || (user && orgsLoading)) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#00BA5A]"></div>
+      </div>
+    );
+  }
+
+  // If user is logged in, determine organization selection needs
+  if (user && userOrganizations && userOrganizations.length > 0) {
+    // If user has exactly one organization but no current org set, auto-switch
+    if (userOrganizations.length === 1 && !currentOrganization) {
+      switchOrganization(userOrganizations[0].id);
+      return (
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#00BA5A]"></div>
+          <p className="ml-3 text-gray-600">Setting up your workspace...</p>
+        </div>
+      );
+    }
+
+    // If user has multiple organizations but no current org set, show selection
+    if (userOrganizations.length > 1 && !currentOrganization) {
+      return <OrganizationSelection onOrganizationSelected={() => {}} />;
+    }
+  }
+
   return (
     <Switch>
       <Route path="/auth" component={AuthPage} />

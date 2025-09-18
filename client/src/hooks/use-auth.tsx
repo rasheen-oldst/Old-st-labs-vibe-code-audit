@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { User as SelectUser, InsertUser } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { useOrganizations, type Organization } from "@/hooks/use-organizations";
 
 type LoginData = {
   username: string;
@@ -20,6 +21,8 @@ type AuthContextType = {
   loginMutation: UseMutationResult<any, Error, LoginData>;
   logoutMutation: UseMutationResult<any, Error, void>;
   registerMutation: UseMutationResult<any, Error, InsertUser>;
+  needsOrganizationSelection: boolean;
+  setOrganizationSelected: () => void;
 };
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -27,6 +30,7 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [needsOrganizationSelection, setNeedsOrganizationSelection] = useState(false);
   
   // User data query
   const {
@@ -86,8 +90,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Login succeeded but there was an error parsing the response");
       }
     },
-    onSuccess: (userData) => {
+    onSuccess: async (userData) => {
       queryClient.setQueryData(["/api/user"], userData);
+      
+      // Check if user has multiple organizations
+      try {
+        const orgsResponse = await fetch("/api/me/orgs", { credentials: "include" });
+        if (orgsResponse.ok) {
+          const orgs = await orgsResponse.json();
+          if (orgs.length > 1) {
+            setNeedsOrganizationSelection(true);
+            return; // Don't show success toast yet, wait for org selection
+          }
+        }
+      } catch (error) {
+        console.error("Error checking user organizations:", error);
+      }
+      
       toast({
         title: "Login successful",
         description: `Welcome back, ${userData.firstName}!`,
@@ -131,8 +150,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Registration succeeded but there was an error parsing the response");
       }
     },
-    onSuccess: (userData) => {
+    onSuccess: async (userData) => {
       queryClient.setQueryData(["/api/user"], userData);
+      
+      // Check if user has multiple organizations (after invitation or joining)
+      try {
+        const orgsResponse = await fetch("/api/me/orgs", { credentials: "include" });
+        if (orgsResponse.ok) {
+          const orgs = await orgsResponse.json();
+          if (orgs.length > 1) {
+            setNeedsOrganizationSelection(true);
+            return; // Don't show success toast yet, wait for org selection
+          }
+        }
+      } catch (error) {
+        console.error("Error checking user organizations:", error);
+      }
+      
       toast({
         title: "Registration successful",
         description: `Welcome, ${userData.firstName}!`,
@@ -178,6 +212,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  // Function to handle when organization selection is complete
+  const setOrganizationSelected = () => {
+    setNeedsOrganizationSelection(false);
+    toast({
+      title: "Organization selected",
+      description: "Welcome to your dashboard!",
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -187,6 +230,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginMutation,
         logoutMutation,
         registerMutation,
+        needsOrganizationSelection,
+        setOrganizationSelected,
       }}
     >
       {children}
