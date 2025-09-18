@@ -8,10 +8,17 @@ import { storage } from "./storage";
 import { User as SelectUser, InsertSession } from "@shared/schema";
 import { z } from "zod";
 import { sendEmail } from './email.js';
+import { db } from './db';
+import { userOrganizations, companies } from '@shared/schema';
+import { eq } from 'drizzle-orm';
 
 declare global {
   namespace Express {
     interface User extends SelectUser {}
+    interface Session {
+      currentOrgId?: number;
+      userOrgs?: Array<{ id: number; name: string; role: string }>;
+    }
   }
 }
 
@@ -98,6 +105,51 @@ async function comparePasswords(supplied: string, stored: string) {
   }
 }
 
+// Helper functions for multi-organization support
+async function getUserOrganizations(userId: number) {
+  try {
+    const result = await db
+      .select({
+        id: companies.id,
+        name: companies.name,
+        role: userOrganizations.role,
+        uniqueId: companies.uniqueId
+      })
+      .from(userOrganizations)
+      .innerJoin(companies, eq(userOrganizations.companyId, companies.id))
+      .where(eq(userOrganizations.userId, userId));
+    
+    return result;
+  } catch (error) {
+    console.error("Error fetching user organizations:", error);
+    return [];
+  }
+}
+
+async function setUserCurrentOrganization(req: Request, orgId: number, userId: number): Promise<boolean> {
+  try {
+    // Verify user has access to this organization
+    const userOrgs = await getUserOrganizations(userId);
+    const hasAccess = userOrgs.some(org => org.id === orgId);
+    
+    if (!hasAccess) {
+      return false;
+    }
+    
+    // Update session with current org
+    req.session.currentOrgId = orgId;
+    req.session.userOrgs = userOrgs;
+    
+    // Update user's last org in database
+    await storage.updateUser(userId, { lastOrgId: orgId });
+    
+    return true;
+  } catch (error) {
+    console.error("Error setting current organization:", error);
+    return false;
+  }
+}
+
 export function setupAuth(app: Express) {
   if (!process.env.SESSION_SECRET) {
     process.env.SESSION_SECRET = randomBytes(32).toString("hex");
@@ -145,6 +197,37 @@ export function setupAuth(app: Express) {
       done(error);
     }
   });
+
+  // Organization-aware session middleware
+  const orgSessionMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+    if (req.isAuthenticated() && req.user) {
+      try {
+        // Load user's organizations if not already in session
+        if (!req.session.userOrgs) {
+          const userOrgs = await getUserOrganizations(req.user.id);
+          req.session.userOrgs = userOrgs;
+          
+          // Set initial current org if not set
+          if (!req.session.currentOrgId && userOrgs.length > 0) {
+            // Use lastOrgId if available, otherwise first org
+            const targetOrgId = req.user.lastOrgId && userOrgs.some(org => org.id === req.user.lastOrgId)
+              ? req.user.lastOrgId
+              : userOrgs[0].id;
+            
+            req.session.currentOrgId = targetOrgId;
+            
+            // Update user's lastOrgId if changed
+            if (req.user.lastOrgId !== targetOrgId) {
+              await storage.updateUser(req.user.id, { lastOrgId: targetOrgId });
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Error loading organization context:", error);
+      }
+    }
+    next();
+  };
 
   // Registration schema with validation
   const registerSchema = z.object({
@@ -244,6 +327,15 @@ export function setupAuth(app: Express) {
         role: validatedData.token ? validatedData.role : "administrator" // New organization creators are always admins
       });
 
+      // Create user-organization association
+      if (companyId) {
+        await db.insert(userOrganizations).values({
+          userId: user.id,
+          companyId: companyId,
+          role: validatedData.token ? validatedData.role : "administrator"
+        });
+      }
+
       // Create activity record for the company creation if we created a new company
       if (!validatedData.companyId && !validatedData.token && companyId) {
         await storage.createActivity({
@@ -297,6 +389,76 @@ export function setupAuth(app: Express) {
 
   // Apply session activity tracking to all requests
   app.use(sessionActivityMiddleware);
+  
+  // Apply organization-aware session middleware
+  app.use(orgSessionMiddleware);
+
+  // Organization management endpoints
+  app.get("/api/me/orgs", async (req, res, next) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const userOrgs = await getUserOrganizations(req.user.id);
+      res.json(userOrgs);
+    } catch (error) {
+      console.error("Error fetching user organizations:", error);
+      next(error);
+    }
+  });
+
+  app.get("/api/session/org", async (req, res, next) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const currentOrgId = req.session.currentOrgId;
+      const userOrgs = req.session.userOrgs || [];
+      
+      // Find current org details
+      const currentOrg = userOrgs.find(org => org.id === currentOrgId);
+      
+      res.json({
+        currentOrgId,
+        currentOrg: currentOrg || null,
+        availableOrgs: userOrgs
+      });
+    } catch (error) {
+      console.error("Error fetching current organization:", error);
+      next(error);
+    }
+  });
+
+  app.post("/api/session/org", async (req, res, next) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const { orgId } = req.body;
+      if (!orgId || typeof orgId !== "number") {
+        return res.status(400).json({ message: "Invalid organization ID" });
+      }
+
+      const success = await setUserCurrentOrganization(req, orgId, req.user.id);
+      if (!success) {
+        return res.status(403).json({ message: "Access denied to this organization" });
+      }
+
+      // Return updated session info
+      const currentOrg = req.session.userOrgs?.find(org => org.id === orgId);
+      res.json({
+        currentOrgId: orgId,
+        currentOrg: currentOrg || null,
+        message: "Organization switched successfully"
+      });
+    } catch (error) {
+      console.error("Error switching organization:", error);
+      next(error);
+    }
+  });
 
   // Check for account lockout
   const checkAccountLockout = async (username: string) => {
