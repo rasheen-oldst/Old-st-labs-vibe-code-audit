@@ -47,7 +47,9 @@ import {
   CompanyImage,
   CustomerConnection,
   ContractAnalysis,
-  Risk
+  Risk,
+  users,
+  userOrganizations
 } from "@shared/schema";
 
 /**
@@ -2889,55 +2891,91 @@ IMPORTANT: Format the output as HTML with proper formatting:
     return yPosition + 10;
   }
   
-  // User routes
-  app.get("/api/users", isAdmin, async (req, res) => {
+  // User routes - Organization-aware
+  app.get("/api/users", isOrgAdmin, async (req, res) => {
     try {
-      // Get users for the company, but don't include deleted users
-      const users = await storage.getUsersByCompany(req.user!.companyId!);
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      // Get all users associated with current organization
+      const orgUsers = await db
+        .select({
+          id: users.id,
+          username: users.username,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          jobTitle: users.jobTitle,
+          lastLogin: users.lastLogin,
+          lastActive: users.lastActive,
+          createdAt: users.createdAt,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(users, eq(userOrganizations.userId, users.id))
+        .where(eq(userOrganizations.companyId, currentOrgId));
       
-      // Filter out any deleted users 
-      // The storage layer should already filter deleted users,
-      // but this is an extra safeguard
-      const activeUsers = Array.isArray(users) ? users.filter(user => user !== null && user !== undefined) : [];
-      
-      // Don't return passwords
-      const sanitizedUsers = activeUsers.map(user => {
-        const { password, ...userWithoutPassword } = user;
-        return userWithoutPassword;
-      });
-      
-      res.json(sanitizedUsers);
+      res.json(orgUsers);
     } catch (error) {
+      console.error("Error fetching organization users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
 
-  // Get a specific user (administrators only)
-  app.get("/api/users/:id", isAdmin, async (req, res) => {
+  // Get a specific user (organization administrators only)
+  app.get("/api/users/:id", isOrgAdmin, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
-      const user = await storage.getUser(userId);
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      // Get user and their role in current organization
+      const userInOrg = await db
+        .select({
+          id: users.id,
+          username: users.username,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          jobTitle: users.jobTitle,
+          lastLogin: users.lastLogin,
+          lastActive: users.lastActive,
+          createdAt: users.createdAt,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(users, eq(userOrganizations.userId, users.id))
+        .where(
+          and(
+            eq(userOrganizations.userId, userId),
+            eq(userOrganizations.companyId, currentOrgId)
+          )
+        )
+        .limit(1);
       
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      if (userInOrg.length === 0) {
+        return res.status(404).json({ message: "User not found in current organization" });
       }
       
-      // Users can only view users from their company
-      if (user.companyId !== req.user!.companyId) {
-        return res.status(403).json({ message: "Forbidden: You don't have access to this user's information" });
-      }
-      
-      // Don't return password
-      const { password, ...userWithoutPassword } = user;
-      res.json(userWithoutPassword);
+      res.json(userInOrg[0]);
     } catch (error) {
+      console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
   });
 
-  // Create a new user (administrators only)
-  app.post("/api/users", isAdmin, async (req, res) => {
+  // Create a new user in current organization (organization administrators only)
+  app.post("/api/users", isOrgAdmin, async (req, res) => {
     try {
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
       // Validate request body
       const userData = z.object({
         email: z.string().email(),
@@ -2947,48 +2985,94 @@ IMPORTANT: Format the output as HTML with proper formatting:
         jobTitle: z.string().optional()
       }).parse(req.body);
       
-      // Check if email is already in use
+      // Check if user already exists and handle multi-org scenario
       const existingUsers = await storage.getUsersByEmail(userData.email);
+      let newUser;
+      let username;
+      let temporaryPassword = null;
+      
       if (existingUsers.length > 0) {
-        return res.status(400).json({ message: "Email address is already in use" });
-      }
-      
-      // Generate a simple incremental username
-      const baseUsername = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}`;
-      let username = `${baseUsername}1`;
-      let counter = 1;
-      
-      // Check if username exists and increment until we find a unique one
-      while (true) {
-        const existingUser = await storage.getUserByUsername(username);
-        if (!existingUser) {
-          break;
+        // User exists - check if already in current organization
+        const existingUser = existingUsers[0];
+        const existingAssociation = await db
+          .select()
+          .from(userOrganizations)
+          .where(
+            and(
+              eq(userOrganizations.userId, existingUser.id),
+              eq(userOrganizations.companyId, currentOrgId)
+            )
+          )
+          .limit(1);
+        
+        if (existingAssociation.length > 0) {
+          return res.status(409).json({ message: "User is already a member of this organization" });
         }
-        counter++;
-        username = `${baseUsername}${counter}`;
+        
+        // Add existing user to current organization
+        await db.insert(userOrganizations).values({
+          userId: existingUser.id,
+          companyId: currentOrgId,
+          role: userData.role
+        });
+        
+        // Update lastOrgId to current organization
+        await storage.updateUser(existingUser.id, { lastOrgId: currentOrgId });
+        
+        newUser = existingUser;
+        username = existingUser.username;
+        
+      } else {
+        // New user - generate username and password
+        const baseUsername = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}`;
+        username = `${baseUsername}1`;
+        let counter = 1;
+        
+        // Check if username exists and increment until we find a unique one
+        while (true) {
+          const existingUser = await storage.getUserByUsername(username);
+          if (!existingUser) {
+            break;
+          }
+          counter++;
+          username = `${baseUsername}${counter}`;
+        }
+        
+        temporaryPassword = generateSecurePassword(12);
+        const hashedPassword = await hashPassword(temporaryPassword);
+        
+        // Create new user and organization association in transaction
+        newUser = await db.transaction(async (tx) => {
+          // Create the user record
+          const [createdUser] = await tx.insert(users).values({
+            username,
+            password: hashedPassword,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            email: userData.email,
+            role: "user", // Default role, actual role is set in organization association
+            companyId: null, // No longer using single company association
+            jobTitle: userData.jobTitle || null,
+            resetToken: null,
+            resetTokenExpiry: null,
+            failedLoginAttempts: 0,
+            lastLogin: null,
+            lastActive: null,
+            isLocked: false,
+            createdAt: new Date(),
+            lastOrgId: currentOrgId
+          }).returning();
+
+          // Create user-organization association with specified role
+          await tx.insert(userOrganizations).values({
+            userId: createdUser.id,
+            companyId: currentOrgId,
+            role: userData.role
+          });
+
+          return createdUser;
+        });
       }
-      
-      const temporaryPassword = generateSecurePassword(12);
-      const hashedPassword = await hashPassword(temporaryPassword);
-      
-      // Create the user record with actual credentials
-      const newUser = await storage.createUser({
-        username,
-        password: hashedPassword,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        email: userData.email,
-        role: userData.role,
-        companyId: req.user!.companyId,
-        jobTitle: userData.jobTitle || null,
-        resetToken: null, // No token needed - user gets direct credentials
-        resetTokenExpiry: null,
-        failedLoginAttempts: null,
-        lastLogin: null,
-        lastActive: null,
-        isLocked: false,
-        createdAt: new Date()
-      });
       
       // Don't return the password in the response
       const { password, ...userWithoutPassword } = newUser;
@@ -2997,7 +3081,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       await storage.createActivity({
         userId: req.user!.id,
         action: "created",
-        details: `Created user: ${newUser.firstName} ${newUser.lastName}`,
+        details: `Created user: ${newUser.firstName} ${newUser.lastName} with role ${userData.role}`,
         entityType: "user",
         entityId: newUser.id
       });
@@ -3006,8 +3090,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
       
       // Send invitation email
       if (process.env.SENDGRID_API_KEY) {
-        // Get company info for the email
-        const company = await storage.getCompany(req.user!.companyId!);
+        // Get company info for the email using current organization
+        const company = await storage.getCompany(currentOrgId);
         
         if (!company) {
           console.error("Failed to find organization for credentials email");
@@ -3064,19 +3148,33 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
-  // Update user (administrators only, with special rules)
-  app.patch("/api/users/:id", isAdmin, async (req, res) => {
+  // Update user in current organization (organization administrators only)
+  app.patch("/api/users/:id", isOrgAdmin, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
-      const user = await storage.getUser(userId);
-      
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
       }
+
+      // Check if user exists in current organization
+      const userInOrg = await db
+        .select({
+          userId: users.id,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(users, eq(userOrganizations.userId, users.id))
+        .where(
+          and(
+            eq(userOrganizations.userId, userId),
+            eq(userOrganizations.companyId, currentOrgId)
+          )
+        )
+        .limit(1);
       
-      // Only allow updates to users in the same company
-      if (user.companyId !== req.user!.companyId) {
-        return res.status(403).json({ message: "Forbidden: You can only modify users in your company" });
+      if (userInOrg.length === 0) {
+        return res.status(404).json({ message: "User not found in current organization" });
       }
       
       // Parse and validate the update data
@@ -3091,45 +3189,94 @@ IMPORTANT: Format the output as HTML with proper formatting:
       const updateData = updateSchema.parse(req.body);
       
       // If changing role from admin to something else, ensure there's at least one admin left
-      if (updateData.role && user.role === "administrator" && updateData.role !== "administrator") {
-        const companyUsers = await storage.getUsersByCompany(user.companyId!);
-        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+      if (updateData.role && userInOrg[0].role === "administrator" && updateData.role !== "administrator") {
+        const orgAdmins = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(userOrganizations)
+          .where(
+            and(
+              eq(userOrganizations.companyId, currentOrgId),
+              eq(userOrganizations.role, "administrator")
+            )
+          );
         
-        if (adminUsers.length <= 1) {
+        if (orgAdmins[0].count <= 1) {
           return res.status(400).json({ 
-            message: "Cannot change role: There must be at least one administrator in the company" 
+            message: "Cannot change role: There must be at least one administrator in the organization" 
           });
         }
       }
       
+      // Update user organization role if provided
+      if (updateData.role) {
+        await db
+          .update(userOrganizations)
+          .set({ role: updateData.role })
+          .where(
+            and(
+              eq(userOrganizations.userId, userId),
+              eq(userOrganizations.companyId, currentOrgId)
+            )
+          );
+      }
+
+      // Update user profile data
+      const userUpdateData: any = {};
+      if (updateData.firstName) userUpdateData.firstName = updateData.firstName;
+      if (updateData.lastName) userUpdateData.lastName = updateData.lastName;
+      if (updateData.jobTitle) userUpdateData.jobTitle = updateData.jobTitle;
+      
       // Check if we're updating to a new email that already exists
-      if (updateData.email && updateData.email !== user.email) {
-        const existingUsers = await storage.getUsersByEmail(updateData.email);
-        if (existingUsers.length > 0) {
-          return res.status(400).json({ message: "Email address is already in use" });
+      if (updateData.email) {
+        const user = await storage.getUser(userId);
+        if (user && updateData.email !== user.email) {
+          const existingUsers = await storage.getUsersByEmail(updateData.email);
+          if (existingUsers.length > 0) {
+            return res.status(400).json({ message: "Email address is already in use" });
+          }
+          userUpdateData.email = updateData.email;
         }
       }
       
-      // Apply the updates
-      const updatedUser = await storage.updateUser(userId, updateData);
-      
-      if (!updatedUser) {
-        return res.status(500).json({ message: "Failed to update user" });
+      // Apply user profile updates if any
+      if (Object.keys(userUpdateData).length > 0) {
+        await storage.updateUser(userId, userUpdateData);
       }
       
-      // Don't return the password
-      const { password, ...userWithoutPassword } = updatedUser;
+      // Fetch updated user with role
+      const updatedUserData = await db
+        .select({
+          id: users.id,
+          username: users.username,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          jobTitle: users.jobTitle,
+          lastLogin: users.lastLogin,
+          lastActive: users.lastActive,
+          createdAt: users.createdAt,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(users, eq(userOrganizations.userId, users.id))
+        .where(
+          and(
+            eq(userOrganizations.userId, userId),
+            eq(userOrganizations.companyId, currentOrgId)
+          )
+        )
+        .limit(1);
       
       // Log activity
       await storage.createActivity({
         userId: req.user!.id,
         action: "updated",
-        details: `Updated user: ${updatedUser.firstName} ${updatedUser.lastName}`,
+        details: `Updated user: ${updatedUserData[0].firstName} ${updatedUserData[0].lastName} (role: ${updateData.role || 'unchanged'})`,
         entityType: "user",
-        entityId: updatedUser.id
+        entityId: userId
       });
       
-      res.json(userWithoutPassword);
+      res.json(updatedUserData[0]);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation failed", errors: error.errors });
@@ -3139,46 +3286,76 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
-  // Delete user (administrators only, with special rules)
-  app.delete("/api/users/:id", isAdmin, async (req, res) => {
+  // Remove user from current organization (organization administrators only)
+  app.delete("/api/users/:id", isOrgAdmin, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
       
-      // Prevent self-deletion
+      // Prevent self-removal
       if (userId === req.user!.id) {
-        return res.status(400).json({ message: "You cannot delete your own account" });
+        return res.status(400).json({ message: "You cannot remove yourself from the organization" });
       }
       
-      const user = await storage.getUser(userId);
+      // Check if user exists in current organization
+      const userInOrg = await db
+        .select({
+          userId: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(users, eq(userOrganizations.userId, users.id))
+        .where(
+          and(
+            eq(userOrganizations.userId, userId),
+            eq(userOrganizations.companyId, currentOrgId)
+          )
+        )
+        .limit(1);
       
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      if (userInOrg.length === 0) {
+        return res.status(404).json({ message: "User not found in current organization" });
       }
       
-      // Users can only delete users from their company
-      if (user.companyId !== req.user!.companyId) {
-        return res.status(403).json({ message: "Forbidden: You can only delete users in your company" });
-      }
-      
-      // If deleting an admin, ensure there's at least one admin left
-      if (user.role === "administrator") {
-        const companyUsers = await storage.getUsersByCompany(user.companyId!);
-        const adminUsers = companyUsers.filter(u => u.role === "administrator");
+      // If removing an admin, ensure there's at least one admin left
+      if (userInOrg[0].role === "administrator") {
+        const orgAdmins = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(userOrganizations)
+          .where(
+            and(
+              eq(userOrganizations.companyId, currentOrgId),
+              eq(userOrganizations.role, "administrator")
+            )
+          );
         
-        if (adminUsers.length <= 1) {
+        if (orgAdmins[0].count <= 1) {
           return res.status(400).json({ 
-            message: "Cannot delete user: There must be at least one administrator in the company" 
+            message: "Cannot remove user: There must be at least one administrator in the organization" 
           });
         }
       }
       
-      await storage.deleteUser(userId);
+      // Remove user from organization (don't delete user entirely)
+      await db
+        .delete(userOrganizations)
+        .where(
+          and(
+            eq(userOrganizations.userId, userId),
+            eq(userOrganizations.companyId, currentOrgId)
+          )
+        );
       
       // Log activity
       await storage.createActivity({
         userId: req.user!.id,
-        action: "deleted",
-        details: `Deleted user: ${user.firstName} ${user.lastName}`,
+        action: "removed",
+        details: `Removed user from organization: ${userInOrg[0].firstName} ${userInOrg[0].lastName}`,
         entityType: "user",
         entityId: userId
       });
