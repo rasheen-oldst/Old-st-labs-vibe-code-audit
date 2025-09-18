@@ -24,6 +24,8 @@ export const users = pgTable("users", {
   // Session tracking
   lastActive: timestamp("last_active"),
   createdAt: timestamp("created_at").defaultNow(),
+  // Multi-organization support
+  lastOrgId: integer("last_org_id").references(() => companies.id, { onDelete: "set null" }),
   // Notification preferences
   emailNotificationFrequency: text("email_notification_frequency", { 
     enum: ["daily", "weekly", "monthly"] 
@@ -43,6 +45,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   jobTitle: true,
   role: true,
   companyId: true,
+  lastOrgId: true,
   resetToken: true,
   resetTokenExpiry: true,
   lastLogin: true,
@@ -782,3 +785,27 @@ export const insertAiChatUsageSchema = createInsertSchema(aiChatUsage).pick({
 
 export type AiChatUsage = typeof aiChatUsage.$inferSelect;
 export type InsertAiChatUsage = z.infer<typeof insertAiChatUsageSchema>;
+
+// User Organizations join table for multi-organization support
+export const userOrganizations = pgTable("user_organizations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  role: text("role", { enum: ["administrator", "user", "viewer"] }).notNull().default("viewer"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure a user can only have one role per organization
+    uniqueUserOrg: unique().on(table.userId, table.companyId)
+  };
+});
+
+export const insertUserOrganizationSchema = createInsertSchema(userOrganizations).pick({
+  userId: true,
+  companyId: true,
+  role: true,
+});
+
+export type UserOrganization = typeof userOrganizations.$inferSelect;
+export type InsertUserOrganization = z.infer<typeof insertUserOrganizationSchema>;
