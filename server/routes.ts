@@ -187,6 +187,71 @@ function isUser(req: Request, res: Response, next: Function) {
   res.status(403).json({ message: "Forbidden: User access required" });
 }
 
+// Organization-aware middleware to check if user has access to current organization
+function hasOrgAccess(req: Request, res: Response, next: Function) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  if (!req.session.currentOrgId) {
+    return res.status(400).json({ message: "No organization selected" });
+  }
+  
+  const userOrgs = req.session.userOrgs || [];
+  const hasAccess = userOrgs.some(org => org.id === req.session.currentOrgId);
+  
+  if (!hasAccess) {
+    return res.status(403).json({ message: "Access denied to this organization" });
+  }
+  
+  return next();
+}
+
+// Combined middleware for organization-aware authentication and user-level access
+function isOrgUser(req: Request, res: Response, next: Function) {
+  isAuthenticated(req, res, () => {
+    hasOrgAccess(req, res, () => {
+      // Check if user has user or administrator role in current organization
+      const userOrgs = req.session.userOrgs || [];
+      const currentOrgId = req.session.currentOrgId;
+      const currentOrgRole = userOrgs.find(org => org.id === currentOrgId)?.role;
+      
+      if (currentOrgRole === 'administrator' || currentOrgRole === 'user') {
+        return next();
+      }
+      
+      return res.status(403).json({ message: "Forbidden: User access required for this organization" });
+    });
+  });
+}
+
+// Combined middleware for organization-aware authentication and admin-level access
+function isOrgAdmin(req: Request, res: Response, next: Function) {
+  isAuthenticated(req, res, () => {
+    hasOrgAccess(req, res, () => {
+      // Check if user is the master admin (id 1) or has administrator role in current org
+      if (req.user && req.user.id === 1) {
+        return next(); // Master admin has access to all orgs
+      }
+      
+      const userOrgs = req.session.userOrgs || [];
+      const currentOrgId = req.session.currentOrgId;
+      const currentOrgRole = userOrgs.find(org => org.id === currentOrgId)?.role;
+      
+      if (currentOrgRole === 'administrator') {
+        return next();
+      }
+      
+      return res.status(403).json({ message: "Forbidden: Admin access required for this organization" });
+    });
+  });
+}
+
+// Helper function to get current organization ID from session
+function getCurrentOrgId(req: Request): number | null {
+  return req.session.currentOrgId || null;
+}
+
 /**
  * Increment the monthly AI usage counter for a company
  * This is used for billing purposes to track usage of document generation API
@@ -382,13 +447,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
 
   // AI Usage tracking endpoint
-  app.get("/api/ai-usage", async (req, res) => {
+  app.get("/api/ai-usage", isOrgUser, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Not authenticated" });
-      }
-
-      const companyId = req.user.companyId;
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
         return res.status(400).json({ message: "Company not found" });
       }
@@ -446,97 +507,72 @@ IMPORTANT: Format the output as HTML with proper formatting:
   // Setup carbon emissions routes
   setupCarbonEmissionsRoutes(app, db);
   
-  // Serve static files from the uploads directory
-  app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+  // Secure file access endpoint - removed unsecured static file serving
+  // Files are now served through /api/documents/view/:id with proper authentication
   
-  // Document view route
-  app.get("/api/documents/view", async (req, res) => {
+  // Secure document view route - ID-based access with organization validation
+  app.get("/api/documents/:id/view", isOrgUser, async (req, res) => {
     try {
-      const filePath = req.query.path as string;
+      const documentId = parseInt(req.params.id);
+      const currentOrgId = getCurrentOrgId(req);
+      
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      
+      // Load document from database and verify organization access
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Verify document belongs to current organization
+      if (document.companyId !== currentOrgId) {
+        return res.status(403).json({ message: "Forbidden: Document access denied" });
+      }
+      
+      // Use the file path from the database, not client input
+      const filePath = document.filePath;
       
       if (!filePath) {
-        return res.status(400).json({ message: "No file path provided" });
+        return res.status(400).json({ message: "Document has no file path" });
       }
       
-      console.log("Requested document path:", filePath);
-      
-      // Security check to prevent directory traversal
+      // Security check - ensure path doesn't contain traversal attempts
       const normalizedPath = path.normalize(filePath);
-      console.log("Normalized path:", normalizedPath);
-      
       if (normalizedPath.includes('..')) {
         console.error("Security violation attempt - directory traversal detected");
-        return res.status(403).json({ message: "Invalid file path - directory traversal attempt" });
+        return res.status(403).json({ message: "Invalid file path" });
       }
       
-      // Try multiple paths to find the file
-      // Starting with the path as provided
-      const pathsToTry = [];
+      // Construct full file path (database should store relative path)
+      const fullPath = path.join(process.cwd(), normalizedPath);
       
-      // First path to try - use the normalized path as is
-      pathsToTry.push(normalizedPath);
-      
-      // Second path - if it doesn't start with uploads/, add it
-      if (!normalizedPath.startsWith('uploads/')) {
-        pathsToTry.push(`uploads/${normalizedPath}`);
+      // Check if file exists
+      if (!fs.existsSync(fullPath)) {
+        console.error(`Document file not found: ${fullPath}`);
+        return res.status(404).json({ message: "Document file not found" });
       }
       
-      // Third path - check specific subdirectories for well-known document types
-      const fileName = path.basename(normalizedPath);
+      // Get file stats and determine content type
+      const stats = fs.statSync(fullPath);
+      const ext = path.extname(fullPath).toLowerCase();
       
-      // If it might be a contract
-      if (normalizedPath.includes('contract') || req.query.type === 'contract') {
-        pathsToTry.push(`uploads/contracts/${fileName}`);
-      }
+      let contentType = 'application/octet-stream';
+      if (ext === '.pdf') contentType = 'application/pdf';
+      else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
+      else if (ext === '.png') contentType = 'image/png';
+      else if (ext === '.txt') contentType = 'text/plain';
+      else if (ext === '.docx') contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       
-      // If it might be a certification
-      if (normalizedPath.includes('certification') || normalizedPath.includes('certificate') || req.query.type === 'certification') {
-        pathsToTry.push(`uploads/certifications/${fileName}`);
-      }
+      // Set response headers
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', stats.size);
+      res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
       
-      // If it might be an insurance document
-      if (normalizedPath.includes('insurance') || req.query.type === 'insurance') {
-        pathsToTry.push(`uploads/insurances/${fileName}`);
-      }
-      
-      // Log paths we're going to try
-      console.log("Trying the following paths to find the file:", pathsToTry);
-      
-      // Try each path in order
-      let finalPath = null;
-      for (const tryPath of pathsToTry) {
-        if (fs.existsSync(tryPath)) {
-          finalPath = tryPath;
-          console.log("Found file at path:", finalPath);
-          break;
-        }
-      }
-      
-      // If no valid path was found
-      if (!finalPath) {
-        console.error("File not found on disk. Tried paths:", pathsToTry);
-        return res.status(404).json({ message: "File not found" });
-      }
-      
-      // Get file stats to verify it's accessible
-      const stats = fs.statSync(finalPath);
-      console.log(`File exists: ${stats.isFile()}, size: ${stats.size} bytes`);
-      
-      if (!stats.isFile()) {
-        console.error("Path exists but is not a file:", finalPath);
-        return res.status(400).json({ message: "Path is not a file" });
-      }
-      
-      // For PDF files, serve them directly
-      if (finalPath.toLowerCase().endsWith('.pdf')) {
-        console.log("Serving PDF file:", finalPath);
-        res.setHeader('Content-Type', 'application/pdf');
-        return res.sendFile(path.resolve(finalPath));
-      }
-      
-      // For other file types, handle appropriately
-      console.log("Serving file:", finalPath);
-      res.sendFile(path.resolve(finalPath));
+      // Stream the file securely
+      const fileStream = fs.createReadStream(fullPath);
+      fileStream.pipe(res);
     } catch (error) {
       console.error("Error viewing document:", error);
       res.status(500).json({ message: "Failed to fetch document" });
@@ -925,10 +961,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Document Routes
-  app.get("/api/documents", isAuthenticated, async (req, res) => {
+  app.get("/api/documents", isOrgUser, async (req, res) => {
     try {
-      // Users can only see documents for their company
-      const documents = await storage.getDocumentsByCompany(req.user.companyId);
+      // Users can only see documents for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const documents = await storage.getDocumentsByCompany(currentOrgId);
       res.json(documents);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch documents" });
@@ -944,8 +984,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(404).json({ message: "Document not found" });
       }
       
-      // Users can only view documents from their company
-      if (document.companyId !== req.user.companyId) {
+      // Users can only view documents from their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (document.companyId !== currentOrgId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
       }
       
@@ -955,12 +996,16 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
   
-  app.post("/api/documents", isUser, async (req, res) => {
+  app.post("/api/documents", isOrgUser, async (req, res) => {
     try {
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
       const documentData = insertDocumentSchema.parse({
         ...req.body,
         uploadedBy: req.user.id,
-        companyId: req.user.companyId
+        companyId: currentOrgId
       });
       
       const document = await storage.createDocument(documentData);
@@ -1060,10 +1105,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Vendor Routes
-  app.get("/api/vendors", isAuthenticated, async (req, res) => {
+  app.get("/api/vendors", isOrgUser, async (req, res) => {
     try {
-      // Users can only see vendors for their company
-      const vendors = await storage.getVendorsByCompany(req.user.companyId);
+      // Users can only see vendors for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const vendors = await storage.getVendorsByCompany(currentOrgId);
       res.json(vendors);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch vendors" });
@@ -1079,8 +1128,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(404).json({ message: "Vendor not found" });
       }
       
-      // Users can only view vendors from their company
-      if (vendor.companyId !== req.user.companyId) {
+      // Users can only view vendors from their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (vendor.companyId !== currentOrgId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to this vendor" });
       }
       
@@ -1090,12 +1140,16 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
   
-  app.post("/api/vendors", isUser, async (req, res) => {
+  app.post("/api/vendors", isOrgUser, async (req, res) => {
     try {
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
       const vendorData = insertVendorSchema.parse({
         ...req.body,
         invitedBy: req.user.id,
-        companyId: req.user.companyId
+        companyId: currentOrgId
       });
       
       const vendor = await storage.createVendor(vendorData);
@@ -3312,8 +3366,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(404).json({ message: "Business document not found" });
       }
       
-      // Users can only view documents from their company
-      if (document.companyId !== req.user.companyId) {
+      // Users can only view documents from their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (document.companyId !== currentOrgId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
       }
       

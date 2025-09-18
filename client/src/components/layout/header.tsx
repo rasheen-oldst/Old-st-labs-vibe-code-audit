@@ -17,6 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
+import OrganizationSwitcher from "@/components/organization-switcher";
 
 // Map paths to titles
 const pageTitles: Record<string, string> = {
@@ -132,6 +133,9 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
         <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
           <Search className="h-5 w-5 text-neutral-500" />
         </Button>
+
+        {/* Organization Switcher */}
+        <OrganizationSwitcher />
 
         {/* Notifications - Shows total alerts from sidebar */}
         <DropdownMenu>
