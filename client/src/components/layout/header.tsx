@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { useAlerts } from "@/hooks/use-alerts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -33,6 +34,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   const [location] = useLocation();
   const [pageTitle, setPageTitle] = useState("Dashboard");
   const { user, logoutMutation } = useAuth();
+  const { currentOrgId } = useOrganizations();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ type: string; title: string; link: string }[]>([]);
@@ -40,12 +42,12 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
   // Use the alerts hook to get total alerts
   const { alertInsurances, alertCertifications, alertContracts, totalAlerts } = useAlerts();
   
-  // Fetch company data with no stale time to ensure we have fresh data after logo updates
+  // Fetch company data for current organization with no stale time to ensure we have fresh data after logo updates
   const { data: companyData, isLoading: isCompanyLoading } = useQuery({
-    queryKey: ["/api/companies", user?.companyId],
+    queryKey: ["/api/companies", currentOrgId],
     queryFn: async () => {
-      if (!user?.companyId) return null;
-      const response = await fetch(`/api/companies/${user.companyId}`);
+      if (!currentOrgId) return null;
+      const response = await fetch(`/api/companies/${currentOrgId}`);
       if (!response.ok) {
         console.error('Failed to fetch company data:', response.statusText);
         return null;
@@ -54,7 +56,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       console.log('Company data fetched:', data);
       return data;
     },
-    enabled: !!user?.companyId,
+    enabled: !!currentOrgId,
     staleTime: 0, // No cache to always fetch fresh data when logo changes
   });
 
@@ -109,7 +111,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
         
         <div className="flex items-center space-x-3">
           <div className="h-12 w-12 flex items-center justify-center">
-            {user?.companyId && companyData?.logo ? (
+            {currentOrgId && companyData?.logo ? (
               <img 
                 src={companyData.logo} 
                 alt={companyData?.name || "Organisation logo"} 
