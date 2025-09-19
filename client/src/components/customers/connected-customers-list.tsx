@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useOrganizations } from "@/hooks/use-organizations";
 import {
   Card,
   CardContent,
@@ -70,24 +71,27 @@ interface CustomerConnection {
 
 export function ConnectedCustomersList() {
   const { toast } = useToast();
+  const { currentOrgId } = useOrganizations();
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
   const [selectedConnection, setSelectedConnection] = useState<CustomerConnection | null>(null);
 
-  // Fetch connections where the user's company is the supplier
+  // Fetch connections where the current organization is the supplier
   const { 
     data: asSupplierConnections = [], 
     isLoading: isLoadingAsSupplier 
   } = useQuery<CustomerConnection[]>({
-    queryKey: ["/api/customer-connections/as-supplier"],
+    queryKey: ["/api/customer-connections/as-supplier", currentOrgId],
+    enabled: !!currentOrgId,
   });
 
-  // Fetch connections where the user's company is the customer
+  // Fetch connections where the current organization is the customer
   const { 
     data: asCustomerConnections = [], 
     isLoading: isLoadingAsCustomer 
   } = useQuery<CustomerConnection[]>({
-    queryKey: ["/api/customer-connections/as-customer"],
+    queryKey: ["/api/customer-connections/as-customer", currentOrgId],
+    enabled: !!currentOrgId,
   });
 
   // Mutation to update connection status (approve/reject)
@@ -97,8 +101,8 @@ export function ConnectedCustomersList() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer", currentOrgId] });
       toast({
         title: "Connection updated",
         description: "The connection has been updated successfully.",
@@ -119,8 +123,8 @@ export function ConnectedCustomersList() {
       await apiRequest("DELETE", `/api/customer-connections/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-supplier", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections/as-customer", currentOrgId] });
       setIsRemoveDialogOpen(false);
       toast({
         title: "Connection removed",
