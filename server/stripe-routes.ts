@@ -1,5 +1,24 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
+
+// Helper function to get current organization ID from session
+function getCurrentOrgId(req: Request): number | null {
+  return req.session.currentOrgId || null;
+}
+
+// Organization-aware authentication middleware
+function isOrgUser(req: Request, res: Response, next: Function) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Not authenticated" });
+  }
+  
+  const currentOrgId = getCurrentOrgId(req);
+  if (!currentOrgId) {
+    return res.status(400).json({ message: "No organization selected" });
+  }
+  
+  next();
+}
 
 export function registerStripeRoutes(app: Express) {
   // Stripe webhook handler for subscription updates
@@ -366,18 +385,14 @@ export function registerStripeRoutes(app: Express) {
   });
 
   // Create Stripe billing portal session
-  app.post("/api/stripe/create-portal-session", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-
+  app.post("/api/stripe/create-portal-session", isOrgUser, async (req, res) => {
     try {
-      const user = req.user;
-      if (!user?.companyId) {
-        return res.status(400).json({ error: "No company associated with user" });
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ error: "No organization selected" });
       }
 
-      const company = await storage.getCompany(user.companyId);
+      const company = await storage.getCompany(currentOrgId);
       if (!company?.stripeCustomerId) {
         return res.status(400).json({ error: "No Stripe customer found" });
       }
@@ -404,18 +419,14 @@ export function registerStripeRoutes(app: Express) {
   });
 
   // Get detailed subscription info
-  app.get("/api/stripe/subscription-details", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-
+  app.get("/api/stripe/subscription-details", isOrgUser, async (req, res) => {
     try {
-      const user = req.user;
-      if (!user?.companyId) {
-        return res.status(400).json({ error: "No company associated with user" });
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ error: "No organization selected" });
       }
 
-      const company = await storage.getCompany(user.companyId);
+      const company = await storage.getCompany(currentOrgId);
       if (!company?.stripeSubscriptionId) {
         return res.json({ hasActiveSubscription: false });
       }
