@@ -4605,10 +4605,14 @@ Do not include version numbers, dates, or author information as I will handle th
   });
   
   // Customer Connection Routes
-  app.get("/api/customer-connections/as-supplier", isAuthenticated, async (req, res) => {
+  app.get("/api/customer-connections/as-supplier", isOrgUser, async (req, res) => {
     try {
-      // Users can only see connections where their company is the supplier
-      const connections = await storage.getCustomerConnectionsBySupplier(req.user.companyId);
+      // Users can only see connections where their current organization is the supplier
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const connections = await storage.getCustomerConnectionsBySupplier(currentOrgId);
       res.json(connections);
     } catch (error) {
       console.error("Error fetching customer connections:", error);
@@ -4616,10 +4620,14 @@ Do not include version numbers, dates, or author information as I will handle th
     }
   });
 
-  app.get("/api/customer-connections/as-customer", isAuthenticated, async (req, res) => {
+  app.get("/api/customer-connections/as-customer", isOrgUser, async (req, res) => {
     try {
-      // Users can only see connections where their company is the customer
-      const connections = await storage.getCustomerConnectionsByCustomer(req.user.companyId);
+      // Users can only see connections where their current organization is the customer
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const connections = await storage.getCustomerConnectionsByCustomer(currentOrgId);
       res.json(connections);
     } catch (error) {
       console.error("Error fetching customer connections:", error);
