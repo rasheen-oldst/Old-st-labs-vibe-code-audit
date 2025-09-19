@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { apiRequest } from "@/lib/queryClient";
 
 export interface ChatMessage {
@@ -15,18 +16,20 @@ export interface ChatMessage {
 
 export function useAiChat() {
   const { toast } = useToast();
+  const { currentOrgId } = useOrganizations();
   const queryClient = useQueryClient();
   const [isTyping, setIsTyping] = useState(false);
   const [currentQuery, setCurrentQuery] = useState("");
 
-  // Fetch chat history
+  // Fetch chat history for current organization
   const { 
     data: chatHistory = [], 
     isLoading: isLoadingHistory,
     error: historyError,
     refetch: refetchHistory
   } = useQuery<ChatMessage[]>({
-    queryKey: ["/api/ai-chat/history"],
+    queryKey: ["/api/ai-chat/history", currentOrgId],
+    enabled: !!currentOrgId,
     staleTime: 1000 * 60 * 5, // 5 minutes
     retry: 1,
     retryDelay: 1000
@@ -97,7 +100,7 @@ export function useAiChat() {
     onSuccess: () => {
       setIsTyping(false);
       setCurrentQuery("");
-      queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history", currentOrgId] });
     },
     onError: (error: Error) => {
       console.error("Chat error:", error);
@@ -185,7 +188,7 @@ export function useAiChat() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history", currentOrgId] });
       toast({
         title: "Message deleted",
         description: "The message has been removed from your history.",

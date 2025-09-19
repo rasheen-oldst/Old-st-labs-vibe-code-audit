@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { apiRequest } from "@/lib/queryClient";
 import { User } from "@shared/schema";
 
@@ -26,14 +27,16 @@ export default function AskSusanPage() {
   const [showNewChat, setShowNewChat] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { currentOrgId } = useOrganizations();
   
   // Get the current user to personalize the greeting
   const { data: currentUser } = useQuery<any>({
-    queryKey: ['/api/user'],
+    queryKey: ['/api/user', currentOrgId],
+    enabled: !!currentOrgId,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
-  // Get AI usage data to check limits
+  // Get AI usage data to check limits for current organization
   const { data: aiUsage } = useQuery<{
     totalUsage: number;
     freeLimit: number;
@@ -41,7 +44,8 @@ export default function AskSusanPage() {
     remaining: number | string;
     isLimitReached: boolean;
   }>({
-    queryKey: ['/api/ai-usage'],
+    queryKey: ['/api/ai-usage', currentOrgId],
+    enabled: !!currentOrgId,
     staleTime: 1000 * 60, // 1 minute
   });
 
