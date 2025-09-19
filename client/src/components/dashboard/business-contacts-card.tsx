@@ -1,13 +1,24 @@
-import React from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Building2, Mail, Phone, User, Copy } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Building2, Mail, Phone, User, Copy, Trash2, AlertTriangle } from "lucide-react";
 import { Company } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface BusinessContactsCardProps {
   className?: string;
@@ -15,8 +26,35 @@ interface BusinessContactsCardProps {
 
 export default function BusinessContactsCard({ className }: BusinessContactsCardProps) {
   const { toast } = useToast();
+  const [organizationToDelete, setOrganizationToDelete] = useState<Company | null>(null);
+  
   const { data: companies, isLoading } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+  });
+
+  // Delete organization mutation
+  const deleteOrganizationMutation = useMutation({
+    mutationFn: async (companyId: number) => {
+      return apiRequest(`/api/companies/${companyId}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Organization deleted",
+        description: `${data.deletedOrganization.name} has been permanently deleted`,
+      });
+      // Refetch the companies list to update the UI
+      queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+      setOrganizationToDelete(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete organization",
+        variant: "destructive",
+      });
+    },
   });
 
   if (isLoading) {
@@ -157,28 +195,39 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
                       )}
                     </TableCell>
                     <TableCell>
-                      {keyContact?.email && (
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => copyEmail(keyContact.email)}
-                            className="h-8 px-2"
-                          >
-                            Copy
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            asChild
-                            className="h-8 px-2"
-                          >
-                            <a href={`mailto:${keyContact.email}`}>
-                              <Mail className="h-3 w-3" />
-                            </a>
-                          </Button>
-                        </div>
-                      )}
+                      <div className="flex gap-2">
+                        {keyContact?.email && (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => copyEmail(keyContact.email)}
+                              className="h-8 px-2"
+                            >
+                              Copy
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="h-8 px-2"
+                            >
+                              <a href={`mailto:${keyContact.email}`}>
+                                <Mail className="h-3 w-3" />
+                              </a>
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOrganizationToDelete(company)}
+                          className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                          data-testid={`button-delete-organization-${company.id}`}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -187,6 +236,68 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
           </Table>
         </div>
       </CardContent>
+
+      {/* Confirmation Modal */}
+      <AlertDialog open={!!organizationToDelete} onOpenChange={() => setOrganizationToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-red-600" />
+              Delete Organization
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              <div className="space-y-3">
+                <p>
+                  Are you sure you want to permanently delete this organization? This action cannot be undone.
+                </p>
+                {organizationToDelete && (
+                  <div className="bg-gray-50 p-3 rounded-md">
+                    <div className="text-sm font-medium text-gray-900">Organization Details:</div>
+                    <div className="text-sm text-gray-700 mt-1">
+                      <div><strong>Name:</strong> {organizationToDelete.name}</div>
+                      <div><strong>Buybill ID:</strong> {organizationToDelete.uniqueId}</div>
+                      {organizationToDelete.organizationType && (
+                        <div><strong>Type:</strong> {organizationToDelete.organizationType}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <div className="bg-red-50 border border-red-200 p-3 rounded-md">
+                  <div className="text-sm text-red-800">
+                    <strong>Warning:</strong> This will permanently remove:
+                  </div>
+                  <ul className="text-xs text-red-700 mt-1 ml-4 list-disc">
+                    <li>All organization data and documents</li>
+                    <li>User associations with this organization</li>
+                    <li>Supply chain relationships</li>
+                    <li>All related contracts, insurances, and certifications</li>
+                  </ul>
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => setOrganizationToDelete(null)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (organizationToDelete) {
+                  deleteOrganizationMutation.mutate(organizationToDelete.id);
+                }
+              }}
+              disabled={deleteOrganizationMutation.isPending}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              data-testid="button-confirm-delete"
+            >
+              {deleteOrganizationMutation.isPending ? "Deleting..." : "Delete Organization"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

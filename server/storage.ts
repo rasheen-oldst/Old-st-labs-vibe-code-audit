@@ -88,6 +88,7 @@ export interface IStorage {
   searchCompanies(query: string): Promise<Company[]>;
   createCompany(company: InsertCompany): Promise<Company>;
   updateCompany(id: number, company: Partial<InsertCompany>): Promise<Company | undefined>;
+  deleteCompany(id: number): Promise<boolean>;
   
   // AI usage methods
   getCurrentMonthAiUsage(companyId: number): Promise<AiChatUsage | undefined>;
@@ -484,6 +485,10 @@ export class MemStorage implements IStorage {
     const updatedCompany = { ...existingCompany, ...companyData };
     this.companies.set(id, updatedCompany);
     return updatedCompany;
+  }
+  
+  async deleteCompany(id: number): Promise<boolean> {
+    return this.companies.delete(id);
   }
   
   // Document methods
@@ -1604,6 +1609,11 @@ export class DatabaseStorage implements IStorage {
       .where(eq(companies.id, id))
       .returning();
     return company || undefined;
+  }
+  
+  async deleteCompany(id: number): Promise<boolean> {
+    const result = await db.delete(companies).where(eq(companies.id, id));
+    return !!result;
   }
   
   // Document methods

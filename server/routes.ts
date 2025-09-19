@@ -1092,6 +1092,53 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.status(500).json({ message: "Failed to update company" });
     }
   });
+
+  // Delete organization (admin only)
+  app.delete("/api/companies/:id", isAdmin, async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.id);
+      
+      if (isNaN(companyId)) {
+        return res.status(400).json({ message: "Invalid company ID" });
+      }
+      
+      // Get the existing company before deletion for logging
+      const existingCompany = await storage.getCompany(companyId);
+      
+      if (!existingCompany) {
+        return res.status(404).json({ message: "Organization not found" });
+      }
+      
+      // Prevent deletion of the current user's primary company
+      if (companyId === req.user.companyId) {
+        return res.status(400).json({ message: "Cannot delete your own primary organization" });
+      }
+      
+      // Delete the organization - cascade deletes will handle related records
+      await storage.deleteCompany(companyId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        details: `Deleted organization: ${existingCompany.name} (ID: ${existingCompany.uniqueId})`,
+        entityType: "company",
+        entityId: companyId
+      });
+      
+      res.json({ 
+        message: "Organization deleted successfully",
+        deletedOrganization: {
+          id: companyId,
+          name: existingCompany.name,
+          uniqueId: existingCompany.uniqueId
+        }
+      });
+    } catch (error) {
+      console.error("Error deleting organization:", error);
+      res.status(500).json({ message: "Failed to delete organization" });
+    }
+  });
   
   // Document Routes
   app.get("/api/documents", isOrgUser, async (req, res) => {
