@@ -922,7 +922,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
           .insert(companies)
           .values({
             ...organizationData,
-            uniqueId: generateUniqueId() // Auto-generate unique ID
+            uniqueId: await generateUniqueId() // Auto-generate unique ID
           })
           .returning();
 
@@ -1020,7 +1020,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Ensure company data has a uniqueId in A0000030 format
       const companyData = insertCompanySchema.parse({
         ...req.body,
-        uniqueId: generateUniqueId() // Always generate a new uniqueId in A0000030 format
+        uniqueId: await generateUniqueId() // Always generate a new uniqueId in A0000030 format
       });
       
       const company = await storage.createCompany(companyData);
@@ -1070,7 +1070,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       
       // If uniqueId is empty or using old format, generate a new one using A0000030 format
       if (!existingCompany.uniqueId || existingCompany.uniqueId.trim() === '' || isOldFormat) {
-        companyData.uniqueId = generateUniqueId();
+        companyData.uniqueId = await generateUniqueId();
       }
       
       const updatedCompany = await storage.updateCompany(companyId, companyData);

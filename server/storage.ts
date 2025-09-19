@@ -31,20 +31,32 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
-// Counter for company ID, starting at 30
-let companyIdCounter = 30;
-
 // Counters for risk IDs
 let qualityRiskCounter = 1;
 let environmentalRiskCounter = 1;
 
 // Utility function to generate unique company ID in format A0000030, A0000031, etc.
-export function generateUniqueId(): string {
-  // Increment counter for each new ID
-  const currentCounter = companyIdCounter++;
+export async function generateUniqueId(): Promise<string> {
+  // Query database to find the highest existing unique_id
+  const result = await db
+    .select({ uniqueId: companies.uniqueId })
+    .from(companies)
+    .where(like(companies.uniqueId, 'A%'))
+    .orderBy(desc(companies.uniqueId))
+    .limit(1);
+  
+  let nextNumber = 30; // Default starting number
+  
+  if (result.length > 0 && result[0].uniqueId) {
+    // Extract the numeric part from the existing ID (e.g., "A0000031" -> 31)
+    const currentNumber = parseInt(result[0].uniqueId.substring(1));
+    if (!isNaN(currentNumber)) {
+      nextNumber = currentNumber + 1;
+    }
+  }
   
   // Format as A followed by 7 digits with leading zeros
-  return `A${String(currentCounter).padStart(7, '0')}`;
+  return `A${String(nextNumber).padStart(7, '0')}`;
 }
 
 // Utility function to generate formatted risk ID in format R-Q-001 or R-E-001
@@ -272,10 +284,10 @@ export class MemStorage implements IStorage {
       checkPeriod: 86400000, // Clear expired sessions every 24h
     });
     
-    // Initialize with a default company
+    // Initialize with a default company (we'll set uniqueId in the constructor after making it async)
     const defaultCompany: Company = {
       id: this.companyCurrentId++,
-      uniqueId: generateUniqueId(),
+      uniqueId: 'A0000030', // Default for demo company
       name: "Demo Company",
       description: "A demo company for Buybill",
       industry: "Technology",
@@ -432,7 +444,7 @@ export class MemStorage implements IStorage {
     if (!insertCompany.uniqueId) {
       insertCompany = {
         ...insertCompany,
-        uniqueId: generateUniqueId()
+        uniqueId: await generateUniqueId()
       };
     }
     
@@ -1578,7 +1590,7 @@ export class DatabaseStorage implements IStorage {
     if (!insertCompany.uniqueId) {
       insertCompany = {
         ...insertCompany,
-        uniqueId: generateUniqueId()
+        uniqueId: await generateUniqueId()
       };
     }
     
