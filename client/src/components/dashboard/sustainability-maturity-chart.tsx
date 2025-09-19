@@ -3,6 +3,7 @@ import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
 import { Company, BusinessDocument, Certification, CarbonEmissions, Risk } from "@shared/schema";
 import { Leaf, TrendingUp, Award, FileText } from "lucide-react";
+import { useOrganizations } from "@/hooks/use-organizations";
 
 interface MaturityScore {
   category: string;
@@ -14,8 +15,11 @@ interface MaturityScore {
 }
 
 export function SustainabilityMaturityChart() {
+  const { currentOrganization } = useOrganizations();
+  
   const { data: company } = useQuery<Company>({
-    queryKey: ["/api/companies", 1],
+    queryKey: ["/api/companies", currentOrganization?.id],
+    enabled: !!currentOrganization?.id,
   });
 
   const { data: businessDocuments } = useQuery<BusinessDocument[]>({

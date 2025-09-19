@@ -1673,10 +1673,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Contract Routes
-  app.get("/api/contracts", isAuthenticated, async (req, res) => {
+  app.get("/api/contracts", isOrgUser, async (req, res) => {
     try {
-      // Users can only see contracts for their company
-      const contracts = await storage.getContractsByCompany(req.user!.companyId!);
+      // Users can only see contracts for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const contracts = await storage.getContractsByCompany(currentOrgId);
       res.json(contracts);
     } catch (error) {
       console.error("Error fetching contracts:", error);
@@ -3531,10 +3535,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
 
   // Business Document Routes
-  app.get("/api/business-documents", isAuthenticated, async (req, res) => {
+  app.get("/api/business-documents", isOrgUser, async (req, res) => {
     try {
-      // Users can only see business documents for their company
-      const documents = await storage.getBusinessDocumentsByCompany(req.user.companyId);
+      // Users can only see business documents for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const documents = await storage.getBusinessDocumentsByCompany(currentOrgId);
       res.json(documents);
     } catch (error) {
       console.error("Error fetching business documents:", error);
@@ -4073,10 +4081,14 @@ Do not include version numbers, dates, or author information as I will handle th
   });
   
   // Company Images Routes
-  app.get("/api/company-images", isAuthenticated, async (req, res) => {
+  app.get("/api/company-images", isOrgUser, async (req, res) => {
     try {
-      // Users can only see images for their company
-      const images = await storage.getCompanyImagesByCompany(req.user!.companyId!);
+      // Users can only see images for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const images = await storage.getCompanyImagesByCompany(currentOrgId);
       res.json(images || []);
     } catch (error) {
       console.error("Error fetching company images:", error);
@@ -4416,10 +4428,14 @@ Do not include version numbers, dates, or author information as I will handle th
   });
   
   // Risk Register Routes
-  app.get("/api/risks", isAuthenticated, async (req, res) => {
+  app.get("/api/risks", isOrgUser, async (req, res) => {
     try {
-      // Users can only see risks for their company
-      const risks = await storage.getRisksByCompany(req.user!.companyId);
+      // Users can only see risks for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const risks = await storage.getRisksByCompany(currentOrgId);
       res.json(risks);
     } catch (error) {
       console.error("Error fetching risks:", error);

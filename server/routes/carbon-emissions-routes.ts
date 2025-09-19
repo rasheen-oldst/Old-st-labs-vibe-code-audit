@@ -5,6 +5,29 @@ import { eq, and, asc, desc } from "drizzle-orm";
 import { PgDatabase } from "drizzle-orm/pg-core";
 import * as schema from "@shared/schema";
 
+// Helper function to get current organization ID from session
+function getCurrentOrgId(req: Request): number | null {
+  return req.session.currentOrgId || null;
+}
+
+// Simple authentication middleware for this module
+function isOrgUser(req: Request, res: Response, next: Function) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  // Check if user has access to current organization
+  const userOrgs = req.session.userOrgs || [];
+  const currentOrgId = req.session.currentOrgId;
+  const currentOrgRole = userOrgs.find(org => org.id === currentOrgId)?.role;
+  
+  if (!currentOrgRole || (currentOrgRole !== 'administrator' && currentOrgRole !== 'user')) {
+    return res.status(403).json({ message: "Forbidden: User access required for this organization" });
+  }
+  
+  return next();
+}
+
 // Month names helper function
 function monthToName(month: number): string {
   const monthNames = [
@@ -88,15 +111,11 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
    * Get all carbon emissions entries for a company
    * GET /api/carbon-emissions
    */
-  app.get("/api/carbon-emissions", async (req: Request, res: Response) => {
+  app.get("/api/carbon-emissions", isOrgUser, async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      
-      const companyId = req.user?.companyId;
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
-        return res.status(400).json({ message: "Company ID not found" });
+        return res.status(400).json({ message: "No organization selected" });
       }
       
       // Optional query parameters for filtering
@@ -133,15 +152,11 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
    * Get a summary of carbon emissions for a company
    * GET /api/carbon-emissions/summary
    */
-  app.get("/api/carbon-emissions/summary", async (req: Request, res: Response) => {
+  app.get("/api/carbon-emissions/summary", isOrgUser, async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      
-      const companyId = req.user?.companyId;
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
-        return res.status(400).json({ message: "Company ID not found" });
+        return res.status(400).json({ message: "No organization selected" });
       }
       
       // Get current year and optional year filter
@@ -210,17 +225,13 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
    * Create a new carbon emissions entry
    * POST /api/carbon-emissions
    */
-  app.post("/api/carbon-emissions", async (req: Request, res: Response) => {
+  app.post("/api/carbon-emissions", isOrgUser, async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      
       // Validate input using the form schema (no companyId required)
       const validatedData = carbonEmissionsFormSchema.parse(req.body);
       
-      // Set companyId from authenticated user
-      const companyId = req.user?.companyId;
+      // Set companyId from current organization
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
         return res.status(400).json({ message: "Company ID not found" });
       }
@@ -288,12 +299,8 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
    * Update an existing carbon emissions entry
    * PUT /api/carbon-emissions/:id
    */
-  app.put("/api/carbon-emissions/:id", async (req: Request, res: Response) => {
+  app.put("/api/carbon-emissions/:id", isOrgUser, async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid ID" });
@@ -302,10 +309,10 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
       // Validate input using zod schema
       const validatedData = insertCarbonEmissionsSchema.parse(req.body);
       
-      // Ensure the user can only update entries for their own company
-      const companyId = req.user?.companyId;
+      // Ensure the user can only update entries for their current organization
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
-        return res.status(400).json({ message: "Company ID not found" });
+        return res.status(400).json({ message: "No organization selected" });
       }
       
       // Get existing entry to check ownership
@@ -365,21 +372,17 @@ export function setupCarbonEmissionsRoutes(app: Express, db: PgDatabase<any>) {
    * Delete a carbon emissions entry
    * DELETE /api/carbon-emissions/:id
    */
-  app.delete("/api/carbon-emissions/:id", async (req: Request, res: Response) => {
+  app.delete("/api/carbon-emissions/:id", isOrgUser, async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid ID" });
       }
       
-      // Ensure the user can only delete entries for their own company
-      const companyId = req.user?.companyId;
+      // Ensure the user can only delete entries for their current organization
+      const companyId = getCurrentOrgId(req);
       if (!companyId) {
-        return res.status(400).json({ message: "Company ID not found" });
+        return res.status(400).json({ message: "No organization selected" });
       }
       
       // Get existing entry to check ownership
