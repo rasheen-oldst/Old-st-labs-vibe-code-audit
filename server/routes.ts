@@ -1258,10 +1258,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Insurance Routes
-  app.get("/api/insurances", isAuthenticated, async (req, res) => {
+  app.get("/api/insurances", isOrgUser, async (req, res) => {
     try {
-      // Users can only see insurances for their company
-      const insurances = await storage.getInsurancesByCompany(req.user.companyId);
+      // Users can only see insurances for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const insurances = await storage.getInsurancesByCompany(currentOrgId);
       res.json(insurances);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch insurances" });
@@ -1436,10 +1440,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Certification Routes
-  app.get("/api/certifications", isAuthenticated, async (req, res) => {
+  app.get("/api/certifications", isOrgUser, async (req, res) => {
     try {
-      // Users can only see certifications for their company
-      const certifications = await storage.getCertificationsByCompany(req.user.companyId);
+      // Users can only see certifications for their current organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      const certifications = await storage.getCertificationsByCompany(currentOrgId);
       res.json(certifications);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch certifications" });

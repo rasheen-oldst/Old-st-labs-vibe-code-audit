@@ -47,8 +47,28 @@ export function useOrganizations() {
     onSuccess: () => {
       // Invalidate all queries when organization changes
       queryClient.invalidateQueries();
-      // Refresh the page to ensure all components reload with new org context
-      window.location.reload();
+      
+      // Force immediate refetch of session data
+      queryClient.invalidateQueries({ queryKey: ["/api/session/org"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me/orgs"] });
+      
+      // Invalidate all dashboard-related queries that depend on organization
+      queryClient.invalidateQueries({ queryKey: ["/api/certifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/insurances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/contracts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/risks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/carbon-emissions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customer-connections"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/company-images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-usage"] });
+      
+      // Remove the page reload - let React Query handle the data refresh
     },
     onError: (error) => {
       console.error("Failed to switch organization:", error);
