@@ -197,9 +197,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     },
     onSuccess: () => {
-      // Cancel all in-flight queries and mutations to prevent post-logout API calls
+      // Cancel all in-flight queries to prevent post-logout API calls
       queryClient.cancelQueries();
-      queryClient.cancelMutations();
       
       // Clear user data and reset relevant queries
       queryClient.setQueryData(["/api/user"], null);

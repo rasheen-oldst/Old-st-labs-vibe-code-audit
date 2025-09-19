@@ -21,22 +21,27 @@ export function SuggestedActionsCard() {
 
   const { data: insurances } = useQuery<Insurance[]>({
     queryKey: ["/api/insurances"],
+    enabled: !!user,
   });
 
   const { data: certifications } = useQuery<Certification[]>({
     queryKey: ["/api/certifications"],
+    enabled: !!user,
   });
 
   const { data: contracts } = useQuery<Contract[]>({
     queryKey: ["/api/contracts"],
+    enabled: !!user,
   });
 
   const { data: businessDocuments } = useQuery<BusinessDocument[]>({
     queryKey: ["/api/business-documents"],
+    enabled: !!user,
   });
 
   const { data: aiUsage } = useQuery({
     queryKey: ["/api/ai-usage"],
+    enabled: !!user,
   });
 
   // Get AI suggestion mutation
@@ -77,12 +82,18 @@ export function SuggestedActionsCard() {
 
   // Auto-generate first suggestion when component loads
   useEffect(() => {
+    // Don't do anything if user is not authenticated
+    if (!user) return;
+    
     if (user && company && !hasUsedFreeSuggestion && !currentSuggestion && !generateSuggestionMutation.isPending) {
       generateSuggestionMutation.mutate();
     }
   }, [user, company, hasUsedFreeSuggestion, currentSuggestion, generateSuggestionMutation.isPending]);
 
   const handleNewSuggestion = () => {
+    // Don't generate suggestions if user is not authenticated
+    if (!user) return;
+    
     generateSuggestionMutation.mutate();
   };
 
