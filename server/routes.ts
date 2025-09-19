@@ -42,14 +42,17 @@ import {
   insertCompanyImageSchema,
   insertCustomerConnectionSchema,
   insertRiskSchema,
+  insertUserOrganizationSchema,
   User,
   BusinessDocument,
   CompanyImage,
   CustomerConnection,
   ContractAnalysis,
   Risk,
+  UserOrganization,
   users,
-  userOrganizations
+  userOrganizations,
+  companies
 } from "@shared/schema";
 
 /**
@@ -865,6 +868,113 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.json(company);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch company" });
+    }
+  });
+
+  // Get user's organizations
+  app.get("/api/me/orgs", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+
+      // Use optimized single-query join instead of N+1 queries
+      const userOrgsWithCompanies = await db
+        .select({
+          id: companies.id,
+          name: companies.name,
+          uniqueId: companies.uniqueId,
+          role: userOrganizations.role
+        })
+        .from(userOrganizations)
+        .innerJoin(companies, eq(userOrganizations.companyId, companies.id))
+        .where(eq(userOrganizations.userId, userId));
+
+      res.json(userOrgsWithCompanies);
+    } catch (error) {
+      console.error("Error fetching user organizations:", error);
+      res.status(500).json({ message: "Failed to fetch organizations" });
+    }
+  });
+
+  // Create new organization
+  app.post("/api/organizations", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+
+      // Validate organization data
+      const organizationData = insertCompanySchema.pick({
+        name: true,
+        organizationType: true,
+        description: true,
+        industry: true,
+        website: true
+      }).parse(req.body);
+
+      // Wrap in transaction for data consistency
+      const result = await db.transaction(async (tx) => {
+        // Create the organization
+        const [organization] = await tx
+          .insert(companies)
+          .values({
+            ...organizationData,
+            uniqueId: generateUniqueId() // Auto-generate unique ID
+          })
+          .returning();
+
+        // Create user-organization relationship with admin role
+        const [userOrg] = await tx
+          .insert(userOrganizations)
+          .values({
+            userId: userId,
+            companyId: organization.id,
+            role: "administrator"
+          })
+          .returning();
+
+        // Log activity
+        await storage.createActivity({
+          userId: userId,
+          action: "created",
+          entity: "organization",
+          entityId: organization.id.toString(),
+          details: `Created new organization: ${organization.name}`,
+          companyId: organization.id
+        });
+
+        return { organization, userOrg };
+      });
+
+      // Update session for immediate org-scoped access
+      if (!req.session.userOrgs) {
+        req.session.userOrgs = [];
+      }
+      req.session.userOrgs.push({
+        id: result.organization.id,
+        name: result.organization.name,
+        role: "administrator"
+      });
+      req.session.currentOrgId = result.organization.id;
+
+      res.status(201).json({
+        id: result.organization.id,
+        name: result.organization.name,
+        uniqueId: result.organization.uniqueId,
+        role: "administrator"
+      });
+    } catch (error) {
+      console.error("Error creating organization:", error);
+      
+      // Handle unique constraint violations
+      if (error instanceof Error && error.message.includes('unique')) {
+        return res.status(409).json({ message: "Organization with this name already exists" });
+      }
+      
+      res.status(500).json({ message: "Failed to create organization" });
     }
   });
 

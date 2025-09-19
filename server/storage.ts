@@ -13,7 +13,8 @@ import {
   companyImages, type CompanyImage, type InsertCompanyImage,
   customerConnections, type CustomerConnection, type InsertCustomerConnection,
   aiChatUsage, type AiChatUsage, type InsertAiChatUsage,
-  risks, type Risk, type InsertRisk
+  risks, type Risk, type InsertRisk,
+  userOrganizations, type UserOrganization, type InsertUserOrganization
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull, is, not, lt, gt, like, lte } from "drizzle-orm";
@@ -192,6 +193,11 @@ export interface IStorage {
   getAiUsage(companyId: number, year: number, month: number): Promise<AiChatUsage | undefined>;
   createOrUpdateAiUsage(usage: InsertAiChatUsage): Promise<AiChatUsage>;
   
+  // User-Organization relationship methods
+  getUserOrganizations(userId: number): Promise<UserOrganization[]>;
+  createUserOrganization(userOrg: InsertUserOrganization): Promise<UserOrganization>;
+  deleteUserOrganization(userId: number, companyId: number): Promise<boolean>;
+  
   // Session store
   sessionStore: any; // Using any for session store type
 }
@@ -210,6 +216,7 @@ export class MemStorage implements IStorage {
   private businessDocuments: Map<number, BusinessDocument>;
   private companyImages: Map<number, CompanyImage>;
   private customerConnections: Map<number, CustomerConnection>;
+  private userOrganizations: Map<number, UserOrganization>;
   
   sessionStore: any; // Using any for session store type
   
@@ -226,6 +233,7 @@ export class MemStorage implements IStorage {
   businessDocumentCurrentId: number;
   companyImageCurrentId: number;
   customerConnectionCurrentId: number;
+  userOrganizationCurrentId: number;
   businessDocTypeCounts: Map<string, number>; // For generating doc IDs like POL-001
   
   constructor() {
@@ -242,6 +250,7 @@ export class MemStorage implements IStorage {
     this.businessDocuments = new Map();
     this.companyImages = new Map();
     this.customerConnections = new Map();
+    this.userOrganizations = new Map();
     this.businessDocTypeCounts = new Map();
     
     this.userCurrentId = 1;
@@ -257,6 +266,7 @@ export class MemStorage implements IStorage {
     this.businessDocumentCurrentId = 1;
     this.companyImageCurrentId = 1;
     this.customerConnectionCurrentId = 1;
+    this.userOrganizationCurrentId = 1;
     
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000, // Clear expired sessions every 24h
@@ -1414,6 +1424,38 @@ export class MemStorage implements IStorage {
     return Array.from(loginsByMonth.entries())
       .map(([month, count]) => ({ month, count }))
       .sort((a, b) => a.month.localeCompare(b.month));
+  }
+
+  // User-Organization relationship methods
+  async getUserOrganizations(userId: number): Promise<UserOrganization[]> {
+    return Array.from(this.userOrganizations.values())
+      .filter(userOrg => userOrg.userId === userId);
+  }
+
+  async createUserOrganization(userOrg: InsertUserOrganization): Promise<UserOrganization> {
+    const id = this.userOrganizationCurrentId++;
+    const newUserOrg: UserOrganization = {
+      id,
+      userId: userOrg.userId,
+      companyId: userOrg.companyId,
+      role: userOrg.role,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    this.userOrganizations.set(id, newUserOrg);
+    return newUserOrg;
+  }
+
+  async deleteUserOrganization(userId: number, companyId: number): Promise<boolean> {
+    const userOrgToDelete = Array.from(this.userOrganizations.entries())
+      .find(([_, userOrg]) => userOrg.userId === userId && userOrg.companyId === companyId);
+    
+    if (userOrgToDelete) {
+      return this.userOrganizations.delete(userOrgToDelete[0]);
+    }
+    
+    return false;
   }
 }
 
@@ -2971,6 +3013,35 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // User-Organization relationship methods
+  async getUserOrganizations(userId: number): Promise<UserOrganization[]> {
+    const result = await db
+      .select()
+      .from(userOrganizations)
+      .where(eq(userOrganizations.userId, userId));
+    return result;
+  }
+
+  async createUserOrganization(userOrg: InsertUserOrganization): Promise<UserOrganization> {
+    const [created] = await db
+      .insert(userOrganizations)
+      .values(userOrg)
+      .returning();
+    return created;
+  }
+
+  async deleteUserOrganization(userId: number, companyId: number): Promise<boolean> {
+    const result = await db
+      .delete(userOrganizations)
+      .where(and(
+        eq(userOrganizations.userId, userId),
+        eq(userOrganizations.companyId, companyId)
+      ))
+      .returning({ deletedId: userOrganizations.id });
+    
+    return result.length > 0;
   }
 }
 
