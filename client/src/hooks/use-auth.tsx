@@ -197,7 +197,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     },
     onSuccess: () => {
+      // Cancel all in-flight queries and mutations to prevent post-logout API calls
+      queryClient.cancelQueries();
+      queryClient.cancelMutations();
+      
+      // Clear user data and reset relevant queries
       queryClient.setQueryData(["/api/user"], null);
+      queryClient.clear(); // Clear all cached data
+      
       toast({
         title: "Logged out",
         description: "You have been successfully logged out.",

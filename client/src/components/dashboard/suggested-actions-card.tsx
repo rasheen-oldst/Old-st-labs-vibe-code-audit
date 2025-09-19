@@ -58,7 +58,12 @@ export function SuggestedActionsCard() {
         queryKey: ["/api/ai-usage"]
       });
     },
-    onError: (error: Error) => {
+    onError: (error: any) => {
+      // Don't show error toast for 401 (unauthorized) errors as these are expected after logout
+      if (error.message?.includes('401') || error.message?.includes('Unauthorized')) {
+        return;
+      }
+      
       toast({
         title: "Suggestion Generation Failed",
         description: error.message,
@@ -72,10 +77,10 @@ export function SuggestedActionsCard() {
 
   // Auto-generate first suggestion when component loads
   useEffect(() => {
-    if (company && !hasUsedFreeSuggestion && !currentSuggestion && !generateSuggestionMutation.isPending) {
+    if (user && company && !hasUsedFreeSuggestion && !currentSuggestion && !generateSuggestionMutation.isPending) {
       generateSuggestionMutation.mutate();
     }
-  }, [company, hasUsedFreeSuggestion, currentSuggestion, generateSuggestionMutation.isPending]);
+  }, [user, company, hasUsedFreeSuggestion, currentSuggestion, generateSuggestionMutation.isPending]);
 
   const handleNewSuggestion = () => {
     generateSuggestionMutation.mutate();
