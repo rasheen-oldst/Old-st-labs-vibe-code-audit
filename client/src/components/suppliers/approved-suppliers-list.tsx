@@ -9,6 +9,7 @@ import { Info, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 
 interface SupplierComplianceData {
   id: number;
@@ -25,11 +26,13 @@ interface SupplierComplianceData {
 
 export default function ApprovedSuppliersList() {
   const { user } = useAuth();
+  const { currentOrgId } = useOrganizations();
   const [supplierComplianceData, setSupplierComplianceData] = useState<SupplierComplianceData[]>([]);
   
-  // Fetch customer connections where we are the customer
+  // Fetch customer connections where we are the customer for current organization
   const { data: customerConnections = [], isLoading: connectionsLoading } = useQuery<any[]>({
-    queryKey: ["/api/customer-connections/as-customer"],
+    queryKey: ["/api/customer-connections/as-customer", currentOrgId],
+    enabled: !!currentOrgId,
   });
 
   // Calculate days until expiry
@@ -61,14 +64,14 @@ export default function ApprovedSuppliersList() {
 
   // Fetch compliance data for all connected suppliers
   useEffect(() => {
-    if (connectionsLoading || !user?.companyId) return;
+    if (connectionsLoading || !currentOrgId) return;
     
     // Filter for approved connections where we are the customer (our suppliers)
     // FIXED: Ensure we only show suppliers in the approved suppliers list (not customers)
     // So here we filter for connections where we are the customerCompanyId
     const approvedConnections = customerConnections?.filter(connection => 
       connection.status === "approved" &&
-      connection.customerCompanyId === user.companyId
+      connection.customerCompanyId === currentOrgId
     ) || [];
     
     console.log(`Found ${approvedConnections.length} approved supplier connections`);
@@ -204,7 +207,7 @@ export default function ApprovedSuppliersList() {
     };
     
     fetchComplianceData();
-  }, [customerConnections, connectionsLoading, user?.companyId]);
+  }, [customerConnections, connectionsLoading, currentOrgId]);
 
   // Render compliance status indicator
   const renderStatusIndicator = (status: 'green' | 'amber' | 'red' | 'grey', tooltip: string) => {
@@ -231,7 +234,7 @@ export default function ApprovedSuppliersList() {
     );
   };
 
-  const isLoading = connectionsLoading || !user?.companyId;
+  const isLoading = connectionsLoading || !currentOrgId;
 
   return (
     <Card className="mt-6">
