@@ -940,7 +940,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
         await storage.createActivity({
           userId: userId,
           action: "created",
-          entity: "organization",
+          entityType: "company",
           entityId: organization.id.toString(),
           details: `Created new organization: ${organization.name}`,
           companyId: organization.id
