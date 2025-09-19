@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Building2, Mail, Phone, User, Copy, Trash2, AlertTriangle } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Company } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -27,6 +28,7 @@ interface BusinessContactsCardProps {
 export default function BusinessContactsCard({ className }: BusinessContactsCardProps) {
   const { toast } = useToast();
   const [organizationToDelete, setOrganizationToDelete] = useState<Company | null>(null);
+  const [verificationText, setVerificationText] = useState("");
   
   const { data: companies, isLoading } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
@@ -35,9 +37,8 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
   // Delete organization mutation
   const deleteOrganizationMutation = useMutation({
     mutationFn: async (companyId: number) => {
-      return apiRequest(`/api/companies/${companyId}`, {
-        method: "DELETE",
-      });
+      const response = await apiRequest("DELETE", `/api/companies/${companyId}`);
+      return response.json();
     },
     onSuccess: (data) => {
       toast({
@@ -47,6 +48,7 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
       // Refetch the companies list to update the UI
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       setOrganizationToDelete(null);
+      setVerificationText("");
     },
     onError: (error: any) => {
       toast({
@@ -238,7 +240,15 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
       </CardContent>
 
       {/* Confirmation Modal */}
-      <AlertDialog open={!!organizationToDelete} onOpenChange={() => setOrganizationToDelete(null)}>
+      <AlertDialog 
+        open={!!organizationToDelete} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setOrganizationToDelete(null);
+            setVerificationText("");
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
@@ -247,9 +257,9 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
             </AlertDialogTitle>
             <AlertDialogDescription className="text-left">
               <div className="space-y-3">
-                <p>
+                <div>
                   Are you sure you want to permanently delete this organization? This action cannot be undone.
-                </p>
+                </div>
                 {organizationToDelete && (
                   <div className="bg-gray-50 p-3 rounded-md">
                     <div className="text-sm font-medium text-gray-900">Organization Details:</div>
@@ -266,19 +276,45 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
                   <div className="text-sm text-red-800">
                     <strong>Warning:</strong> This will permanently remove:
                   </div>
-                  <ul className="text-xs text-red-700 mt-1 ml-4 list-disc">
-                    <li>All organization data and documents</li>
-                    <li>User associations with this organization</li>
-                    <li>Supply chain relationships</li>
-                    <li>All related contracts, insurances, and certifications</li>
-                  </ul>
+                  <div className="text-xs text-red-700 mt-1 ml-4">
+                    <div>• All organization data and documents</div>
+                    <div>• User associations with this organization</div>
+                    <div>• Supply chain relationships</div>
+                    <div>• All related contracts, insurances, and certifications</div>
+                  </div>
+                </div>
+                
+                {/* Verification Step */}
+                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-md">
+                  <div className="text-sm text-yellow-800 font-medium mb-2">
+                    Verification Required
+                  </div>
+                  <div className="text-sm text-yellow-700 mb-3">
+                    To confirm deletion, please type the organization name exactly as shown above:
+                  </div>
+                  <Input
+                    type="text"
+                    placeholder={organizationToDelete?.name || "Organization name"}
+                    value={verificationText}
+                    onChange={(e) => setVerificationText(e.target.value)}
+                    className="w-full"
+                    data-testid="input-verify-organization-name"
+                  />
+                  {verificationText && verificationText !== organizationToDelete?.name && (
+                    <div className="text-xs text-red-600 mt-1">
+                      Name doesn't match. Please type exactly: {organizationToDelete?.name}
+                    </div>
+                  )}
                 </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel 
-              onClick={() => setOrganizationToDelete(null)}
+              onClick={() => {
+                setOrganizationToDelete(null);
+                setVerificationText("");
+              }}
               data-testid="button-cancel-delete"
             >
               Cancel
@@ -289,8 +325,11 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
                   deleteOrganizationMutation.mutate(organizationToDelete.id);
                 }
               }}
-              disabled={deleteOrganizationMutation.isPending}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              disabled={
+                deleteOrganizationMutation.isPending || 
+                verificationText !== organizationToDelete?.name
+              }
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="button-confirm-delete"
             >
               {deleteOrganizationMutation.isPending ? "Deleting..." : "Delete Organization"}

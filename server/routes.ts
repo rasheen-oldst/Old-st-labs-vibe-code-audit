@@ -1096,6 +1096,33 @@ IMPORTANT: Format the output as HTML with proper formatting:
   // Delete organization (admin only)
   app.delete("/api/companies/:id", isAdmin, async (req, res) => {
     try {
+      // CSRF Protection - validate Origin/Referer against host
+      const origin = req.get('Origin');
+      const referer = req.get('Referer');
+      const host = req.get('Host');
+      
+      let isValidRequest = false;
+      
+      if (origin) {
+        try {
+          const originUrl = new URL(origin);
+          isValidRequest = originUrl.host === host;
+        } catch (e) {
+          // Invalid origin URL
+        }
+      } else if (referer) {
+        try {
+          const refererUrl = new URL(referer);
+          isValidRequest = refererUrl.host === host;
+        } catch (e) {
+          // Invalid referer URL
+        }
+      }
+      
+      if (!isValidRequest) {
+        return res.status(403).json({ message: "CSRF protection: Invalid origin" });
+      }
+      
       const companyId = parseInt(req.params.id);
       
       if (isNaN(companyId)) {
@@ -1109,22 +1136,37 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(404).json({ message: "Organization not found" });
       }
       
-      // Prevent deletion of the current user's primary company
-      if (companyId === req.user.companyId) {
+      // Prevent deletion of the user's primary company
+      if (companyId === req.user!.companyId) {
         return res.status(400).json({ message: "Cannot delete your own primary organization" });
       }
       
-      // Delete the organization - cascade deletes will handle related records
-      await storage.deleteCompany(companyId);
+      // Prevent deletion of currently selected organization
+      const currentOrgId = getCurrentOrgId(req);
+      if (companyId === currentOrgId) {
+        return res.status(400).json({ message: "Cannot delete the currently selected organization" });
+      }
       
-      // Log activity
-      await storage.createActivity({
-        userId: req.user.id,
-        action: "deleted",
-        details: `Deleted organization: ${existingCompany.name} (ID: ${existingCompany.uniqueId})`,
-        entityType: "company",
-        entityId: companyId
-      });
+      // Delete the organization - database cascade deletes will handle related records
+      const deleted = await storage.deleteCompany(companyId);
+      
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete organization from database" });
+      }
+      
+      // Log activity (non-fatal - don't fail the request if logging fails)
+      try {
+        await storage.createActivity({
+          userId: req.user!.id,
+          action: "deleted",
+          details: `Deleted organization: ${existingCompany.name} (ID: ${existingCompany.uniqueId})`,
+          entityType: "company",
+          entityId: companyId
+        });
+      } catch (activityError) {
+        console.error("Failed to log activity for organization deletion:", activityError);
+        // Don't fail the request - deletion was successful
+      }
       
       res.json({ 
         message: "Organization deleted successfully",
