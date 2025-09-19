@@ -484,12 +484,12 @@ export default function AskSusanPage() {
                 placeholder={aiUsage?.isLimitReached ? "Upgrade to Boost to continue using AI features" : "How can I help with your business operations today?"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                disabled={isSending || aiUsage?.isLimitReached}
+                disabled={isSending || aiUsage?.isLimitReached || !currentOrgId}
                 className="flex-1"
               />
               <Button 
                 type="submit" 
-                disabled={isSending || !query.trim() || aiUsage?.isLimitReached}
+                disabled={isSending || !query.trim() || aiUsage?.isLimitReached || !currentOrgId}
               >
                 {isSending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

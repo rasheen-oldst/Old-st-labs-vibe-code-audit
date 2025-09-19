@@ -4,6 +4,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 
@@ -118,6 +119,7 @@ type NotificationPreferencesFormValues = z.infer<typeof notificationPreferencesS
 
 export default function Settings() {
   const { user } = useAuth();
+  const { currentOrgId, userOrganizations } = useOrganizations();
   const { toast } = useToast();
   const [location, navigate] = useLocation();
   const [addUserOpen, setAddUserOpen] = useState(false);
@@ -126,8 +128,11 @@ export default function Settings() {
   const [setupLinkModalOpen, setSetupLinkModalOpen] = useState(false);
   const [setupLink, setSetupLink] = useState<string>("");
   
-  // Check if user can manage other users (must be admin)
-  const canManageUsers = user?.role === "administrator";
+  // Get the user's role in the current organization
+  const currentOrgRole = userOrganizations.find(org => org.id === currentOrgId)?.role;
+  
+  // Check if user can manage other users (must be admin in current org)
+  const canManageUsers = currentOrgRole === "administrator";
   
   // Get tab from URL params or set default
   const urlParams = new URLSearchParams(location.split('?')[1] || '');
@@ -149,9 +154,10 @@ export default function Settings() {
     }
   }, [location, activeTab]);
 
-  // Fetch users for the current company
+  // Fetch users for the current organization
   const { data: users, isLoading, refetch: refetchUsers } = useQuery<User[]>({
-    queryKey: ["/api/users"],
+    queryKey: ["/api/users", currentOrgId],
+    enabled: !!currentOrgId,
     queryFn: async () => {
       const res = await fetch("/api/users");
       if (!res.ok) throw new Error("Failed to fetch users");
@@ -210,8 +216,8 @@ export default function Settings() {
     },
     onSuccess: async (data) => {
       // Force complete cache refresh
-      queryClient.removeQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.removeQueries({ queryKey: ["/api/users", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", currentOrgId] });
       
       // Explicitly refetch the users data
       await refetchUsers();
@@ -251,9 +257,9 @@ export default function Settings() {
     mutationFn: async (data: UpdateUserFormValues) => {
       if (!selectedUser) return null;
       
-      // If the current user is not an admin, remove the role field to prevent unauthorized changes
+      // If the current user is not an admin in this org, remove the role field to prevent unauthorized changes
       const updateData = {...data};
-      if (user?.role !== "administrator") {
+      if (currentOrgRole !== "administrator") {
         // Use object destructuring to create a new object without the role property
         const { role, ...filteredData } = updateData;
         const res = await apiRequest("PATCH", `/api/users/${selectedUser.id}`, filteredData);
@@ -265,8 +271,8 @@ export default function Settings() {
     },
     onSuccess: async (updatedUser) => {
       // Force complete cache refresh
-      queryClient.removeQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.removeQueries({ queryKey: ["/api/users", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", currentOrgId] });
       
       // If current user updated their own profile, refresh user data
       if (user?.id === selectedUser?.id) {
@@ -300,8 +306,8 @@ export default function Settings() {
     },
     onSuccess: async () => {
       // Force complete cache refresh with multiple methods
-      queryClient.removeQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.removeQueries({ queryKey: ["/api/users", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", currentOrgId] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       
       // Explicitly refetch the users data
@@ -330,7 +336,7 @@ export default function Settings() {
   const onUpdateUserSubmit = (data: UpdateUserFormValues) => {
     if (!selectedUser) return;
     
-    // Check if this would remove the last administrator
+    // Check if this would remove the last administrator in this organization
     if (
       selectedUser.role === "administrator" && 
       data.role !== "administrator" && 
@@ -406,16 +412,16 @@ export default function Settings() {
     const [isLoadingPortal, setIsLoadingPortal] = useState(false);
     const { toast } = useToast();
     
-    // Fetch subscription status
+    // Fetch subscription status for current organization
     const { data: subscriptionData, isLoading: isLoadingSubscription } = useQuery({
-      queryKey: ["/api/stripe/subscription-details"],
-      enabled: !!user,
+      queryKey: ["/api/stripe/subscription-details", currentOrgId],
+      enabled: !!user && !!currentOrgId,
     });
 
-    // Fetch AI usage data
+    // Fetch AI usage data for current organization
     const { data: aiUsage } = useQuery({
-      queryKey: ["/api/ai-usage"],
-      enabled: !!user,
+      queryKey: ["/api/ai-usage", currentOrgId],
+      enabled: !!user && !!currentOrgId,
     });
 
     const handleOpenPortal = async () => {
@@ -689,10 +695,10 @@ export default function Settings() {
     const { toast } = useToast();
     const [isUpdating, setIsUpdating] = useState(false);
     
-    // Fetch current notification preferences
+    // Fetch current notification preferences for organization
     const { data: notificationPrefs, isLoading: isLoadingPrefs } = useQuery({
-      queryKey: ["/api/notification-preferences"],
-      enabled: !!user,
+      queryKey: ["/api/notification-preferences", currentOrgId],
+      enabled: !!user && !!currentOrgId,
     });
     
     // Form for notification preferences
@@ -730,7 +736,7 @@ export default function Settings() {
           title: "Notification preferences updated",
           description: "Your email notification settings have been saved successfully",
         });
-        queryClient.invalidateQueries({ queryKey: ["/api/notification-preferences"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/notification-preferences", currentOrgId] });
       },
       onError: (error: Error) => {
         toast({
@@ -1364,8 +1370,8 @@ export default function Settings() {
                   </FormItem>
                 )}
               />
-              {/* Only show role field for administrators */}
-              {user?.role === "administrator" && (
+              {/* Only show role field for administrators in current org */}
+              {currentOrgRole === "administrator" && (
                 <>
                   <FormField
                     control={updateUserForm.control}

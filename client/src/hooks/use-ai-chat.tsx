@@ -101,6 +101,7 @@ export function useAiChat() {
       setIsTyping(false);
       setCurrentQuery("");
       queryClient.invalidateQueries({ queryKey: ["/api/ai-chat/history", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-usage", currentOrgId] });
     },
     onError: (error: Error) => {
       console.error("Chat error:", error);
