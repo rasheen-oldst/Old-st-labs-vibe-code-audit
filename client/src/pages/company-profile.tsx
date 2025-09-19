@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { z } from "zod";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertCompanySchema, Company, directorSchema, type Director } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -106,13 +107,13 @@ type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
 export default function CompanyProfile() {
   const { user } = useAuth();
+  const { currentOrgId, currentOrganization } = useOrganizations();
   const { toast } = useToast();
   
   // Fetch company details
-  const companyQuery = `/api/companies/${user?.companyId}`;
   const { data: company, isLoading, refetch } = useQuery<Company>({
-    queryKey: [companyQuery],
-    enabled: !!user?.companyId,
+    queryKey: ['/api/companies', currentOrgId],
+    enabled: !!currentOrgId,
     staleTime: 0, // Always treat data as stale to ensure fresh data
   });
   
@@ -122,11 +123,11 @@ export default function CompanyProfile() {
   // Mutation to update company if uniqueId is missing
   const updateCompanyIdMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, { name: company?.name });
+      const res = await apiRequest("PUT", `/api/companies/${currentOrgId}`, { name: company?.name });
       return await res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [companyQuery] });
+      queryClient.invalidateQueries({ queryKey: ['/api/companies', currentOrgId] });
       refetch();
       toast({
         title: "Organisation ID Updated",
@@ -204,7 +205,7 @@ export default function CompanyProfile() {
   const [copied, setCopied] = useState<boolean>(false);
   
   // Check if user has permission to edit
-  const canEdit = user?.role === "administrator" || user?.role === "user";
+  const canEdit = currentOrganization?.role === "administrator" || currentOrganization?.role === "user";
   
   // Function to fetch SIC codes from Companies House
   const fetchSicCodesFromCompaniesHouse = useCallback(async (showMessages = true) => {
@@ -418,12 +419,12 @@ export default function CompanyProfile() {
       // Remove the file object and uniqueId before sending to API
       const { logoFile, uniqueId, ...dataToSend } = data;
       
-      const res = await apiRequest("PUT", `/api/companies/${user?.companyId}`, dataToSend);
+      const res = await apiRequest("PUT", `/api/companies/${currentOrgId}`, dataToSend);
       return await res.json();
     },
     onSuccess: (updatedData) => {
       // Invalidate all company queries to refresh the logo in the header
-      queryClient.invalidateQueries({ queryKey: [companyQuery] });
+      queryClient.invalidateQueries({ queryKey: ['/api/companies', currentOrgId] });
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       
       // Explicitly refetch to ensure we have the latest data
