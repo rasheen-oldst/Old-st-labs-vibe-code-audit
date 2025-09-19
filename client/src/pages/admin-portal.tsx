@@ -87,6 +87,16 @@ export default function AdminPortal() {
     staleTime: 60 * 1000, // 1 minute
   });
 
+  // Get organization count
+  const {
+    data: organizationCountData,
+    isLoading: organizationCountLoading,
+    error: organizationCountError
+  } = useQuery<{ totalOrganizations: number }>({
+    queryKey: ['/api/admin/organizations/count'],
+    staleTime: 60 * 1000, // 1 minute
+  });
+
   useEffect(() => {
     if (userError) {
       toast({
@@ -96,14 +106,14 @@ export default function AdminPortal() {
       });
     }
     
-    if (userMonthlyError || companyMonthlyError || loginMonthlyError) {
+    if (userMonthlyError || companyMonthlyError || loginMonthlyError || organizationCountError) {
       toast({
         title: 'Error fetching statistics',
         description: 'There was a problem fetching analytics data.',
         variant: 'destructive',
       });
     }
-  }, [userError, userMonthlyError, companyMonthlyError, loginMonthlyError, toast]);
+  }, [userError, userMonthlyError, companyMonthlyError, loginMonthlyError, organizationCountError, toast]);
 
   return (
     <div className="space-y-6 p-6">
@@ -137,11 +147,11 @@ export default function AdminPortal() {
             <CardDescription>Active companies</CardDescription>
           </CardHeader>
           <CardContent>
-            {userLoading ? (
+            {organizationCountLoading ? (
               <Skeleton className="h-12 w-24" />
             ) : (
               <div className="text-3xl font-bold">
-                {userData ? new Set(userData.map(u => u.companyId).filter(Boolean)).size : 0}
+                {organizationCountData?.totalOrganizations || 0}
               </div>
             )}
           </CardContent>

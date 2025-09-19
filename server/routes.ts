@@ -3630,6 +3630,22 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // Get total organization count - admin only
+  app.get("/api/admin/organizations/count", isAdmin, async (req, res) => {
+    try {
+      // Count unique organizations that have users associated with them
+      const result = await db
+        .select({ count: sql<number>`count(distinct ${userOrganizations.companyId})` })
+        .from(userOrganizations);
+      
+      const totalOrganizations = result[0]?.count || 0;
+      res.json({ totalOrganizations });
+    } catch (error) {
+      console.error("Error fetching organization count:", error);
+      res.status(500).json({ message: "Failed to fetch organization count" });
+    }
+  });
+
   // Get login count by month - admin only
   app.get("/api/admin/logins/monthly", isAdmin, async (req, res) => {
     try {
