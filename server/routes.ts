@@ -5101,7 +5101,7 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
   // AI Chat endpoints
   
   // Get AI chat response
-  app.post("/api/ai-chat", isAuthenticated, async (req, res) => {
+  app.post("/api/ai-chat", isOrgUser, async (req, res) => {
     console.log("=== AI CHAT REQUEST RECEIVED ===");
     try {
       const { query } = req.body;
@@ -5113,7 +5113,7 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
       }
       
       const userId = req.user?.id;
-      const companyId = req.user?.companyId;
+      const companyId = getCurrentOrgId(req);
       console.log("User ID:", userId, "Company ID:", companyId);
       
       if (!userId || !companyId) {
@@ -5207,10 +5207,10 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
   });
   
   // Get chat history for current user
-  app.get("/api/ai-chat/history", isAuthenticated, async (req, res) => {
+  app.get("/api/ai-chat/history", isOrgUser, async (req, res) => {
     try {
       const userId = req.user?.id;
-      const companyId = req.user?.companyId;
+      const companyId = getCurrentOrgId(req);
       
       if (!userId || !companyId) {
         return res.status(400).json({ message: "User ID and Company ID are required" });
@@ -5234,7 +5234,7 @@ DISCLAIMER TO INCLUDE: This is a draft contract template. It must be reviewed by
 
   
   // Delete a specific chat message
-  app.delete("/api/ai-chat/:messageId", isAuthenticated, async (req, res) => {
+  app.delete("/api/ai-chat/:messageId", isOrgUser, async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);
       const userId = req.user?.id;
