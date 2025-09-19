@@ -867,6 +867,27 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.status(500).json({ message: "Failed to fetch company" });
     }
   });
+
+  // Get the current organization's company data (organization-aware)
+  app.get("/api/companies/current-org", isOrgUser, async (req, res) => {
+    try {
+      const currentOrgId = getCurrentOrgId(req);
+      
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      
+      const company = await storage.getCompany(currentOrgId);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Organization company not found" });
+      }
+      
+      res.json(company);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch organization company" });
+    }
+  });
   
   // Get company by ID
   app.get("/api/companies/:id", isAuthenticated, async (req, res) => {

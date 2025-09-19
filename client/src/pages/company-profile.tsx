@@ -110,9 +110,17 @@ export default function CompanyProfile() {
   const { currentOrgId, currentOrganization } = useOrganizations();
   const { toast } = useToast();
   
-  // Fetch company details
+  // Fetch company details for current organization
   const { data: company, isLoading, refetch } = useQuery<Company>({
     queryKey: ['/api/companies', currentOrgId],
+    queryFn: async () => {
+      if (!currentOrgId) throw new Error('No organization selected');
+      const res = await fetch(`/api/companies/${currentOrgId}`);
+      if (!res.ok) {
+        throw new Error('Failed to fetch organization data');
+      }
+      return res.json();
+    },
     enabled: !!currentOrgId,
     staleTime: 0, // Always treat data as stale to ensure fresh data
   });
