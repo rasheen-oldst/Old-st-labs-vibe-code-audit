@@ -1378,7 +1378,7 @@ export default function Contracts() {
       selectedOmissions: OmissionSelection[];
       provider: 'openai' | 'xai';
     }) => {
-      setIsRewriting(true);
+      console.log("Contract rewrite mutation started");
       const response = await apiRequest("POST", "/api/contracts/rewrite", {
         originalContractContent,
         selectedAmendments: selectedAmendments.filter(a => a.selected).map(a => ({
@@ -1391,12 +1391,26 @@ export default function Contracts() {
         })),
         provider
       });
-      return await response.json();
+      const result = await response.json();
+      console.log("Contract rewrite mutation completed:", result);
+      return result;
     },
     onSuccess: (data) => {
+      console.log("Contract rewrite SUCCESS callback triggered!");
+      console.log("Success data:", data);
+      console.log("Current reviewingContract:", reviewingContract);
+      
       if (data.rewrittenContract && reviewingContract) {
-        setRewrittenContracts(prev => new Map(prev.set(reviewingContract.id, data.rewrittenContract)));
+        console.log("Adding rewritten contract to Map for contract ID:", reviewingContract.id);
+        setRewrittenContracts(prev => {
+          const newMap = new Map(prev.set(reviewingContract.id, data.rewrittenContract));
+          console.log("New Map after setting:", newMap);
+          return newMap;
+        });
+      } else {
+        console.log("Not adding to Map - rewrittenContract:", !!data.rewrittenContract, "reviewingContract:", !!reviewingContract);
       }
+      
       setIsRewriting(false);
       toast({
         title: "Contract rewritten successfully",
@@ -1404,6 +1418,7 @@ export default function Contracts() {
       });
     },
     onError: (error: Error) => {
+      console.log("Contract rewrite ERROR callback triggered:", error);
       setIsRewriting(false);
       toast({
         title: "Contract rewrite failed",
@@ -1494,6 +1509,9 @@ export default function Contracts() {
       });
       return;
     }
+    
+    console.log("Starting contract rewrite...");
+    setIsRewriting(true);
 
     const selectedAmendmentItems = selectedAmendments.filter(a => a.selected);
     const selectedOmissionItems = selectedOmissions.filter(o => o.selected);
