@@ -877,7 +877,7 @@ export default function Contracts() {
       counterpartyName: contract.counterpartyName,
       startDate: contract.startDate ? new Date(contract.startDate) : new Date(),
       expiryDate: contract.expiryDate ? new Date(contract.expiryDate) : new Date(),
-      value: contract.value,
+      value: contract.value ?? undefined,
       currency: contract.currency || "GBP",
       notes: contract.notes || "",
       companyId: user?.companyId,
@@ -1562,7 +1562,8 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
         provider: selectedAIProvider
       });
 
-      setContractAnalysis(response);
+      const data = await response.json();
+      setContractAnalysis(data);
       toast({
         title: "Contract re-analyzed",
         description: "The rewritten contract has been analyzed successfully.",
@@ -2686,7 +2687,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Key Issues */}
-                    {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 && (
+                    {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 ? (
                       <Card>
                         <CardHeader className="pb-3">
                           <CardTitle className="flex items-center text-amber-600">
@@ -2705,7 +2706,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                           </ul>
                         </CardContent>
                       </Card>
-                    )}
+                    ) : null}
                     
                     {/* Recommendations */}
                     {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
