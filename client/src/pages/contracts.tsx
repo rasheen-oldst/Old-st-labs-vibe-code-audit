@@ -3064,8 +3064,8 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               
               {reviewFile && (
                 <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <FileText className="h-4 w-4 text-green-600" />
-                  <span className="text-sm font-medium text-green-800">
+                  <FileText className="h-4 w-4 text-green-600 flex-shrink-0" />
+                  <span className="text-sm font-medium text-green-800 flex-1 min-w-0 break-words">
                     {reviewFile.name}
                   </span>
                   <Button

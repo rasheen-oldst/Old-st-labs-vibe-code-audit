@@ -400,7 +400,7 @@ function extractRecommendations(analysisText: string): string[] {
  * Increment the monthly AI chat usage counter for a company
  * This is used for billing purposes to track usage
  */
-async function incrementRequestCounter(companyId: number) {
+export async function incrementRequestCounter(companyId: number) {
   try {
     console.log("=== INCREMENTING AI USAGE COUNTER FOR CONTRACT ANALYSIS ===");
     console.log("Company ID:", companyId);
