@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   Loader2, Plus, FileText, AlertTriangle, Download, Archive, 
   Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan, 
-  FileSearch, Lightbulb
+  FileSearch, Lightbulb, RotateCcw
 } from "lucide-react";
 import { Contract, insertContractSchema, PaymentMilestone, ContractAnalysis } from "@shared/schema";
 import { z } from "zod";
@@ -1538,6 +1538,66 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
     }
   };
 
+  // Re-analyze the rewritten contract
+  const handleReanalyzeContract = async (rewrittenContent: string) => {
+    if (!reviewingContract) return;
+    
+    try {
+      setContractAnalysis(null); // Clear existing analysis
+      setIsAnalyzing(true);
+      
+      // Use the uploaded contract analysis service to analyze the rewritten content
+      const response = await apiRequest("POST", "/api/contracts/analyze-text", {
+        contractContent: rewrittenContent,
+        contractName: `${reviewingContract.name} (Rewritten)`,
+        provider: selectedAIProvider
+      });
+
+      setContractAnalysis(response);
+      toast({
+        title: "Contract re-analyzed",
+        description: "The rewritten contract has been analyzed successfully.",
+      });
+    } catch (error) {
+      console.error("Error re-analyzing contract:", error);
+      toast({
+        title: "Re-analysis failed",
+        description: "Failed to re-analyze the rewritten contract.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  // Download rewritten contract
+  const downloadRewrittenContract = (rewrittenContent: string) => {
+    if (!reviewingContract) return;
+    
+    try {
+      const blob = new Blob([rewrittenContent], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${reviewingContract.name}-rewritten.txt`;
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Contract downloaded",
+        description: "The rewritten contract has been downloaded successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: "Failed to download the rewritten contract.",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Generate contract using OpenAI
   const generateContract = async (contractType: string, data: typeof contractCreationData) => {
     if (!user?.companyId) {
@@ -2501,6 +2561,26 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                           <pre className="whitespace-pre-wrap text-sm text-slate-700">
                             {rewrittenContract}
                           </pre>
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <Button
+                            onClick={() => handleReanalyzeContract(rewrittenContract)}
+                            variant="outline"
+                            size="sm"
+                            data-testid="button-reanalyze-contract"
+                          >
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Re-analyze Contract
+                          </Button>
+                          <Button
+                            onClick={() => downloadRewrittenContract(rewrittenContract)}
+                            variant="outline"
+                            size="sm"
+                            data-testid="button-download-rewritten"
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>

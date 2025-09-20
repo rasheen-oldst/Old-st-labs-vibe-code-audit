@@ -2737,6 +2737,124 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // Analyze text content directly (for rewritten contracts)
+  app.post("/api/contracts/analyze-text", isUser, async (req, res) => {
+    try {
+      const { contractContent, contractName = "Text Analysis", provider = "openai" } = req.body;
+      
+      if (!contractContent || contractContent.trim().length === 0) {
+        return res.status(400).json({ 
+          message: "Contract content is required" 
+        });
+      }
+
+      // Import the analysis function and enum
+      const { ContractAnalysisProvider } = await import('./contract-analysis-service');
+      
+      // Convert provider string to enum
+      const providerEnum = provider === 'xai' ? ContractAnalysisProvider.XAI : ContractAnalysisProvider.OPENAI;
+      
+      // Create a temporary contract object for analysis
+      const tempContract = {
+        id: 0, // Temporary ID for text analysis
+        name: contractName,
+        type: "Text Analysis",
+        counterpartyName: "N/A",
+        startDate: null,
+        expiryDate: null,
+        value: null,
+        currency: null,
+        notes: "Direct text analysis",
+        companyId: req.user!.companyId!
+      };
+
+      // Create contract content for analysis with the provided text
+      const analysisContent = `CONTRACT REVIEW: ${contractName}
+      
+      CONTRACT METADATA:
+      - Contract Name: ${contractName}
+      - Contract Type: Text Analysis
+      - Analysis Type: Rewritten Contract Review
+      
+      EXTRACTED CONTRACT CONTENT:
+      ${contractContent}
+      
+      ANALYSIS REQUEST:
+      Please analyze this contract text, focusing on:
+      1. Legal clarity and completeness
+      2. Risk factors and potential issues
+      3. Missing clauses or provisions
+      4. Recommendations for improvement
+      `;
+
+      // Import and use the core analysis function
+      const { default: OpenAI } = await import('openai');
+      
+      // Validate API key availability
+      if (providerEnum === ContractAnalysisProvider.XAI && !process.env.XAI_API_KEY) {
+        throw new Error("XAI API key missing");
+      } else if (providerEnum === ContractAnalysisProvider.OPENAI && !process.env.OPENAI_API_KEY) {
+        throw new Error("OpenAI API key missing");
+      }
+      
+      // Initialize the appropriate client
+      const client = providerEnum === ContractAnalysisProvider.XAI 
+        ? new OpenAI({ baseURL: "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY })
+        : new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      
+      const model = providerEnum === ContractAnalysisProvider.XAI ? "grok-2-1212" : "gpt-4o";
+      
+      // Perform the analysis
+      const response = await client.chat.completions.create({
+        model: model,
+        messages: [
+          { 
+            role: "system", 
+            content: `You are a legal expert analyzing contracts. Provide a comprehensive analysis focusing on risks, issues, and recommendations. Structure your response clearly with executive summary, key issues, and actionable recommendations.` 
+          },
+          { role: "user", content: analysisContent }
+        ],
+        max_tokens: 2048,
+      });
+
+      const analysisText = response.choices[0]?.message?.content || "";
+      
+      // Create analysis result in the expected format
+      const analysisResult = {
+        id: 0,
+        contractId: 0,
+        companyId: req.user!.companyId!,
+        analysis: analysisText,
+        originalContent: contractContent,
+        keyIssues: [],
+        recommendations: [],
+        jurisdiction: null,
+        provider: provider,
+        createdAt: new Date(),
+        createdBy: req.user!.id
+      };
+
+      if (!analysisResult) {
+        return res.status(500).json({ message: "Failed to analyze contract" });
+      }
+
+      // Increment AI usage counter
+      const currentOrgId = getCurrentOrgId(req);
+      if (currentOrgId) {
+        const { incrementRequestCounter } = await import('./contract-analysis-service');
+        await incrementRequestCounter(currentOrgId);
+      }
+
+      res.json(analysisResult);
+    } catch (error) {
+      console.error("Error analyzing contract text:", error);
+      res.status(500).json({ 
+        message: "Failed to analyze contract text", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
   // Generate PDF report for contract analysis
   app.post("/api/contracts/generate-analysis-pdf", isUser, async (req, res) => {
     try {
