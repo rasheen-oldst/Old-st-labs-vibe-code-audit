@@ -778,6 +778,12 @@ export default function Contracts() {
   const [reviewFile, setReviewFile] = useState<File | null>(null);
   const [reviewInstructions, setReviewInstructions] = useState("");
   
+  // Contract rewrite states
+  const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
+  const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
+  const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
+  const [isRewriting, setIsRewriting] = useState(false);
+  
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
     queryKey: ["/api/contracts"],
@@ -1334,6 +1340,52 @@ export default function Contracts() {
       });
     },
   });
+
+  // Contract rewrite mutation
+  const contractRewriteMutation = useMutation({
+    mutationFn: async ({
+      originalContractContent,
+      selectedAmendments,
+      selectedOmissions,
+      provider
+    }: {
+      originalContractContent: string;
+      selectedAmendments: AmendmentSelection[];
+      selectedOmissions: OmissionSelection[];
+      provider: 'openai' | 'xai';
+    }) => {
+      setIsRewriting(true);
+      const response = await apiRequest("POST", "/api/contracts/rewrite", {
+        originalContractContent,
+        selectedAmendments: selectedAmendments.filter(a => a.selected).map(a => ({
+          clauseNumber: a.clauseNumber,
+          proposedAmendment: a.proposedAmendment
+        })),
+        selectedOmissions: selectedOmissions.filter(o => o.selected).map(o => ({
+          missingElement: o.missingElement,
+          proposedSolution: o.proposedSolution
+        })),
+        provider
+      });
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      setRewrittenContract(data.rewrittenContract);
+      setIsRewriting(false);
+      toast({
+        title: "Contract rewritten successfully",
+        description: "The contract has been updated with your selected amendments and omissions.",
+      });
+    },
+    onError: (error: Error) => {
+      setIsRewriting(false);
+      toast({
+        title: "Contract rewrite failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
   
   // Check if a contract has an existing analysis
   const hasExistingAnalysis = (contractId: number): boolean => {
@@ -1391,10 +1443,51 @@ export default function Contracts() {
     // Set the contract for review
     setReviewingContract(contract);
     setContractAnalysis(null);
+    setRewrittenContract(null); // Clear any previous rewritten contract
     setIsReviewDialogOpen(true);
     
     // Start the analysis
     reviewContractMutation.mutate(contract.id);
+  };
+
+  // Handle selections change from EnhancedAnalysisDisplay
+  const handleSelectionsChange = (
+    amendments: AmendmentSelection[], 
+    omissions: OmissionSelection[]
+  ) => {
+    setSelectedAmendments(amendments);
+    setSelectedOmissions(omissions);
+  };
+
+  // Handle contract rewrite
+  const handleRewriteContract = () => {
+    if (!contractAnalysis) {
+      toast({
+        title: "No analysis available",
+        description: "Please analyze the contract first before rewriting.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const selectedAmendmentItems = selectedAmendments.filter(a => a.selected);
+    const selectedOmissionItems = selectedOmissions.filter(o => o.selected);
+
+    if (selectedAmendmentItems.length === 0 && selectedOmissionItems.length === 0) {
+      toast({
+        title: "No selections made",
+        description: "Please select at least one amendment or omission to apply.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    contractRewriteMutation.mutate({
+      originalContractContent: contractAnalysis.originalContent || contractAnalysis.analysis, // Use original content if available, fallback to analysis
+      selectedAmendments,
+      selectedOmissions,
+      provider: selectedAIProvider as 'openai' | 'xai'
+    });
   };
   
   // Download contract analysis as PDF
@@ -2291,6 +2384,9 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
             setIsReviewDialogOpen(false);
             setReviewingContract(null);
             setContractAnalysis(null);
+            setRewrittenContract(null);
+            setSelectedAmendments([]);
+            setSelectedOmissions([]);
           }
         }}
       >
@@ -2382,7 +2478,33 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   </div>
                   
                   {/* Enhanced Structured Analysis Content */}
-                  <EnhancedAnalysisDisplay analysis={contractAnalysis.analysis} />
+                  <EnhancedAnalysisDisplay 
+                    analysis={contractAnalysis.analysis} 
+                    allowSelection={true}
+                    onSelectionsChange={handleSelectionsChange}
+                  />
+                  
+                  {/* Rewritten Contract Display */}
+                  {rewrittenContract && (
+                    <Card className="mt-6">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center text-green-600">
+                          <FileCheck className="h-5 w-5 mr-2" />
+                          Rewritten Contract
+                        </CardTitle>
+                        <CardDescription>
+                          The contract has been updated with your selected amendments and omissions.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
+                          <pre className="whitespace-pre-wrap text-sm text-slate-700">
+                            {rewrittenContract}
+                          </pre>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                   
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2443,6 +2565,9 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 setIsReviewDialogOpen(false);
                 setReviewingContract(null);
                 setContractAnalysis(null);
+                setRewrittenContract(null);
+                setSelectedAmendments([]);
+                setSelectedOmissions([]);
               }}
             >
               Close
@@ -2454,6 +2579,26 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               >
                 <Download className="mr-2 h-4 w-4" />
                 Download Analysis
+              </Button>
+            )}
+            {contractAnalysis && (
+              <Button
+                onClick={handleRewriteContract}
+                disabled={!contractAnalysis || isRewriting || (selectedAmendments.filter(a => a.selected).length === 0 && selectedOmissions.filter(o => o.selected).length === 0)}
+                variant="default"
+                data-testid="button-rewrite-contract"
+              >
+                {isRewriting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Rewriting...
+                  </>
+                ) : (
+                  <>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Rewrite Contract
+                  </>
+                )}
               </Button>
             )}
           </DialogFooter>

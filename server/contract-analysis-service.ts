@@ -287,6 +287,7 @@ async function performContractAnalysis(
       contractId: contract.id,
       companyId: contract.companyId,
       analysis: response,
+      originalContent: truncatedContent, // Store the original contract content for rewriting
       keyIssues: keyIssues,
       recommendations: recommendations,
       jurisdiction: jurisdiction,

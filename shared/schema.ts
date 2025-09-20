@@ -539,6 +539,7 @@ export const contractAnalyses = pgTable("contract_analyses", {
   contractId: integer("contract_id").references(() => contracts.id, { onDelete: "cascade" }).notNull(),
   companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
   analysis: text("analysis").notNull(), // The full analysis text
+  originalContent: text("original_content"), // The original extracted contract content
   riskScore: integer("risk_score"), // Optional risk score from 1-10
   keyIssues: jsonb("key_issues").default([]), // Array of key issues identified
   recommendations: jsonb("recommendations").default([]), // Array of recommendations
@@ -552,6 +553,7 @@ export const insertContractAnalysisSchema = createInsertSchema(contractAnalyses)
   contractId: true,
   companyId: true,
   analysis: true,
+  originalContent: true,
   riskScore: true,
   keyIssues: true,
   recommendations: true,
