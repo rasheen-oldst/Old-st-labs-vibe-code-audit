@@ -36,6 +36,28 @@ const openaiClient = new OpenAI({
 const XAI_MODEL = "grok-2-1212"; // Large context window, text-only model
 const OPENAI_MODEL = "gpt-4o"; // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 
+// Helper function to read text content from files (PDF support temporarily disabled)
+async function extractTextFromFile(filePath: string): Promise<string> {
+  const stats = fs.statSync(filePath);
+  const fileExtension = path.extname(filePath).toLowerCase();
+  
+  // Check file size limit (1MB for text files)
+  const fileSizeLimit = 1024 * 1024; // 1MB
+  
+  if (stats.size > fileSizeLimit) {
+    throw new Error(`File too large for analysis. Maximum size: 1MB`);
+  }
+  
+  if (fileExtension === '.pdf') {
+    // PDF extraction temporarily disabled due to library issues
+    // Will fall back to metadata-based analysis
+    throw new Error("PDF text extraction temporarily unavailable - using metadata analysis");
+  } else {
+    // Read as text for other file types
+    return fs.readFileSync(filePath, 'utf-8');
+  }
+}
+
 /**
  * Analyze a contract document for legal issues and risks
  */
@@ -147,15 +169,22 @@ export async function analyzeContract(
     5. Renewal recommendations based on expiry date
     `;
     
-    // For text files (not PDFs), we could read the actual content, but we'll use the metadata approach for consistency
-    if (filePath && fileStats && !filePath.toLowerCase().endsWith('.pdf') && fileStats.size < 1000000) { // < 1MB
+    // Extract actual contract content from the file
+    let extractedContent = "";
+    if (filePath && fileStats) {
       try {
-        const fileContent = fs.readFileSync(filePath, 'utf8');
-        if (fileContent && fileContent.trim().length > 0) {
-          contractContent += "\n\nCONTRACT EXTRACT:\n" + fileContent.substring(0, 2000) + "...";
+        extractedContent = await extractTextFromFile(filePath);
+        if (extractedContent && extractedContent.trim().length > 0) {
+          // Limit content length to prevent token overflow while keeping meaningful content
+          const maxContentLength = 15000; // About 3000-4000 tokens worth of text
+          if (extractedContent.length > maxContentLength) {
+            extractedContent = extractedContent.substring(0, maxContentLength) + "... [Contract content truncated for analysis]";
+          }
+          contractContent += "\n\nEXTRACTED CONTRACT CONTENT:\n" + extractedContent;
         }
       } catch (error) {
-        console.log("Could not read file content directly, using metadata only", error);
+        console.log("Could not extract file content, using metadata only", error);
+        extractedContent = ""; // Ensure it's empty if extraction failed
       }
     }
     
@@ -168,7 +197,8 @@ export async function analyzeContract(
       contractContent, 
       contract, 
       userId,
-      provider
+      provider,
+      extractedContent
     );
 
     return analysisResult;
@@ -188,7 +218,8 @@ async function performContractAnalysis(
   contractContent: string,
   contract: Contract,
   userId: number,
-  provider: ContractAnalysisProvider = ContractAnalysisProvider.OPENAI
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.OPENAI,
+  extractedContent: string = ""
 ): Promise<InsertContractAnalysis> {
   try {
     // Truncate content if it's too long (to avoid token limits)
@@ -287,7 +318,7 @@ async function performContractAnalysis(
       contractId: contract.id,
       companyId: contract.companyId,
       analysis: response,
-      originalContent: truncatedContent, // Store the original contract content for rewriting
+      originalContent: extractedContent || null, // Store the actual extracted contract content for rewriting
       keyIssues: keyIssues,
       recommendations: recommendations,
       jurisdiction: jurisdiction,

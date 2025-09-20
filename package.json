@@ -69,6 +69,7 @@
     "openai": "^4.95.0",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
+    "pdf-parse": "^1.1.1",
     "pdfjs-dist": "^5.1.91",
     "pg": "^8.14.1",
     "postgres": "^3.4.5",
