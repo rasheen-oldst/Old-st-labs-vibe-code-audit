@@ -2686,7 +2686,12 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {rewrittenContract && (
+              {(() => {
+                console.log("🔍 RENDER DEBUG: rewrittenContract exists?", !!rewrittenContract);
+                console.log("🔍 RENDER DEBUG: rewrittenContract value:", rewrittenContract?.substring(0, 100) + "...");
+                console.log("🔍 RENDER DEBUG: rewrittenContract type:", typeof rewrittenContract);
+                return rewrittenContract;
+              })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center text-green-600">
