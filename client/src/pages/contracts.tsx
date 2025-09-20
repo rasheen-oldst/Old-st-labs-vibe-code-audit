@@ -782,8 +782,28 @@ export default function Contracts() {
   // Contract rewrite states
   const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
-  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(new Map());
   const [isRewriting, setIsRewriting] = useState(false);
+  
+  // Persistent storage for rewritten contracts that survives component reloads
+  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(() => {
+    // Load from sessionStorage on initialization
+    const stored = sessionStorage.getItem('rewritten-contracts');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        return new Map(Object.entries(parsed).map(([k, v]) => [Number(k), v as string]));
+      } catch (e) {
+        console.error('Failed to load rewritten contracts from storage:', e);
+      }
+    }
+    return new Map();
+  });
+  
+  // Update sessionStorage whenever rewrittenContracts changes
+  useEffect(() => {
+    const contractsObj = Object.fromEntries(rewrittenContracts.entries());
+    sessionStorage.setItem('rewritten-contracts', JSON.stringify(contractsObj));
+  }, [rewrittenContracts]);
   
   // Get rewritten contract for current contract
   const rewrittenContract = reviewingContract ? rewrittenContracts.get(reviewingContract.id) || null : null;
