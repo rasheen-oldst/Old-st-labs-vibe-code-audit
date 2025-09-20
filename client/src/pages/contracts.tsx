@@ -3063,16 +3063,18 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               </div>
               
               {reviewFile && (
-                <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <FileText className="h-4 w-4 text-green-600 flex-shrink-0" />
-                  <span className="text-sm font-medium text-green-800 flex-1 min-w-0 break-words">
-                    {reviewFile.name}
-                  </span>
+                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg overflow-hidden">
+                  <FileText className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <span className="text-sm font-medium text-green-800 block break-words break-all">
+                      {reviewFile.name}
+                    </span>
+                  </div>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setReviewFile(null)}
-                    className="ml-auto h-6 w-6 p-0 text-green-600 hover:text-green-800"
+                    className="flex-shrink-0 h-6 w-6 p-0 text-green-600 hover:text-green-800"
                   >
                     ×
                   </Button>
