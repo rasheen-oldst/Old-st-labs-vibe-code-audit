@@ -784,29 +784,19 @@ export default function Contracts() {
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
   
-  // Persistent storage for rewritten contracts that survives component reloads
-  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(() => {
-    // Load from sessionStorage on initialization
-    const stored = sessionStorage.getItem('rewritten-contracts');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        return new Map(Object.entries(parsed).map(([k, v]) => [Number(k), v as string]));
-      } catch (e) {
-        console.error('Failed to load rewritten contracts from storage:', e);
-      }
-    }
-    return new Map();
-  });
-  
-  // Update sessionStorage whenever rewrittenContracts changes
-  useEffect(() => {
-    const contractsObj = Object.fromEntries(rewrittenContracts.entries());
-    sessionStorage.setItem('rewritten-contracts', JSON.stringify(contractsObj));
-  }, [rewrittenContracts]);
+  // Simple Map-based storage for rewritten contracts  
+  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(new Map());
   
   // Get rewritten contract for current contract
   const rewrittenContract = reviewingContract ? rewrittenContracts.get(reviewingContract.id) || null : null;
+  
+  // Debug logging
+  useEffect(() => {
+    console.log("🔍 Current rewrittenContracts Map size:", rewrittenContracts.size);
+    console.log("🔍 Current rewrittenContracts entries:", Array.from(rewrittenContracts.entries()));
+    console.log("🔍 Current reviewingContract ID:", reviewingContract?.id);
+    console.log("🔍 Current rewrittenContract value:", rewrittenContract);
+  }, [rewrittenContracts, reviewingContract, rewrittenContract]);
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -1401,14 +1391,24 @@ export default function Contracts() {
       console.log("Current reviewingContract:", reviewingContract);
       
       if (data.rewrittenContract && reviewingContract) {
-        console.log("Adding rewritten contract to Map for contract ID:", reviewingContract.id);
+        console.log("🟢 Adding rewritten contract to Map for contract ID:", reviewingContract.id);
+        console.log("🟢 Contract content length:", data.rewrittenContract.length);
+        
         setRewrittenContracts(prev => {
-          const newMap = new Map(prev.set(reviewingContract.id, data.rewrittenContract));
-          console.log("New Map after setting:", newMap);
+          console.log("🔄 Previous Map size:", prev.size);
+          console.log("🔄 Previous Map entries:", Array.from(prev.entries()));
+          
+          const newMap = new Map(prev);
+          newMap.set(reviewingContract.id, data.rewrittenContract);
+          
+          console.log("🟢 New Map size:", newMap.size);
+          console.log("🟢 New Map entries:", Array.from(newMap.entries()));
+          console.log("🟢 Can retrieve value?", newMap.get(reviewingContract.id) ? "YES" : "NO");
+          
           return newMap;
         });
       } else {
-        console.log("Not adding to Map - rewrittenContract:", !!data.rewrittenContract, "reviewingContract:", !!reviewingContract);
+        console.log("🔴 Not adding to Map - rewrittenContract:", !!data.rewrittenContract, "reviewingContract:", !!reviewingContract);
       }
       
       setIsRewriting(false);
