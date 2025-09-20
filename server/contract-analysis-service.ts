@@ -647,3 +647,110 @@ Organization Type: ${company.organizationType}\n`;
 
   return context;
 }
+
+/**
+ * Rewrite a contract with selected amendments and omissions
+ */
+export async function rewriteContract(
+  originalContractContent: string,
+  selectedAmendments: Array<{ clauseNumber: string; proposedAmendment: string }>,
+  selectedOmissions: Array<{ missingElement: string; proposedSolution: string }>,
+  provider: ContractAnalysisProvider = ContractAnalysisProvider.OPENAI
+): Promise<string> {
+  try {
+    // Validate the API key is available based on the selected provider
+    if (provider === ContractAnalysisProvider.XAI && !process.env.XAI_API_KEY) {
+      console.error("XAI_API_KEY environment variable is not set");
+      throw new Error("XAI API key missing");
+    } else if (provider === ContractAnalysisProvider.OPENAI && !process.env.OPENAI_API_KEY) {
+      console.error("OPENAI_API_KEY environment variable is not set");
+      throw new Error("OpenAI API key missing");
+    }
+
+    // Build the amendments and omissions context
+    let amendmentsContext = "";
+    if (selectedAmendments.length > 0) {
+      amendmentsContext = "\n\nAMENDMENTS TO APPLY:\n";
+      selectedAmendments.forEach((amendment, index) => {
+        amendmentsContext += `${index + 1}. ${amendment.clauseNumber}: ${amendment.proposedAmendment}\n`;
+      });
+    }
+
+    let omissionsContext = "";
+    if (selectedOmissions.length > 0) {
+      omissionsContext = "\n\nNEW CLAUSES TO ADD:\n";
+      selectedOmissions.forEach((omission, index) => {
+        omissionsContext += `${index + 1}. ${omission.missingElement}: ${omission.proposedSolution}\n`;
+      });
+    }
+
+    // Create a prompt for contract rewriting
+    const systemPrompt = `You are a legal contract rewriting assistant. Your task is to take the original contract and apply the specified amendments and add the missing clauses to create a revised contract.
+
+INSTRUCTIONS:
+1. Apply each amendment to the relevant clause in the original contract
+2. Add the specified new clauses in appropriate sections
+3. Maintain the original contract structure and formatting as much as possible  
+4. Ensure legal language consistency throughout
+5. Return the complete rewritten contract with all changes integrated
+6. Do not include any commentary or explanations - only return the revised contract text
+
+IMPORTANT: This is an AI-generated contract revision and should be reviewed by a qualified legal professional before use.`;
+
+    // Truncate content if too long (keep within token limits)
+    const maxContentLength = 30000; // Conservative limit for contract rewriting
+    const truncatedContent = originalContractContent.length > maxContentLength
+      ? originalContractContent.substring(0, maxContentLength) + "... [content truncated for rewriting]"
+      : originalContractContent;
+
+    const userPrompt = `ORIGINAL CONTRACT:
+${truncatedContent}
+${amendmentsContext}
+${omissionsContext}
+
+Please rewrite the contract incorporating all the specified amendments and new clauses.`;
+
+    // Select the appropriate client and model based on the provider
+    let client: OpenAI;
+    let model: string;
+    
+    if (provider === ContractAnalysisProvider.OPENAI) {
+      client = openaiClient;
+      model = OPENAI_MODEL;
+      console.log("Using OpenAI for contract rewriting");
+    } else {
+      client = xaiClient;
+      model = XAI_MODEL;
+      console.log("Using xAI for contract rewriting");
+    }
+
+    // Call the appropriate AI API
+    const completion = await client.chat.completions.create({
+      model: model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      max_tokens: 4096, // Larger token limit for contract rewriting
+    });
+
+    // Get the response content
+    const rewrittenContract = completion.choices[0]?.message?.content || 
+      "Unable to rewrite the contract. Please try again or consult a legal professional.";
+
+    return rewrittenContract;
+  } catch (error) {
+    console.error("Error rewriting contract:", error);
+    
+    if (error instanceof Error) {
+      // Check for specific API errors
+      if (error.message.includes("429")) {
+        throw new Error("The AI service is currently experiencing high demand. Please try again in a few moments.");
+      } else if (error.message.includes("401") || error.message.includes("403")) {
+        throw new Error("The AI service is temporarily unavailable due to authentication issues.");
+      }
+    }
+    
+    throw error;
+  }
+}

@@ -2662,6 +2662,81 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // Contract rewrite request schema
+  const contractRewriteSchema = z.object({
+    originalContractContent: z.string().min(1, "Original contract content is required"),
+    selectedAmendments: z.array(z.object({
+      clauseNumber: z.string().min(1, "Clause number is required"),
+      proposedAmendment: z.string().min(1, "Proposed amendment is required")
+    })).optional().default([]),
+    selectedOmissions: z.array(z.object({
+      missingElement: z.string().min(1, "Missing element is required"),
+      proposedSolution: z.string().min(1, "Proposed solution is required")
+    })).optional().default([]),
+    provider: z.enum(['openai', 'xai']).optional().default('openai')
+  }).refine(
+    (data) => data.selectedAmendments.length > 0 || data.selectedOmissions.length > 0,
+    {
+      message: "At least one amendment or omission must be selected",
+      path: ["selectedAmendments"]
+    }
+  );
+
+  // Rewrite contract with selected amendments
+  app.post("/api/contracts/rewrite", isUser, async (req, res) => {
+    try {
+      // Validate request body
+      const validation = contractRewriteSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data", 
+          errors: validation.error.errors 
+        });
+      }
+
+      const {
+        originalContractContent,
+        selectedAmendments,
+        selectedOmissions,
+        provider
+      } = validation.data;
+
+      // Import the rewrite function and enum
+      const { rewriteContract, ContractAnalysisProvider } = await import('./contract-analysis-service');
+
+      // Convert provider string to enum
+      const providerEnum = provider === 'xai' ? ContractAnalysisProvider.XAI : ContractAnalysisProvider.OPENAI;
+
+      // Rewrite the contract
+      const rewrittenContract = await rewriteContract(
+        originalContractContent,
+        selectedAmendments,
+        selectedOmissions,
+        providerEnum
+      );
+
+      // Increment AI usage counter
+      const currentOrgId = getCurrentOrgId(req);
+      if (currentOrgId) {
+        const { incrementRequestCounter } = await import('./contract-analysis-service');
+        await incrementRequestCounter(currentOrgId);
+      }
+
+      res.json({
+        rewrittenContract,
+        originalContent: originalContractContent,
+        appliedAmendments: selectedAmendments,
+        appliedOmissions: selectedOmissions
+      });
+    } catch (error) {
+      console.error("Error rewriting contract:", error);
+      res.status(500).json({ 
+        message: "Failed to rewrite contract", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
   // Generate PDF report for contract analysis
   app.post("/api/contracts/generate-analysis-pdf", isUser, async (req, res) => {
     try {
