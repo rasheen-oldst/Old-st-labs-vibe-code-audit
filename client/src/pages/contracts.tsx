@@ -2633,57 +2633,59 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Key Issues */}
-                    {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 ? (
-                      <Card>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="flex items-center text-amber-600">
-                            <FileWarning className="h-5 w-5 mr-2" />
-                            Key Issues
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <ul className="space-y-3">
-                            {(contractAnalysis.keyIssues as string[]).map((issue, index) => (
-                              <li key={index} className="flex items-start gap-2">
-                                <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
-                                <span className="text-sm text-slate-700">{issue}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </CardContent>
-                      </Card>
-                    ) : null}
+                    {(() => {
+                      const keyIssues = contractAnalysis.keyIssues as string[] | null;
+                      return keyIssues && Array.isArray(keyIssues) && keyIssues.length > 0 ? (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="flex items-center text-amber-600">
+                              <FileWarning className="h-5 w-5 mr-2" />
+                              Key Issues
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <ul className="space-y-3">
+                              {keyIssues.map((issue, index) => (
+                                <li key={index} className="flex items-start gap-2">
+                                  <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
+                                  <span className="text-sm text-slate-700">{issue}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+                      ) : null;
+                    })()}
                     
                     {/* Recommendations */}
-                    {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
-                      <Card>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="flex items-center text-blue-600">
-                            <Lightbulb className="h-5 w-5 mr-2" />
-                            Recommendations
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <ul className="space-y-3">
-                            {(contractAnalysis.recommendations as string[]).map((recommendation, index) => (
-                              <li key={index} className="flex items-start gap-2">
-                                <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
-                                <span className="text-sm text-slate-700">{recommendation}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </CardContent>
-                      </Card>
-                    )}
+                    {(() => {
+                      const recommendations = contractAnalysis.recommendations as string[] | null;
+                      return recommendations && Array.isArray(recommendations) && recommendations.length > 0 ? (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="flex items-center text-blue-600">
+                              <Lightbulb className="h-5 w-5 mr-2" />
+                              Recommendations
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <ul className="space-y-3">
+                              {recommendations.map((recommendation, index) => (
+                                <li key={index} className="flex items-start gap-2">
+                                  <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                                  <span className="text-sm text-slate-700">{recommendation}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+                      ) : null;
+                    })()}
                   </div>
                 </div>
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {rewrittenContract && (() => {
-                console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length);
-                return "";
-              })()}
               {rewrittenContract && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
