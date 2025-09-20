@@ -877,10 +877,10 @@ export default function Contracts() {
       counterpartyName: contract.counterpartyName,
       startDate: contract.startDate ? new Date(contract.startDate) : new Date(),
       expiryDate: contract.expiryDate ? new Date(contract.expiryDate) : new Date(),
-      value: contract.value ?? undefined,
+      value: contract.value || undefined,
       currency: contract.currency || "GBP",
       notes: contract.notes || "",
-      companyId: user?.companyId,
+      companyId: user?.companyId ?? undefined,
       updatedBy: user?.id,
     });
   };
@@ -2661,10 +2661,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {rewrittenContract && (() => {
-                console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length);
-                return null;
-              })()}
+              {rewrittenContract && console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length)}
               {rewrittenContract && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
