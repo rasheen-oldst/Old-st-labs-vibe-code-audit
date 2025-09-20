@@ -783,20 +783,7 @@ export default function Contracts() {
   const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
-  
-  // Simple Map-based storage for rewritten contracts  
-  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(new Map());
-  
-  // Get rewritten contract for current contract
-  const rewrittenContract = reviewingContract ? rewrittenContracts.get(reviewingContract.id) || null : null;
-  
-  // Debug logging
-  useEffect(() => {
-    console.log("🔍 Current rewrittenContracts Map size:", rewrittenContracts.size);
-    console.log("🔍 Current rewrittenContracts entries:", Array.from(rewrittenContracts.entries()));
-    console.log("🔍 Current reviewingContract ID:", reviewingContract?.id);
-    console.log("🔍 Current rewrittenContract value:", rewrittenContract);
-  }, [rewrittenContracts, reviewingContract, rewrittenContract]);
+  const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -1368,7 +1355,7 @@ export default function Contracts() {
       selectedOmissions: OmissionSelection[];
       provider: 'openai' | 'xai';
     }) => {
-      console.log("Contract rewrite mutation started");
+      setIsRewriting(true);
       const response = await apiRequest("POST", "/api/contracts/rewrite", {
         originalContractContent,
         selectedAmendments: selectedAmendments.filter(a => a.selected).map(a => ({
@@ -1381,36 +1368,12 @@ export default function Contracts() {
         })),
         provider
       });
-      const result = await response.json();
-      console.log("Contract rewrite mutation completed:", result);
-      return result;
+      return await response.json();
     },
     onSuccess: (data) => {
-      console.log("Contract rewrite SUCCESS callback triggered!");
-      console.log("Success data:", data);
-      console.log("Current reviewingContract:", reviewingContract);
-      
-      if (data.rewrittenContract && reviewingContract) {
-        console.log("🟢 Adding rewritten contract to Map for contract ID:", reviewingContract.id);
-        console.log("🟢 Contract content length:", data.rewrittenContract.length);
-        
-        setRewrittenContracts(prev => {
-          console.log("🔄 Previous Map size:", prev.size);
-          console.log("🔄 Previous Map entries:", Array.from(prev.entries()));
-          
-          const newMap = new Map(prev);
-          newMap.set(reviewingContract.id, data.rewrittenContract);
-          
-          console.log("🟢 New Map size:", newMap.size);
-          console.log("🟢 New Map entries:", Array.from(newMap.entries()));
-          console.log("🟢 Can retrieve value?", newMap.get(reviewingContract.id) ? "YES" : "NO");
-          
-          return newMap;
-        });
-      } else {
-        console.log("🔴 Not adding to Map - rewrittenContract:", !!data.rewrittenContract, "reviewingContract:", !!reviewingContract);
+      if (data.rewrittenContract) {
+        setRewrittenContract(data.rewrittenContract);
       }
-      
       setIsRewriting(false);
       toast({
         title: "Contract rewritten successfully",
@@ -1418,7 +1381,6 @@ export default function Contracts() {
       });
     },
     onError: (error: Error) => {
-      console.log("Contract rewrite ERROR callback triggered:", error);
       setIsRewriting(false);
       toast({
         title: "Contract rewrite failed",
@@ -1510,8 +1472,6 @@ export default function Contracts() {
       return;
     }
     
-    console.log("Starting contract rewrite...");
-    setIsRewriting(true);
 
     const selectedAmendmentItems = selectedAmendments.filter(a => a.selected);
     const selectedOmissionItems = selectedOmissions.filter(o => o.selected);
