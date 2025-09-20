@@ -49,5 +49,9 @@ externalPort = 3000
 localPort = 41909
 externalPort = 3001
 
+[[ports]]
+localPort = 41963
+externalPort = 3002
+
 [agent]
 integrations = ["javascript_stripe==1.0.0"]

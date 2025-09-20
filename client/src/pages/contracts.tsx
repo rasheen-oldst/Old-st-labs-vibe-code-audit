@@ -785,6 +785,14 @@ export default function Contracts() {
   const [isRewriting, setIsRewriting] = useState(false);
   const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
   
+  // Debug effect to track rewrittenContract state changes
+  useEffect(() => {
+    if (rewrittenContract) {
+      console.log("🔥 useEffect: rewrittenContract state changed:", !!rewrittenContract, "Length:", rewrittenContract.length);
+      console.log("🔥 useEffect: Forcing component update...");
+    }
+  }, [rewrittenContract]);
+  
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
     queryKey: ["/api/contracts"],
@@ -843,7 +851,7 @@ export default function Contracts() {
       currency: "GBP",
       contractFile: undefined,
       notes: "",
-      companyId: user?.companyId,
+      companyId: user?.companyId ?? undefined,
       createdBy: user?.id,
       updatedBy: user?.id,
     },
@@ -862,7 +870,7 @@ export default function Contracts() {
       currency: "GBP",
       contractFile: undefined,
       notes: "",
-      companyId: user?.companyId,
+      companyId: user?.companyId ?? undefined,
       createdBy: user?.id,
       updatedBy: user?.id,
     },
@@ -1379,8 +1387,11 @@ export default function Contracts() {
         console.log("✅ Setting rewritten contract state...");
         setRewrittenContract(data.rewrittenContract);
         console.log("✅ State set successfully!");
+        console.log("✅ Forcing component update...");
+        // Force an additional state update to trigger re-render
+        setIsRewriting(false);
+        setTimeout(() => setIsRewriting(false), 10);
       }
-      setIsRewriting(false);
       toast({
         title: "Contract rewritten successfully",
         description: "The contract has been updated with your selected amendments and omissions.",
@@ -2661,7 +2672,10 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {rewrittenContract && console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length)}
+              {rewrittenContract && (() => {
+                console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length);
+                return null;
+              })()}
               {rewrittenContract && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
