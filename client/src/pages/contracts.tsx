@@ -43,7 +43,33 @@ interface ParsedAnalysis {
   keyTakeaways?: string[];
 }
 
-const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
+interface AmendmentSelection {
+  clauseNumber: string;
+  issueDescription: string;
+  proposedAmendment: string;
+  selected: boolean;
+}
+
+interface OmissionSelection {
+  missingElement: string;
+  proposedSolution: string;
+  selected: boolean;
+}
+
+interface EnhancedAnalysisDisplayProps {
+  analysis: string;
+  onSelectionsChange?: (amendments: AmendmentSelection[], omissions: OmissionSelection[]) => void;
+  allowSelection?: boolean;
+}
+
+const EnhancedAnalysisDisplay = ({ 
+  analysis, 
+  onSelectionsChange, 
+  allowSelection = false 
+}: EnhancedAnalysisDisplayProps) => {
+  const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
+  const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
+
   const parseStructuredAnalysis = (text: string): ParsedAnalysis => {
     const sections: ParsedAnalysis = {};
     
@@ -148,7 +174,50 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
     return sections;
   };
 
-  const parsed = parseStructuredAnalysis(analysis);
+  const parsed = useMemo(() => parseStructuredAnalysis(analysis), [analysis]);
+
+  // Initialize selections when analysis changes
+  useEffect(() => {
+    if (allowSelection) {
+      // Initialize amendments
+      const amendments: AmendmentSelection[] = (parsed.clauseIssues || []).map((row) => ({
+        clauseNumber: row[0] || 'N/A',
+        issueDescription: row[row.length === 4 ? 2 : 1] || 'N/A',
+        proposedAmendment: row[row.length === 4 ? 3 : 2] || 'N/A',
+        selected: false
+      }));
+      setSelectedAmendments(amendments);
+
+      // Initialize omissions
+      const omissions: OmissionSelection[] = (parsed.omissions || []).map((row) => ({
+        missingElement: row[0] || 'N/A',
+        proposedSolution: row[1] || 'N/A',
+        selected: false
+      }));
+      setSelectedOmissions(omissions);
+    }
+  }, [analysis, allowSelection]);
+
+  // Notify parent of selection changes
+  useEffect(() => {
+    if (onSelectionsChange) {
+      onSelectionsChange(selectedAmendments, selectedOmissions);
+    }
+  }, [selectedAmendments, selectedOmissions, onSelectionsChange]);
+
+  // Handle amendment selection change
+  const handleAmendmentSelectionChange = (index: number, checked: boolean) => {
+    setSelectedAmendments(prev => 
+      prev.map((item, i) => i === index ? { ...item, selected: checked } : item)
+    );
+  };
+
+  // Handle omission selection change
+  const handleOmissionSelectionChange = (index: number, checked: boolean) => {
+    setSelectedOmissions(prev => 
+      prev.map((item, i) => i === index ? { ...item, selected: checked } : item)
+    );
+  };
   
 
 
@@ -209,6 +278,9 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
               <Table className="border-collapse">
                 <TableHeader>
                   <TableRow className="bg-amber-50 border-b-2 border-amber-200">
+                    {allowSelection && (
+                      <TableHead className="font-semibold text-amber-900 border-r border-amber-200 px-4 py-3 w-12">Select</TableHead>
+                    )}
                     <TableHead className="font-semibold text-amber-900 border-r border-amber-200 px-4 py-3">Clause Number</TableHead>
                     <TableHead className="font-semibold text-amber-900 border-r border-amber-200 px-4 py-3">Issue Description</TableHead>
                     <TableHead className="font-semibold text-amber-900 px-4 py-3">Proposed Amendment</TableHead>
@@ -217,6 +289,15 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
                 <TableBody>
                   {parsed.clauseIssues.map((row, index) => (
                     <TableRow key={index} className={index % 2 === 0 ? "bg-white hover:bg-amber-25" : "bg-amber-25 hover:bg-amber-50"}>
+                      {allowSelection && (
+                        <TableCell className="align-top border-r border-amber-200 px-4 py-4 text-center">
+                          <Checkbox
+                            checked={selectedAmendments[index]?.selected || false}
+                            onCheckedChange={(checked) => handleAmendmentSelectionChange(index, checked as boolean)}
+                            data-testid={`checkbox-amendment-${index}`}
+                          />
+                        </TableCell>
+                      )}
                       <TableCell className="font-semibold text-amber-800 align-top border-r border-amber-200 bg-amber-50 px-4 py-4 min-w-32">
                         <Badge variant="outline" className="text-amber-800 border-amber-300">
                           {row[0] || 'N/A'}
@@ -251,6 +332,9 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
               <Table className="border-collapse">
                 <TableHeader>
                   <TableRow className="bg-orange-50 border-b-2 border-orange-200">
+                    {allowSelection && (
+                      <TableHead className="font-semibold text-orange-900 border-r border-orange-200 px-4 py-3 w-12">Select</TableHead>
+                    )}
                     <TableHead className="font-semibold text-orange-900 border-r border-orange-200 px-4 py-3">Missing Element</TableHead>
                     <TableHead className="font-semibold text-orange-900 px-4 py-3">Proposed Solution</TableHead>
                   </TableRow>
@@ -258,6 +342,15 @@ const EnhancedAnalysisDisplay = ({ analysis }: { analysis: string }) => {
                 <TableBody>
                   {parsed.omissions.map((row, index) => (
                     <TableRow key={index} className={index % 2 === 0 ? "bg-white hover:bg-orange-25" : "bg-orange-25 hover:bg-orange-50"}>
+                      {allowSelection && (
+                        <TableCell className="align-top border-r border-orange-200 px-4 py-4 text-center">
+                          <Checkbox
+                            checked={selectedOmissions[index]?.selected || false}
+                            onCheckedChange={(checked) => handleOmissionSelectionChange(index, checked as boolean)}
+                            data-testid={`checkbox-omission-${index}`}
+                          />
+                        </TableCell>
+                      )}
                       <TableCell className="font-medium text-orange-800 align-top border-r border-orange-200 px-4 py-4 max-w-md">
                         <div className="leading-relaxed">{row[0]}</div>
                       </TableCell>
