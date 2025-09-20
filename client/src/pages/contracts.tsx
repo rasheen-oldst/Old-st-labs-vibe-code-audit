@@ -2611,6 +2611,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   />
                   
                   {/* Rewritten Contract Display */}
+                  {console.log("🔍 RENDER CHECK: rewrittenContract value:", rewrittenContract, "Type:", typeof rewrittenContract, "Length:", rewrittenContract?.length)}
                   {rewrittenContract && (
                     <Card className="mt-6" data-testid="rewritten-contract-section">
                       <CardHeader className="pb-3">
