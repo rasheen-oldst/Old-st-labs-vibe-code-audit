@@ -551,7 +551,6 @@ export default function Contracts() {
         reviewerAccount: `${user?.firstName} ${user?.lastName}` || user?.username || 'Unknown',
         aiProvider: contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)',
         reviewInstructions: reviewInstructions || 'General contract review',
-        riskScore: contractAnalysis.riskScore,
         analysis: contractAnalysis.analysis,
         keyIssues: Array.isArray(contractAnalysis.keyIssues) ? contractAnalysis.keyIssues : [],
         recommendations: Array.isArray(contractAnalysis.recommendations) ? contractAnalysis.recommendations : []
@@ -2279,27 +2278,13 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               {/* Analysis Results */}
               {contractAnalysis && !isAnalyzing && (
                 <div className="space-y-6">
-                  {/* Risk Score Header */}
+                  {/* Analysis Header */}
                   <div className="bg-gradient-to-r from-slate-50 to-slate-100 border rounded-lg p-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-lg font-semibold text-slate-900">Contract Analysis Complete</h3>
-                        <p className="text-sm text-slate-600">
-                          Analysis provided by {contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)'}
-                        </p>
-                      </div>
-                      {contractAnalysis.riskScore !== null && (
-                        <div className="text-center">
-                          <div className={`text-3xl font-bold ${
-                            contractAnalysis.riskScore <= 3 ? "text-green-600" : 
-                            contractAnalysis.riskScore <= 6 ? "text-amber-500" : 
-                            "text-red-600"
-                          }`}>
-                            {contractAnalysis.riskScore}/10
-                          </div>
-                          <div className="text-xs text-slate-500 mt-1">Risk Score</div>
-                        </div>
-                      )}
+                    <div>
+                      <h3 className="text-lg font-semibold text-slate-900">Contract Analysis Complete</h3>
+                      <p className="text-sm text-slate-600">
+                        Analysis provided by {contractAnalysis.provider === 'xai' ? 'Grok (xAI)' : 'ChatGPT (OpenAI)'}
+                      </p>
                     </div>
                   </div>
                   

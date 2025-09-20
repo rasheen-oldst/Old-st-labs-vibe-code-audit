@@ -215,8 +215,6 @@ async function performContractAnalysis(
     **DISCLAIMER**
     This review does not constitute review by a lawyer. AI makes mistakes and it is recommended that a trained legal professional reviews the contract and this output report, and issues a professional opinion on the status of the contract and what needs resolving in it.
 
-    **RISK ASSESSMENT**
-    Overall Risk Score: [1-10] - [Risk Level Description]
 
     **CLAUSE-SPECIFIC ISSUES**
     [Only include this section if specific clauses have issues. Always reference the actual clause numbers from the contract (e.g., "Clause 3.2", "Section 5.1", "Article 7")]
@@ -278,7 +276,6 @@ async function performContractAnalysis(
       "Unable to analyze the contract. Please try again or consult a legal professional.";
 
     // Parse the response to extract structured data
-    const riskScore = extractRiskScore(response);
     const keyIssues = extractKeyIssues(response);
     const recommendations = extractRecommendations(response);
     
@@ -290,7 +287,6 @@ async function performContractAnalysis(
       contractId: contract.id,
       companyId: contract.companyId,
       analysis: response,
-      riskScore: riskScore,
       keyIssues: keyIssues,
       recommendations: recommendations,
       jurisdiction: jurisdiction,
@@ -315,29 +311,6 @@ async function performContractAnalysis(
   }
 }
 
-/**
- * Extract risk score from the analysis text
- */
-function extractRiskScore(analysisText: string): number | null {
-  try {
-    // Look for risk score patterns like "Risk Score: 7/10" or "Risk Score: 7" 
-    const riskScoreRegex = /risk\s*score:?\s*([0-9]{1,2})(?:\/10)?/i;
-    const match = analysisText.match(riskScoreRegex);
-    
-    if (match && match[1]) {
-      const score = parseInt(match[1], 10);
-      // Validate the score is between 1-10
-      if (score >= 1 && score <= 10) {
-        return score;
-      }
-    }
-    
-    return null;
-  } catch (error) {
-    console.error("Error extracting risk score:", error);
-    return null;
-  }
-}
 
 /**
  * Extract key issues from the analysis text
@@ -606,7 +579,6 @@ Important: This is an AI analysis and should not replace professional legal advi
       "Unable to analyze the contract. Please try again or consult a legal professional.";
 
     // Parse the response to extract structured data
-    const riskScore = extractRiskScore(response);
     const keyIssues = extractKeyIssues(response);
     const recommendations = extractRecommendations(response);
     
@@ -619,7 +591,6 @@ Important: This is an AI analysis and should not replace professional legal advi
       contractId: 0, // No actual contract ID
       companyId: tempContract.companyId,
       analysis: response,
-      riskScore: riskScore,
       keyIssues: keyIssues,
       recommendations: recommendations,
       jurisdiction: company.country || "United Kingdom",
