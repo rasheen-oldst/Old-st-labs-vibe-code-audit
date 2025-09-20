@@ -1371,8 +1371,14 @@ export default function Contracts() {
       return await response.json();
     },
     onSuccess: (data) => {
+      console.log("✅ SUCCESS: Contract rewrite completed!");
+      console.log("✅ Data received:", data);
+      console.log("✅ Has rewrittenContract?", !!data.rewrittenContract);
+      
       if (data.rewrittenContract) {
+        console.log("✅ Setting rewritten contract state...");
         setRewrittenContract(data.rewrittenContract);
+        console.log("✅ State set successfully!");
       }
       setIsRewriting(false);
       toast({
@@ -2689,7 +2695,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                             {(contractAnalysis.keyIssues as string[]).map((issue, index) => (
                               <li key={index} className="flex items-start gap-2">
                                 <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
-                                <span className="text-sm text-slate-700">{issue}</span>
+                                <span className="text-sm text-slate-700">{String(issue)}</span>
                               </li>
                             ))}
                           </ul>
@@ -2711,7 +2717,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                             {(contractAnalysis.recommendations as string[]).map((recommendation, index) => (
                               <li key={index} className="flex items-start gap-2">
                                 <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
-                                <span className="text-sm text-slate-700">{recommendation}</span>
+                                <span className="text-sm text-slate-700">{String(recommendation)}</span>
                               </li>
                             ))}
                           </ul>
