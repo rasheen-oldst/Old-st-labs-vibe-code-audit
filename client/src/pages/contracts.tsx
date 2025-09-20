@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   Loader2, Plus, FileText, AlertTriangle, Download, Archive, 
   Pencil, Trash2, Eye, FileCheck, FileWarning, FileScan, 
-  FileSearch, Lightbulb, RotateCcw
+  FileSearch, Lightbulb, RotateCcw, ChevronDown
 } from "lucide-react";
 import { Contract, insertContractSchema, PaymentMilestone, ContractAnalysis } from "@shared/schema";
 import { z } from "zod";
@@ -31,6 +31,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // Enhanced Analysis Display Component
 interface ParsedAnalysis {
@@ -1571,25 +1572,83 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
   };
 
   // Download rewritten contract
-  const downloadRewrittenContract = (rewrittenContent: string) => {
+  const downloadRewrittenContract = async (rewrittenContent: string, format: 'txt' | 'pdf' | 'docx' = 'pdf') => {
     if (!reviewingContract) return;
     
     try {
-      const blob = new Blob([rewrittenContent], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${reviewingContract.name}-rewritten.txt`;
-      document.body.appendChild(a);
-      a.click();
-      URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      if (format === 'txt') {
+        // Download as text file
+        const blob = new Blob([rewrittenContent], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${reviewingContract.name}-rewritten.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } else if (format === 'pdf') {
+        // Generate and download PDF
+        const response = await fetch('/api/contracts/generate-pdf', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            contractContent: rewrittenContent,
+            contractName: reviewingContract.name
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to generate PDF');
+        }
+
+        // Get the blob from response
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${reviewingContract.name}-rewritten.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } else if (format === 'docx') {
+        // Generate and download Word document
+        const response = await fetch('/api/contracts/generate-docx', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            contractContent: rewrittenContent,
+            contractName: reviewingContract.name
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to generate Word document');
+        }
+
+        // Get the blob from response
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${reviewingContract.name}-rewritten.docx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
       
       toast({
         title: "Contract downloaded",
-        description: "The rewritten contract has been downloaded successfully.",
+        description: `The rewritten contract has been downloaded as ${format.toUpperCase()} successfully.`,
       });
     } catch (error) {
+      console.error("Error downloading contract:", error);
       toast({
         title: "Download failed",
         description: "Failed to download the rewritten contract.",
@@ -2572,15 +2631,42 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                             <RotateCcw className="h-4 w-4 mr-2" />
                             Re-analyze Contract
                           </Button>
-                          <Button
-                            onClick={() => downloadRewrittenContract(rewrittenContract)}
-                            variant="outline"
-                            size="sm"
-                            data-testid="button-download-rewritten"
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Download
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                data-testid="button-download-rewritten"
+                              >
+                                <Download className="h-4 w-4 mr-2" />
+                                Download
+                                <ChevronDown className="h-4 w-4 ml-2" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'pdf')}
+                                data-testid="download-pdf-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as PDF
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'docx')}
+                                data-testid="download-docx-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as Word
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'txt')}
+                                data-testid="download-txt-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as Text
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </CardContent>
                     </Card>

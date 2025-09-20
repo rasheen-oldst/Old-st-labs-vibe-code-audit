@@ -19,7 +19,7 @@ declare global {
     }
   }
 }
-import { generateDocumentPdf, archiveDocument } from "./pdf-generator";
+import { generateDocumentPdf, archiveDocument, generateContractPdf, generateContractDocx } from "./pdf-generator";
 import { generateAIResponse, getChatHistory, deleteMessage } from './ai-service';
 import { analyzeContract, analyzeContractFile, ContractAnalysisProvider } from './contract-analysis-service';
 import { fetchCompanyDetails, getSicCodesWithDescriptions, updateCompanySicCodes } from './companies-house-service';
@@ -2850,6 +2850,104 @@ IMPORTANT: Format the output as HTML with proper formatting:
       console.error("Error analyzing contract text:", error);
       res.status(500).json({ 
         message: "Failed to analyze contract text", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
+  // Generate PDF for rewritten contract
+  app.post("/api/contracts/generate-pdf", isUser, async (req, res) => {
+    try {
+      const { contractContent, contractName } = req.body;
+      
+      if (!contractContent || !contractName) {
+        return res.status(400).json({ 
+          message: "Contract content and name are required" 
+        });
+      }
+
+      // Generate PDF from contract content
+      const pdfPath = await generateContractPdf(contractContent, contractName);
+      
+      // Get the filename from the path
+      const filename = path.basename(pdfPath);
+      
+      // Set headers for PDF download
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      
+      // Send the file
+      res.sendFile(pdfPath, (err) => {
+        if (err) {
+          console.error("Error sending PDF file:", err);
+          if (!res.headersSent) {
+            res.status(500).json({ message: "Failed to download PDF" });
+          }
+        } else {
+          // Clean up the temporary file after sending
+          setTimeout(() => {
+            fs.unlink(pdfPath, (unlinkErr) => {
+              if (unlinkErr) {
+                console.error("Error deleting temporary PDF:", unlinkErr);
+              }
+            });
+          }, 5000); // Delete after 5 seconds
+        }
+      });
+      
+    } catch (error) {
+      console.error("Error generating contract PDF:", error);
+      res.status(500).json({ 
+        message: "Failed to generate PDF", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
+  // Generate Word document for rewritten contract
+  app.post("/api/contracts/generate-docx", isUser, async (req, res) => {
+    try {
+      const { contractContent, contractName } = req.body;
+      
+      if (!contractContent || !contractName) {
+        return res.status(400).json({ 
+          message: "Contract content and name are required" 
+        });
+      }
+
+      // Generate Word document from contract content
+      const docxPath = await generateContractDocx(contractContent, contractName);
+      
+      // Get the filename from the path
+      const filename = path.basename(docxPath);
+      
+      // Set headers for Word document download
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      
+      // Send the file
+      res.sendFile(docxPath, (err) => {
+        if (err) {
+          console.error("Error sending Word file:", err);
+          if (!res.headersSent) {
+            res.status(500).json({ message: "Failed to download Word document" });
+          }
+        } else {
+          // Clean up the temporary file after sending
+          setTimeout(() => {
+            fs.unlink(docxPath, (unlinkErr) => {
+              if (unlinkErr) {
+                console.error("Error deleting temporary Word document:", unlinkErr);
+              }
+            });
+          }, 5000); // Delete after 5 seconds
+        }
+      });
+      
+    } catch (error) {
+      console.error("Error generating contract Word document:", error);
+      res.status(500).json({ 
+        message: "Failed to generate Word document", 
         error: error instanceof Error ? error.message : "Unknown error" 
       });
     }
