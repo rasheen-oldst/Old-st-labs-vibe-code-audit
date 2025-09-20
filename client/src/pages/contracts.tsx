@@ -782,8 +782,11 @@ export default function Contracts() {
   // Contract rewrite states
   const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
-  const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
+  const [rewrittenContracts, setRewrittenContracts] = useState<Map<number, string>>(new Map());
   const [isRewriting, setIsRewriting] = useState(false);
+  
+  // Get rewritten contract for current contract
+  const rewrittenContract = reviewingContract ? rewrittenContracts.get(reviewingContract.id) || null : null;
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -1371,7 +1374,9 @@ export default function Contracts() {
       return await response.json();
     },
     onSuccess: (data) => {
-      setRewrittenContract(data.rewrittenContract);
+      if (data.rewrittenContract && reviewingContract) {
+        setRewrittenContracts(prev => new Map(prev.set(reviewingContract.id, data.rewrittenContract)));
+      }
       setIsRewriting(false);
       toast({
         title: "Contract rewritten successfully",
@@ -1444,7 +1449,6 @@ export default function Contracts() {
     // Set the contract for review
     setReviewingContract(contract);
     setContractAnalysis(null);
-    setRewrittenContract(null); // Clear any previous rewritten contract
     setIsReviewDialogOpen(true);
     
     // Start the analysis
@@ -2503,7 +2507,6 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
             setIsReviewDialogOpen(false);
             setReviewingContract(null);
             setContractAnalysis(null);
-            setRewrittenContract(null);
             setSelectedAmendments([]);
             setSelectedOmissions([]);
           }
@@ -2605,7 +2608,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   
                   {/* Rewritten Contract Display */}
                   {rewrittenContract && (
-                    <Card className="mt-6">
+                    <Card className="mt-6" data-testid="rewritten-contract-section">
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center text-green-600">
                           <FileCheck className="h-5 w-5 mr-2" />
@@ -2731,7 +2734,6 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 setIsReviewDialogOpen(false);
                 setReviewingContract(null);
                 setContractAnalysis(null);
-                setRewrittenContract(null);
                 setSelectedAmendments([]);
                 setSelectedOmissions([]);
               }}
