@@ -2974,15 +2974,15 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               
               {reviewFile && (
                 <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <FileText className="h-4 w-4 text-green-600" />
-                  <span className="text-sm font-medium text-green-800">
+                  <FileText className="h-4 w-4 text-green-600 flex-shrink-0" />
+                  <span className="text-sm font-medium text-green-800 break-words flex-1 min-w-0">
                     {reviewFile.name}
                   </span>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setReviewFile(null)}
-                    className="ml-auto h-6 w-6 p-0 text-green-600 hover:text-green-800"
+                    className="ml-auto h-6 w-6 p-0 text-green-600 hover:text-green-800 flex-shrink-0"
                   >
                     ×
                   </Button>
