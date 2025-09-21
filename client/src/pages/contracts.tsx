@@ -2599,78 +2599,8 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   {/* Enhanced Structured Analysis Content */}
                   <EnhancedAnalysisDisplay 
                     analysis={contractAnalysis.analysis} 
-                    allowSelection={true}
-                    onSelectionsChange={handleSelectionsChange}
+                    allowSelection={false}
                   />
-                  
-                  {/* Rewritten Contract Display */}
-                  {rewrittenContract && (
-                    <Card className="mt-6">
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center text-green-600">
-                          <FileCheck className="h-5 w-5 mr-2" />
-                          Rewritten Contract
-                        </CardTitle>
-                        <CardDescription>
-                          The contract has been updated with your selected amendments and omissions.
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
-                          <pre className="whitespace-pre-wrap text-sm text-slate-700">
-                            {rewrittenContract}
-                          </pre>
-                        </div>
-                        <div className="mt-4 flex gap-2">
-                          <Button
-                            onClick={() => handleReanalyzeContract(rewrittenContract)}
-                            variant="outline"
-                            size="sm"
-                            data-testid="button-reanalyze-contract"
-                          >
-                            <RotateCcw className="h-4 w-4 mr-2" />
-                            Re-analyze Contract
-                          </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                data-testid="button-download-rewritten"
-                              >
-                                <Download className="h-4 w-4 mr-2" />
-                                Download
-                                <ChevronDown className="h-4 w-4 ml-2" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem 
-                                onClick={() => downloadRewrittenContract(rewrittenContract, 'pdf')}
-                                data-testid="download-pdf-option"
-                              >
-                                <FileText className="h-4 w-4 mr-2" />
-                                Download as PDF
-                              </DropdownMenuItem>
-                              <DropdownMenuItem 
-                                onClick={() => downloadRewrittenContract(rewrittenContract, 'docx')}
-                                data-testid="download-docx-option"
-                              >
-                                <FileText className="h-4 w-4 mr-2" />
-                                Download as Word
-                              </DropdownMenuItem>
-                              <DropdownMenuItem 
-                                onClick={() => downloadRewrittenContract(rewrittenContract, 'txt')}
-                                data-testid="download-txt-option"
-                              >
-                                <FileText className="h-4 w-4 mr-2" />
-                                Download as Text
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  )}
                   
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2745,26 +2675,6 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               >
                 <Download className="mr-2 h-4 w-4" />
                 Download Analysis
-              </Button>
-            )}
-            {contractAnalysis && (
-              <Button
-                onClick={handleRewriteContract}
-                disabled={!contractAnalysis || isRewriting || (selectedAmendments.filter(a => a.selected).length === 0 && selectedOmissions.filter(o => o.selected).length === 0)}
-                variant="default"
-                data-testid="button-rewrite-contract"
-              >
-                {isRewriting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Rewriting...
-                  </>
-                ) : (
-                  <>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Rewrite Contract
-                  </>
-                )}
               </Button>
             )}
           </DialogFooter>
