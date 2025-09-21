@@ -1396,6 +1396,11 @@ export default function Contracts() {
         console.log("✅ Forcing component update...");
         // Force component re-render by updating a different state
         setIsRewriting(false);
+        // Additional force re-render by updating form state
+        setTimeout(() => {
+          console.log("🔄 FORCE: Additional re-render trigger");
+          setSelectedAmendments(prev => [...prev]);
+        }, 50);
       }
       toast({
         title: "Contract rewritten successfully",
@@ -2685,7 +2690,10 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {rewrittenContract && (
+              {(() => {
+                console.log("🔍 RENDER: Checking rewrittenContract -", !!rewrittenContract, typeof rewrittenContract);
+                return rewrittenContract;
+              })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center text-green-600">
