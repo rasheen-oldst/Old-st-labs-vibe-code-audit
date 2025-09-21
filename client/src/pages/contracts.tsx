@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -782,76 +782,8 @@ export default function Contracts() {
   // Contract rewrite states
   const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
-  const [isRewriting, setIsRewriting] = useState(false);
-  
-  // Generate scoped storage key for this contract (no fallback to prevent bleeding)
-  const getStorageKey = () => {
-    if (selectedContract) {
-      return `rewrittenContract:${selectedContract.companyId}:${selectedContract.id}`;
-    }
-    return null;
-  };
-  
-  // Persistent storage for rewritten contract (no initial value to prevent bleed)
   const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
-  const [rewrittenContractTrigger, setRewrittenContractTrigger] = useState(0);
-  
-  // Backup storage using ref to bypass React state issues
-  const rewrittenContractRef = useRef<string | null>(null);
-  
-  // Consolidated effect: clear state then restore from scoped storage if available
-  useEffect(() => {
-    // Clear previous state first
-    setRewrittenContract(null);
-    rewrittenContractRef.current = null;
-    
-    const storageKey = getStorageKey();
-    console.log("🔄 Contract changed, key:", storageKey);
-    
-    if (storageKey) {
-      let restored = false;
-      try {
-        const persisted = sessionStorage.getItem(storageKey);
-        console.log("🏗️ Persisted contract found:", !!persisted);
-        if (persisted) {
-          console.log("🏗️ Restoring persisted contract to state");
-          setRewrittenContract(persisted);
-          rewrittenContractRef.current = persisted;
-          restored = true;
-        }
-      } catch (e) {
-        console.warn("⚠️ Failed to read from sessionStorage:", e);
-      }
-      
-      // One-time migration: clean up legacy global key
-      try {
-        const legacyData = sessionStorage.getItem('rewrittenContract');
-        if (legacyData) {
-          console.log("🔄 Migrating legacy global key to scoped key");
-          sessionStorage.setItem(storageKey, legacyData);
-          sessionStorage.removeItem('rewrittenContract');
-          if (!restored) {
-            setRewrittenContract(legacyData);
-            rewrittenContractRef.current = legacyData;
-          }
-        }
-      } catch (e) {
-        console.warn("⚠️ Failed to migrate legacy key:", e);
-      }
-    } else {
-      console.log("🚫 No contract selected - no storage operations");
-    }
-    
-    setRewrittenContractTrigger(prev => prev + 1);
-  }, [selectedContract?.id]);
-  
-  // Debug effect to track rewrittenContract state changes
-  useEffect(() => {
-    console.log("🔥 useEffect: rewrittenContract state:", !!rewrittenContract, "Type:", typeof rewrittenContract);
-    if (rewrittenContract) {
-      console.log("🔥 useEffect: rewrittenContract has content! Length:", rewrittenContract.length);
-    }
-  }, [rewrittenContract]);
+  const [isRewriting, setIsRewriting] = useState(false);
   
   // Fetch contracts
   const { data: contracts = [], isLoading } = useQuery<Contract[]>({
@@ -911,7 +843,7 @@ export default function Contracts() {
       currency: "GBP",
       contractFile: undefined,
       notes: "",
-      companyId: user?.companyId ?? undefined,
+      companyId: user?.companyId,
       createdBy: user?.id,
       updatedBy: user?.id,
     },
@@ -930,7 +862,7 @@ export default function Contracts() {
       currency: "GBP",
       contractFile: undefined,
       notes: "",
-      companyId: user?.companyId ?? undefined,
+      companyId: user?.companyId,
       createdBy: user?.id,
       updatedBy: user?.id,
     },
@@ -945,10 +877,10 @@ export default function Contracts() {
       counterpartyName: contract.counterpartyName,
       startDate: contract.startDate ? new Date(contract.startDate) : new Date(),
       expiryDate: contract.expiryDate ? new Date(contract.expiryDate) : new Date(),
-      value: undefined,
+      value: contract.value,
       currency: contract.currency || "GBP",
       notes: contract.notes || "",
-      companyId: user?.companyId ?? undefined,
+      companyId: user?.companyId,
       updatedBy: user?.id,
     });
   };
@@ -1137,17 +1069,11 @@ export default function Contracts() {
       if (selectedContract.status === "archived") {
         status = "archived";
       } else {
-        const expiryDate = values.expiryDate || new Date();
-        const now = new Date();
-        const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-        
-        if (expiryDate <= now) {
-          status = "expired";
-        } else if (expiryDate <= thirtyDaysFromNow) {
-          status = "expiring_soon";
-        } else {
-          status = "current";
-        }
+        status = calculateContractStatus({
+          ...values,
+          expiryDate: values.expiryDate || new Date(),
+          status: "current" 
+        });
       }
       
       // Add essential fields
@@ -1445,37 +1371,8 @@ export default function Contracts() {
       return await response.json();
     },
     onSuccess: (data) => {
-      console.log("✅ SUCCESS: Contract rewrite completed!");
-      console.log("✅ Data received:", data);
-      console.log("✅ Has rewrittenContract?", !!data.rewrittenContract);
-      
-      if (data.rewrittenContract) {
-        console.log("✅ Setting rewritten contract state...");
-        console.log("✅ Data content preview:", data.rewrittenContract.substring(0, 200));
-        
-        // Persist to sessionStorage first (survives component re-mounting)
-        const storageKey = getStorageKey();
-        if (storageKey) {
-          try {
-            sessionStorage.setItem(storageKey, data.rewrittenContract);
-            console.log("✅ Persisted to sessionStorage with key:", storageKey);
-          } catch (e) {
-            console.warn("⚠️ Failed to persist to sessionStorage:", e);
-          }
-        } else {
-          console.warn("⚠️ Cannot persist - no contract selected");
-        }
-        
-        // Set state and ref backup
-        rewrittenContractRef.current = data.rewrittenContract;
-        setRewrittenContract(data.rewrittenContract);
-        setRewrittenContractTrigger(prev => prev + 1);
-        setIsRewriting(false);
-        
-        console.log("✅ State set with trigger!");
-        console.log("✅ Ref backup set:", !!rewrittenContractRef.current);
-        console.log("✅ Total storage methods: sessionStorage + state + ref");
-      }
+      setRewrittenContract(data.rewrittenContract);
+      setIsRewriting(false);
       toast({
         title: "Contract rewritten successfully",
         description: "The contract has been updated with your selected amendments and omissions.",
@@ -1547,6 +1444,7 @@ export default function Contracts() {
     // Set the contract for review
     setReviewingContract(contract);
     setContractAnalysis(null);
+    setRewrittenContract(null); // Clear any previous rewritten contract
     setIsReviewDialogOpen(true);
     
     // Start the analysis
@@ -1572,7 +1470,6 @@ export default function Contracts() {
       });
       return;
     }
-    
 
     const selectedAmendmentItems = selectedAmendments.filter(a => a.selected);
     const selectedOmissionItems = selectedOmissions.filter(o => o.selected);
@@ -1657,8 +1554,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
         provider: selectedAIProvider
       });
 
-      const data = await response.json();
-      setContractAnalysis(data);
+      setContractAnalysis(response);
       toast({
         title: "Contract re-analyzed",
         description: "The rewritten contract has been analyzed successfully.",
@@ -2607,6 +2503,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
             setIsReviewDialogOpen(false);
             setReviewingContract(null);
             setContractAnalysis(null);
+            setRewrittenContract(null);
             setSelectedAmendments([]);
             setSelectedOmissions([]);
           }
@@ -2700,168 +2597,128 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   </div>
                   
                   {/* Enhanced Structured Analysis Content */}
-                  <div>
-                    <EnhancedAnalysisDisplay 
-                      analysis={contractAnalysis.analysis} 
-                      allowSelection={true}
-                      onSelectionsChange={handleSelectionsChange}
-                    />
-                  </div>
+                  <EnhancedAnalysisDisplay 
+                    analysis={contractAnalysis.analysis} 
+                    allowSelection={true}
+                    onSelectionsChange={handleSelectionsChange}
+                  />
+                  
+                  {/* Rewritten Contract Display */}
+                  {rewrittenContract && (
+                    <Card className="mt-6">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center text-green-600">
+                          <FileCheck className="h-5 w-5 mr-2" />
+                          Rewritten Contract
+                        </CardTitle>
+                        <CardDescription>
+                          The contract has been updated with your selected amendments and omissions.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
+                          <pre className="whitespace-pre-wrap text-sm text-slate-700">
+                            {rewrittenContract}
+                          </pre>
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <Button
+                            onClick={() => handleReanalyzeContract(rewrittenContract)}
+                            variant="outline"
+                            size="sm"
+                            data-testid="button-reanalyze-contract"
+                          >
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Re-analyze Contract
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                data-testid="button-download-rewritten"
+                              >
+                                <Download className="h-4 w-4 mr-2" />
+                                Download
+                                <ChevronDown className="h-4 w-4 ml-2" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'pdf')}
+                                data-testid="download-pdf-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as PDF
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'docx')}
+                                data-testid="download-docx-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as Word
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                onClick={() => downloadRewrittenContract(rewrittenContract, 'txt')}
+                                data-testid="download-txt-option"
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Download as Text
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                   
                   {/* Key Issues and Recommendations Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Key Issues */}
-                    {(() => {
-                      const keyIssues = contractAnalysis.keyIssues as string[] | null;
-                      return keyIssues && Array.isArray(keyIssues) && keyIssues.length > 0 ? (
-                        <Card>
-                          <CardHeader className="pb-3">
-                            <CardTitle className="flex items-center text-amber-600">
-                              <FileWarning className="h-5 w-5 mr-2" />
-                              Key Issues
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <ul className="space-y-3">
-                              {keyIssues.map((issue, index) => (
-                                <li key={index} className="flex items-start gap-2">
-                                  <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
-                                  <span className="text-sm text-slate-700">{issue}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </CardContent>
-                        </Card>
-                      ) : null;
-                    })()}
+                    {contractAnalysis.keyIssues && Array.isArray(contractAnalysis.keyIssues) && contractAnalysis.keyIssues.length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center text-amber-600">
+                            <FileWarning className="h-5 w-5 mr-2" />
+                            Key Issues
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="space-y-3">
+                            {(contractAnalysis.keyIssues as string[]).map((issue, index) => (
+                              <li key={index} className="flex items-start gap-2">
+                                <div className="h-2 w-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
+                                <span className="text-sm text-slate-700">{issue}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    )}
                     
                     {/* Recommendations */}
-                    {(() => {
-                      const recommendations = contractAnalysis.recommendations as string[] | null;
-                      return recommendations && Array.isArray(recommendations) && recommendations.length > 0 ? (
-                        <Card>
-                          <CardHeader className="pb-3">
-                            <CardTitle className="flex items-center text-blue-600">
-                              <Lightbulb className="h-5 w-5 mr-2" />
-                              Recommendations
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <ul className="space-y-3">
-                              {recommendations.map((recommendation, index) => (
-                                <li key={index} className="flex items-start gap-2">
-                                  <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
-                                  <span className="text-sm text-slate-700">{recommendation}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </CardContent>
-                        </Card>
-                      ) : null;
-                    })()}
+                    {contractAnalysis.recommendations && Array.isArray(contractAnalysis.recommendations) && contractAnalysis.recommendations.length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center text-blue-600">
+                            <Lightbulb className="h-5 w-5 mr-2" />
+                            Recommendations
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="space-y-3">
+                            {(contractAnalysis.recommendations as string[]).map((recommendation, index) => (
+                              <li key={index} className="flex items-start gap-2">
+                                <div className="h-2 w-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                                <span className="text-sm text-slate-700">{recommendation}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    )}
                   </div>
                 </div>
-              )}
-
-              {/* Rewritten Contract Display - Independent of analysis state */}
-              {(() => {
-                const storageKey = getStorageKey();
-                const hasState = !!rewrittenContract;
-                const hasRef = !!rewrittenContractRef.current;
-                // Only read sessionStorage if we have a valid key
-                const sessionData = storageKey ? sessionStorage.getItem(storageKey) : null;
-                const hasSessionStorage = !!sessionData;
-                const displayContent = rewrittenContract || rewrittenContractRef.current || sessionData || "";
-                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "session:", hasSessionStorage, "key:", storageKey, "trigger:", rewrittenContractTrigger);
-                return displayContent;
-              })() && (
-                <Card className="mt-6" data-testid="rewritten-contract-section">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-green-600">
-                      <FileCheck className="h-5 w-5 mr-2" />
-                      Rewritten Contract
-                    </CardTitle>
-                    <CardDescription>
-                      The contract has been updated with your selected amendments and omissions.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
-                      <pre className="whitespace-pre-wrap text-sm text-slate-700">
-                        {rewrittenContract || rewrittenContractRef.current || (getStorageKey() ? sessionStorage.getItem(getStorageKey()) : null) || ""}
-                      </pre>
-                    </div>
-                    <div className="mt-4 flex gap-2">
-                      <Button
-                        onClick={() => {
-                          const storageKey = getStorageKey();
-                          const content = rewrittenContract || rewrittenContractRef.current || (storageKey ? sessionStorage.getItem(storageKey) : null) || "";
-                          handleReanalyzeContract(content);
-                        }}
-                        variant="outline"
-                        size="sm"
-                        data-testid="button-reanalyze-contract"
-                      >
-                        <RotateCcw className="h-4 w-4 mr-2" />
-                        Re-analyze Contract
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          const storageKey = getStorageKey();
-                          if (storageKey) {
-                            sessionStorage.removeItem(storageKey);
-                          }
-                          setRewrittenContract(null);
-                          rewrittenContractRef.current = null;
-                          setRewrittenContractTrigger(prev => prev + 1);
-                          console.log("🗑️ Cleared rewritten contract data for key:", storageKey);
-                        }}
-                        variant="outline"
-                        size="sm"
-                        data-testid="button-clear-contract"
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Clear Rewritten Contract
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            data-testid="button-download-rewritten"
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Download
-                            <ChevronDown className="h-4 w-4 ml-2" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'pdf')}
-                            data-testid="download-pdf-option"
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Download as PDF
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'docx')}
-                            data-testid="download-docx-option"
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Download as Word
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'txt')}
-                            data-testid="download-txt-option"
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Download as Text
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </CardContent>
-                </Card>
               )}
             </div>
           )}
@@ -2874,6 +2731,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                 setIsReviewDialogOpen(false);
                 setReviewingContract(null);
                 setContractAnalysis(null);
+                setRewrittenContract(null);
                 setSelectedAmendments([]);
                 setSelectedOmissions([]);
               }}
@@ -3205,18 +3063,16 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               </div>
               
               {reviewFile && (
-                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg overflow-hidden">
-                  <FileText className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0 overflow-hidden">
-                    <span className="text-sm font-medium text-green-800 block break-words break-all">
-                      {reviewFile.name}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <FileText className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-green-800">
+                    {reviewFile.name}
+                  </span>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setReviewFile(null)}
-                    className="flex-shrink-0 h-6 w-6 p-0 text-green-600 hover:text-green-800"
+                    className="ml-auto h-6 w-6 p-0 text-green-600 hover:text-green-800"
                   >
                     ×
                   </Button>
