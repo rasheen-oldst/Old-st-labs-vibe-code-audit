@@ -176,9 +176,23 @@ export function setupAuth(app: Express) {
   passport.use(
     new LocalStrategy(async (username, password, done) => {
       try {
-        const user = await storage.getUserByUsername(username);
+        // Support both username and email authentication
+        let user;
+        
+        // Check if the identifier is an email address
+        const isEmail = username.includes('@');
+        
+        if (isEmail) {
+          // Look up by email
+          const usersByEmail = await storage.getUsersByEmail(username);
+          user = usersByEmail.length > 0 ? usersByEmail[0] : null;
+        } else {
+          // Look up by username
+          user = await storage.getUserByUsername(username);
+        }
+        
         if (!user || !(await comparePasswords(password, user.password))) {
-          return done(null, false, { message: "Invalid username or password" });
+          return done(null, false, { message: "Invalid credentials" });
         } else {
           return done(null, user);
         }
@@ -460,9 +474,21 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // Helper function to get user by username or email
+  const getUserByUsernameOrEmail = async (identifier: string) => {
+    const isEmail = identifier.includes('@');
+    
+    if (isEmail) {
+      const usersByEmail = await storage.getUsersByEmail(identifier);
+      return usersByEmail.length > 0 ? usersByEmail[0] : null;
+    } else {
+      return await storage.getUserByUsername(identifier);
+    }
+  };
+
   // Check for account lockout
-  const checkAccountLockout = async (username: string) => {
-    const user = await storage.getUserByUsername(username);
+  const checkAccountLockout = async (identifier: string) => {
+    const user = await getUserByUsernameOrEmail(identifier);
     
     if (!user) return false;
     
@@ -475,8 +501,8 @@ export function setupAuth(app: Express) {
   };
 
   // Increment failed login attempts
-  const incrementFailedLoginAttempts = async (username: string) => {
-    const user = await storage.getUserByUsername(username);
+  const incrementFailedLoginAttempts = async (identifier: string) => {
+    const user = await getUserByUsernameOrEmail(identifier);
     
     if (!user) return;
     
@@ -530,7 +556,7 @@ export function setupAuth(app: Express) {
 
   app.post("/api/login", async (req, res, next) => {
     try {
-      const { username } = req.body;
+      const { username } = req.body; // Can be username or email
       
       // Check if account is locked
       if (username && await checkAccountLockout(username)) {
@@ -543,7 +569,7 @@ export function setupAuth(app: Express) {
         if (err) return next(err);
         
         if (!user) {
-          // Increment failed login attempts if username exists
+          // Increment failed login attempts if identifier exists
           if (username) {
             await incrementFailedLoginAttempts(username);
           }

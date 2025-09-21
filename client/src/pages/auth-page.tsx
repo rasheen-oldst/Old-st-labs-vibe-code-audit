@@ -24,7 +24,12 @@ import buybillLogo from "@assets/BUYBILL_Logo-01.png";
 
 const loginSchema = z.object({
   username: z.string().min(3, {
-    message: "Username must be at least 3 characters.",
+    message: "Please enter your email address or username.",
+  }).refine((val) => {
+    // Allow both email and username formats during transition
+    return val.includes('@') ? z.string().email().safeParse(val).success : val.length >= 3;
+  }, {
+    message: "Please enter a valid email address or username.",
   }),
   password: z.string().min(6, {
     message: "Password must be at least 6 characters.",
@@ -105,7 +110,7 @@ export default function AuthPage() {
       if (errorMessage.includes('Invalid credentials')) {
         loginForm.setError('password', { 
           type: 'manual', 
-          message: 'Username or password is incorrect' 
+          message: 'Email or password is incorrect' 
         });
       }
     }
@@ -318,12 +323,13 @@ export default function AuthPage() {
                             name="username"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Username</FormLabel>
+                                <FormLabel>Email</FormLabel>
                                 <FormControl>
                                   <Input 
-                                    placeholder="Enter your username" 
+                                    type="email"
+                                    placeholder="Enter your email address" 
                                     {...field} 
-                                    data-testid="input-username"
+                                    data-testid="input-email"
                                   />
                                 </FormControl>
                                 <FormMessage />
@@ -335,7 +341,7 @@ export default function AuthPage() {
                                     onClick={() => setShowUsernameReminder(true)}
                                     data-testid="link-forgot-username"
                                   >
-                                    Forgot your username?
+                                    Forgot your email?
                                   </Button>
                                 </div>
                               </FormItem>
