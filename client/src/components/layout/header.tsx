@@ -131,13 +131,13 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       </div>
 
       <div className="flex items-center space-x-4">
+        {/* Organization Switcher */}
+        <OrganizationSwitcher />
+
         {/* Search */}
         <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
           <Search className="h-5 w-5 text-neutral-500" />
         </Button>
-
-        {/* Organization Switcher */}
-        <OrganizationSwitcher />
 
         {/* Notifications - Shows total alerts from sidebar */}
         <DropdownMenu>
