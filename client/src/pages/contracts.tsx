@@ -1394,9 +1394,8 @@ export default function Contracts() {
         setRewrittenContract(data.rewrittenContract);
         console.log("✅ State set successfully!");
         console.log("✅ Forcing component update...");
-        // Force an additional state update to trigger re-render
+        // Force component re-render by updating a different state
         setIsRewriting(false);
-        setTimeout(() => setIsRewriting(false), 10);
       }
       toast({
         title: "Contract rewritten successfully",
@@ -2686,12 +2685,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               )}
 
               {/* Rewritten Contract Display - Independent of analysis state */}
-              {(() => {
-                console.log("🔍 RENDER DEBUG: rewrittenContract exists?", !!rewrittenContract);
-                console.log("🔍 RENDER DEBUG: rewrittenContract value:", rewrittenContract?.substring(0, 100) + "...");
-                console.log("🔍 RENDER DEBUG: rewrittenContract type:", typeof rewrittenContract);
-                return rewrittenContract;
-              })() && (
+              {rewrittenContract && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center text-green-600">
@@ -2710,7 +2704,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Button
-                        onClick={() => handleReanalyzeContract(rewrittenContract)}
+                        onClick={() => handleReanalyzeContract(rewrittenContract || "")}
                         variant="outline"
                         size="sm"
                         data-testid="button-reanalyze-contract"
@@ -2732,21 +2726,21 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract, 'pdf')}
+                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'pdf')}
                             data-testid="download-pdf-option"
                           >
                             <FileText className="h-4 w-4 mr-2" />
                             Download as PDF
                           </DropdownMenuItem>
                           <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract, 'docx')}
+                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'docx')}
                             data-testid="download-docx-option"
                           >
                             <FileText className="h-4 w-4 mr-2" />
                             Download as Word
                           </DropdownMenuItem>
                           <DropdownMenuItem 
-                            onClick={() => downloadRewrittenContract(rewrittenContract, 'txt')}
+                            onClick={() => downloadRewrittenContract(rewrittenContract || "", 'txt')}
                             data-testid="download-txt-option"
                           >
                             <FileText className="h-4 w-4 mr-2" />
