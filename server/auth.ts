@@ -756,7 +756,11 @@ export function setupAuth(app: Express) {
       });
       
       // Send email with reset link via SendGrid
-      const baseUrl = process.env.APP_URL || 'http://localhost:3000';
+      // Use Replit domain or fallback to APP_URL environment variable
+      const replitDomain = process.env.REPLIT_DOMAINS;
+      const baseUrl = replitDomain 
+        ? `https://${replitDomain}` 
+        : (process.env.APP_URL || 'http://localhost:3000');
       const resetLink = `${baseUrl}/reset-password?token=${token}`;
       
       try {
