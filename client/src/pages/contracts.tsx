@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -786,6 +786,9 @@ export default function Contracts() {
   const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
   const [rewrittenContractTrigger, setRewrittenContractTrigger] = useState(0);
   
+  // Backup storage using ref to bypass React state issues
+  const rewrittenContractRef = useRef<string | null>(null);
+  
   // Debug effect to track rewrittenContract state changes
   useEffect(() => {
     console.log("🔥 useEffect: rewrittenContract state:", !!rewrittenContract, "Type:", typeof rewrittenContract);
@@ -1394,12 +1397,14 @@ export default function Contracts() {
         console.log("✅ Setting rewritten contract state...");
         console.log("✅ Data content preview:", data.rewrittenContract.substring(0, 200));
         
-        // Force immediate state update
+        // Force immediate state update with ref backup
+        rewrittenContractRef.current = data.rewrittenContract;
         setRewrittenContract(data.rewrittenContract);
         setRewrittenContractTrigger(prev => prev + 1);
         setIsRewriting(false);
         
         console.log("✅ State set with trigger!");
+        console.log("✅ Ref backup set:", !!rewrittenContractRef.current);
       }
       toast({
         title: "Contract rewritten successfully",
@@ -2690,8 +2695,11 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
 
               {/* Rewritten Contract Display - Independent of analysis state */}
               {(() => {
-                console.log("🔍 RENDER: rewrittenContract -", !!rewrittenContract, "Trigger:", rewrittenContractTrigger);
-                return rewrittenContract;
+                const hasState = !!rewrittenContract;
+                const hasRef = !!rewrittenContractRef.current;
+                const displayContent = rewrittenContract || rewrittenContractRef.current;
+                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "trigger:", rewrittenContractTrigger);
+                return displayContent;
               })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
                   <CardHeader className="pb-3">
@@ -2706,7 +2714,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   <CardContent>
                     <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
                       <pre className="whitespace-pre-wrap text-sm text-slate-700">
-                        {rewrittenContract}
+                        {rewrittenContract || rewrittenContractRef.current}
                       </pre>
                     </div>
                     <div className="mt-4 flex gap-2">
