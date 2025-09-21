@@ -784,30 +784,66 @@ export default function Contracts() {
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
   
-  // Persistent storage for rewritten contract (survives component re-mounting)
-  const [rewrittenContract, setRewrittenContract] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem('rewrittenContract');
-    } catch {
-      return null;
+  // Generate scoped storage key for this contract (no fallback to prevent bleeding)
+  const getStorageKey = () => {
+    if (selectedContract) {
+      return `rewrittenContract:${selectedContract.companyId}:${selectedContract.id}`;
     }
-  });
+    return null;
+  };
+  
+  // Persistent storage for rewritten contract (no initial value to prevent bleed)
+  const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
   const [rewrittenContractTrigger, setRewrittenContractTrigger] = useState(0);
   
   // Backup storage using ref to bypass React state issues
   const rewrittenContractRef = useRef<string | null>(null);
   
-  // Component mounting debug
+  // Consolidated effect: clear state then restore from scoped storage if available
   useEffect(() => {
-    console.log("🏗️ COMPONENT MOUNTED - checking for persisted data");
-    const persisted = sessionStorage.getItem('rewrittenContract');
-    console.log("🏗️ Persisted contract found:", !!persisted);
-    if (persisted && !rewrittenContract) {
-      console.log("🏗️ Restoring persisted contract to state");
-      setRewrittenContract(persisted);
-      setRewrittenContractTrigger(prev => prev + 1);
+    // Clear previous state first
+    setRewrittenContract(null);
+    rewrittenContractRef.current = null;
+    
+    const storageKey = getStorageKey();
+    console.log("🔄 Contract changed, key:", storageKey);
+    
+    if (storageKey) {
+      let restored = false;
+      try {
+        const persisted = sessionStorage.getItem(storageKey);
+        console.log("🏗️ Persisted contract found:", !!persisted);
+        if (persisted) {
+          console.log("🏗️ Restoring persisted contract to state");
+          setRewrittenContract(persisted);
+          rewrittenContractRef.current = persisted;
+          restored = true;
+        }
+      } catch (e) {
+        console.warn("⚠️ Failed to read from sessionStorage:", e);
+      }
+      
+      // One-time migration: clean up legacy global key
+      try {
+        const legacyData = sessionStorage.getItem('rewrittenContract');
+        if (legacyData) {
+          console.log("🔄 Migrating legacy global key to scoped key");
+          sessionStorage.setItem(storageKey, legacyData);
+          sessionStorage.removeItem('rewrittenContract');
+          if (!restored) {
+            setRewrittenContract(legacyData);
+            rewrittenContractRef.current = legacyData;
+          }
+        }
+      } catch (e) {
+        console.warn("⚠️ Failed to migrate legacy key:", e);
+      }
+    } else {
+      console.log("🚫 No contract selected - no storage operations");
     }
-  }, []);
+    
+    setRewrittenContractTrigger(prev => prev + 1);
+  }, [selectedContract?.id]);
   
   // Debug effect to track rewrittenContract state changes
   useEffect(() => {
@@ -1418,11 +1454,16 @@ export default function Contracts() {
         console.log("✅ Data content preview:", data.rewrittenContract.substring(0, 200));
         
         // Persist to sessionStorage first (survives component re-mounting)
-        try {
-          sessionStorage.setItem('rewrittenContract', data.rewrittenContract);
-          console.log("✅ Persisted to sessionStorage");
-        } catch (e) {
-          console.warn("⚠️ Failed to persist to sessionStorage:", e);
+        const storageKey = getStorageKey();
+        if (storageKey) {
+          try {
+            sessionStorage.setItem(storageKey, data.rewrittenContract);
+            console.log("✅ Persisted to sessionStorage with key:", storageKey);
+          } catch (e) {
+            console.warn("⚠️ Failed to persist to sessionStorage:", e);
+          }
+        } else {
+          console.warn("⚠️ Cannot persist - no contract selected");
         }
         
         // Set state and ref backup
@@ -2724,11 +2765,14 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
 
               {/* Rewritten Contract Display - Independent of analysis state */}
               {(() => {
+                const storageKey = getStorageKey();
                 const hasState = !!rewrittenContract;
                 const hasRef = !!rewrittenContractRef.current;
-                const hasSessionStorage = !!sessionStorage.getItem('rewrittenContract');
-                const displayContent = rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract');
-                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "session:", hasSessionStorage, "trigger:", rewrittenContractTrigger);
+                // Only read sessionStorage if we have a valid key
+                const sessionData = storageKey ? sessionStorage.getItem(storageKey) : null;
+                const hasSessionStorage = !!sessionData;
+                const displayContent = rewrittenContract || rewrittenContractRef.current || sessionData || "";
+                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "session:", hasSessionStorage, "key:", storageKey, "trigger:", rewrittenContractTrigger);
                 return displayContent;
               })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
@@ -2744,12 +2788,16 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   <CardContent>
                     <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
                       <pre className="whitespace-pre-wrap text-sm text-slate-700">
-                        {rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract')}
+                        {rewrittenContract || rewrittenContractRef.current || (getStorageKey() ? sessionStorage.getItem(getStorageKey()) : null) || ""}
                       </pre>
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Button
-                        onClick={() => handleReanalyzeContract(rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract') || "")}
+                        onClick={() => {
+                          const storageKey = getStorageKey();
+                          const content = rewrittenContract || rewrittenContractRef.current || (storageKey ? sessionStorage.getItem(storageKey) : null) || "";
+                          handleReanalyzeContract(content);
+                        }}
                         variant="outline"
                         size="sm"
                         data-testid="button-reanalyze-contract"
@@ -2759,11 +2807,14 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                       </Button>
                       <Button
                         onClick={() => {
-                          sessionStorage.removeItem('rewrittenContract');
+                          const storageKey = getStorageKey();
+                          if (storageKey) {
+                            sessionStorage.removeItem(storageKey);
+                          }
                           setRewrittenContract(null);
                           rewrittenContractRef.current = null;
                           setRewrittenContractTrigger(prev => prev + 1);
-                          console.log("🗑️ Cleared all rewritten contract data");
+                          console.log("🗑️ Cleared rewritten contract data for key:", storageKey);
                         }}
                         variant="outline"
                         size="sm"
