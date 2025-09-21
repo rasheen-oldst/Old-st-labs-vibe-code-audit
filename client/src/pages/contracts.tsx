@@ -784,12 +784,13 @@ export default function Contracts() {
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
   const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
+  const [rewrittenContractTrigger, setRewrittenContractTrigger] = useState(0);
   
   // Debug effect to track rewrittenContract state changes
   useEffect(() => {
+    console.log("🔥 useEffect: rewrittenContract state:", !!rewrittenContract, "Type:", typeof rewrittenContract);
     if (rewrittenContract) {
-      console.log("🔥 useEffect: rewrittenContract state changed:", !!rewrittenContract, "Length:", rewrittenContract.length);
-      console.log("🔥 useEffect: Forcing component update...");
+      console.log("🔥 useEffect: rewrittenContract has content! Length:", rewrittenContract.length);
     }
   }, [rewrittenContract]);
   
@@ -1391,16 +1392,14 @@ export default function Contracts() {
       
       if (data.rewrittenContract) {
         console.log("✅ Setting rewritten contract state...");
+        console.log("✅ Data content preview:", data.rewrittenContract.substring(0, 200));
+        
+        // Force immediate state update
         setRewrittenContract(data.rewrittenContract);
-        console.log("✅ State set successfully!");
-        console.log("✅ Forcing component update...");
-        // Force component re-render by updating a different state
+        setRewrittenContractTrigger(prev => prev + 1);
         setIsRewriting(false);
-        // Additional force re-render by updating form state
-        setTimeout(() => {
-          console.log("🔄 FORCE: Additional re-render trigger");
-          setSelectedAmendments(prev => [...prev]);
-        }, 50);
+        
+        console.log("✅ State set with trigger!");
       }
       toast({
         title: "Contract rewritten successfully",
@@ -2691,7 +2690,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
 
               {/* Rewritten Contract Display - Independent of analysis state */}
               {(() => {
-                console.log("🔍 RENDER: Checking rewrittenContract -", !!rewrittenContract, typeof rewrittenContract);
+                console.log("🔍 RENDER: rewrittenContract -", !!rewrittenContract, "Trigger:", rewrittenContractTrigger);
                 return rewrittenContract;
               })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
