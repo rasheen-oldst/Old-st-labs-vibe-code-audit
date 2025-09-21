@@ -756,12 +756,32 @@ export function setupAuth(app: Express) {
       });
       
       // Send email with reset link via SendGrid
-      // Use Replit domain or fallback to APP_URL environment variable
-      const replitDomain = process.env.REPLIT_DOMAINS;
-      const baseUrl = replitDomain 
-        ? `https://${replitDomain}` 
-        : (process.env.APP_URL || 'http://localhost:3000');
+      // Determine the correct base URL based on environment
+      let baseUrl: string;
+      
+      // Check if we're in production (deployed) vs development
+      if (process.env.NODE_ENV === 'production' || process.env.REPLIT_ENVIRONMENT === 'production') {
+        // Production: use the custom domain
+        baseUrl = 'https://app.buybill.co';
+      } else if (process.env.APP_URL) {
+        // Development with custom APP_URL
+        baseUrl = process.env.APP_URL;
+      } else if (process.env.REPLIT_DOMAINS) {
+        // Development on Replit
+        baseUrl = `https://${process.env.REPLIT_DOMAINS}`;
+      } else {
+        // Local development fallback
+        baseUrl = 'http://localhost:3000';
+      }
+      
       const resetLink = `${baseUrl}/reset-password?token=${token}`;
+      
+      // Debug logging to help identify environment issues
+      console.log('Password reset URL generation:');
+      console.log('NODE_ENV:', process.env.NODE_ENV);
+      console.log('REPLIT_ENVIRONMENT:', process.env.REPLIT_ENVIRONMENT);
+      console.log('Generated baseUrl:', baseUrl);
+      console.log('Generated resetLink:', resetLink);
       
       try {
         
