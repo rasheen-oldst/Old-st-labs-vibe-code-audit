@@ -783,11 +783,31 @@ export default function Contracts() {
   const [selectedAmendments, setSelectedAmendments] = useState<AmendmentSelection[]>([]);
   const [selectedOmissions, setSelectedOmissions] = useState<OmissionSelection[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
-  const [rewrittenContract, setRewrittenContract] = useState<string | null>(null);
+  
+  // Persistent storage for rewritten contract (survives component re-mounting)
+  const [rewrittenContract, setRewrittenContract] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('rewrittenContract');
+    } catch {
+      return null;
+    }
+  });
   const [rewrittenContractTrigger, setRewrittenContractTrigger] = useState(0);
   
   // Backup storage using ref to bypass React state issues
   const rewrittenContractRef = useRef<string | null>(null);
+  
+  // Component mounting debug
+  useEffect(() => {
+    console.log("🏗️ COMPONENT MOUNTED - checking for persisted data");
+    const persisted = sessionStorage.getItem('rewrittenContract');
+    console.log("🏗️ Persisted contract found:", !!persisted);
+    if (persisted && !rewrittenContract) {
+      console.log("🏗️ Restoring persisted contract to state");
+      setRewrittenContract(persisted);
+      setRewrittenContractTrigger(prev => prev + 1);
+    }
+  }, []);
   
   // Debug effect to track rewrittenContract state changes
   useEffect(() => {
@@ -1397,7 +1417,15 @@ export default function Contracts() {
         console.log("✅ Setting rewritten contract state...");
         console.log("✅ Data content preview:", data.rewrittenContract.substring(0, 200));
         
-        // Force immediate state update with ref backup
+        // Persist to sessionStorage first (survives component re-mounting)
+        try {
+          sessionStorage.setItem('rewrittenContract', data.rewrittenContract);
+          console.log("✅ Persisted to sessionStorage");
+        } catch (e) {
+          console.warn("⚠️ Failed to persist to sessionStorage:", e);
+        }
+        
+        // Set state and ref backup
         rewrittenContractRef.current = data.rewrittenContract;
         setRewrittenContract(data.rewrittenContract);
         setRewrittenContractTrigger(prev => prev + 1);
@@ -1405,6 +1433,7 @@ export default function Contracts() {
         
         console.log("✅ State set with trigger!");
         console.log("✅ Ref backup set:", !!rewrittenContractRef.current);
+        console.log("✅ Total storage methods: sessionStorage + state + ref");
       }
       toast({
         title: "Contract rewritten successfully",
@@ -2697,8 +2726,9 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               {(() => {
                 const hasState = !!rewrittenContract;
                 const hasRef = !!rewrittenContractRef.current;
-                const displayContent = rewrittenContract || rewrittenContractRef.current;
-                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "trigger:", rewrittenContractTrigger);
+                const hasSessionStorage = !!sessionStorage.getItem('rewrittenContract');
+                const displayContent = rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract');
+                console.log("🔍 RENDER: state:", hasState, "ref:", hasRef, "session:", hasSessionStorage, "trigger:", rewrittenContractTrigger);
                 return displayContent;
               })() && (
                 <Card className="mt-6" data-testid="rewritten-contract-section">
@@ -2714,18 +2744,33 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   <CardContent>
                     <div className="bg-slate-50 p-4 rounded-lg max-h-96 overflow-y-auto">
                       <pre className="whitespace-pre-wrap text-sm text-slate-700">
-                        {rewrittenContract || rewrittenContractRef.current}
+                        {rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract')}
                       </pre>
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Button
-                        onClick={() => handleReanalyzeContract(rewrittenContract || "")}
+                        onClick={() => handleReanalyzeContract(rewrittenContract || rewrittenContractRef.current || sessionStorage.getItem('rewrittenContract') || "")}
                         variant="outline"
                         size="sm"
                         data-testid="button-reanalyze-contract"
                       >
                         <RotateCcw className="h-4 w-4 mr-2" />
                         Re-analyze Contract
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          sessionStorage.removeItem('rewrittenContract');
+                          setRewrittenContract(null);
+                          rewrittenContractRef.current = null;
+                          setRewrittenContractTrigger(prev => prev + 1);
+                          console.log("🗑️ Cleared all rewritten contract data");
+                        }}
+                        variant="outline"
+                        size="sm"
+                        data-testid="button-clear-contract"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Clear Rewritten Contract
                       </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
