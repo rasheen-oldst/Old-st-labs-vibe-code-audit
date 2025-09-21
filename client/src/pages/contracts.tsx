@@ -1756,13 +1756,6 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
         <div className="flex gap-2">
           <Button 
             variant="outline" 
-            onClick={() => setIsCreateDialogOpen(true)} 
-            disabled={user?.role === "viewer"}
-          >
-            <FileText className="mr-2 h-4 w-4" /> Create Contract
-          </Button>
-          <Button 
-            variant="outline" 
             onClick={() => setIsReviewUploadOpen(true)} 
             disabled={user?.role === "viewer"}
           >
