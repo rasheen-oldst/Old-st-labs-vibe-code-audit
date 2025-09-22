@@ -288,9 +288,6 @@ export default function AuthPage() {
                                   />
                                 </FormControl>
                                 <FormMessage />
-                                <p className="text-xs text-gray-500 mt-1">
-                                  During the transition, both email and username are accepted
-                                </p>
                                 <div className="flex justify-end mt-1">
                                   <Button 
                                     type="button" 
