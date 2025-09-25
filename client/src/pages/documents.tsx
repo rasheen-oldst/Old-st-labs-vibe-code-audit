@@ -942,6 +942,7 @@ export default function Documents() {
       
       {/* Business Document Modal */}
       <BusinessDocumentModal
+        key="business-document-modal"
         isOpen={isBusinessDocModalOpen}
         onClose={handleBusinessDocModalClose}
         externalGeneratedContent={businessDocGeneratedContent}
