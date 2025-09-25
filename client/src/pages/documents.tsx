@@ -92,31 +92,6 @@ export default function Documents() {
   } = useQuery<BusinessDocument[]>({
     queryKey: ["/api/business-documents"],
   });
-
-  // Fetch data needed for BusinessDocumentModal
-  const { data: company } = useQuery({
-    queryKey: ["/api/companies/current"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/companies/current");
-      return response.json();
-    }
-  });
-
-  const { data: userData } = useQuery({
-    queryKey: ["/api/user"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/user");
-      return response.json();
-    }
-  });
-
-  const { data: companyDirectors } = useQuery({
-    queryKey: ["/api/company-directors"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/company-directors");
-      return response.json();
-    }
-  });
   
   // Delete document mutation
   const deleteDocument = useMutation({
@@ -954,9 +929,6 @@ export default function Documents() {
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
         onClose={() => setIsBusinessDocModalOpen(false)}
-        company={company}
-        userData={userData}
-        companyDirectors={companyDirectors}
       />
       
       {/* Edit Business Document Modal */}

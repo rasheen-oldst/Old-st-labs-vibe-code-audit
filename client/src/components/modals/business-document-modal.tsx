@@ -4,26 +4,38 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 interface BusinessDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  company?: any;
-  userData?: any;
-  companyDirectors?: any[];
 }
 
-export default function BusinessDocumentModal({ 
-  isOpen, 
-  onClose, 
-  company, 
-  userData, 
-  companyDirectors 
-}: BusinessDocumentModalProps) {
+export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
   const [currentTab, setCurrentTab] = useState("ai");
-  const [dataLoaded, setDataLoaded] = useState(false);
+  const [modalData, setModalData] = useState<any>(null);
 
+  // ALTERNATIVE APPROACH: Manual fetch without useQuery
   useEffect(() => {
-    if (company && userData) {
-      setDataLoaded(true);
+    if (isOpen && !modalData) {
+      const fetchData = async () => {
+        try {
+          // Use fetch directly instead of useQuery
+          const [companyRes, userRes, directorsRes] = await Promise.all([
+            fetch('/api/companies/current'),
+            fetch('/api/user'),
+            fetch('/api/company-directors')
+          ]);
+
+          const company = await companyRes.json();
+          const userData = await userRes.json();
+          const companyDirectors = await directorsRes.json();
+
+          setModalData({ company, userData, companyDirectors });
+        } catch (error) {
+          console.error('Error fetching modal data:', error);
+          setModalData({ error: 'Failed to load data' });
+        }
+      };
+
+      fetchData();
     }
-  }, [company, userData]);
+  }, [isOpen, modalData]);
 
   if (!isOpen) return null;
 
@@ -41,7 +53,7 @@ export default function BusinessDocumentModal({
           <div>
             <h2 className="text-lg font-semibold">Create Document</h2>
             <p className="text-sm text-gray-600 mt-1">
-              FIXED: Using pre-fetched data from props (no useQuery hooks in modal)
+              ALTERNATIVE: Manual fetch without useQuery hooks
             </p>
           </div>
           <button 
@@ -62,41 +74,38 @@ export default function BusinessDocumentModal({
               <div className="bg-gray-50 p-4 rounded-lg">
                 <h3 className="font-medium mb-3">AI Document Generation</h3>
                 <p className="text-sm text-gray-600">
-                  FIXED: Reading pre-fetched data from props (no useQuery crashes)
+                  ALTERNATIVE: Manual fetch without useQuery hooks
                 </p>
                 
-                {company && (
-                  <div className="mt-2 text-xs text-green-600">
-                    ✓ Company data available: {company.name}
-                  </div>
-                )}
-                {userData && (
-                  <div className="mt-1 text-xs text-green-600">
-                    ✓ User data available: {userData.firstName} {userData.lastName}
-                  </div>
-                )}
-                {companyDirectors && companyDirectors.length > 0 && (
-                  <div className="mt-1 text-xs text-green-600">
-                    ✓ Directors available: {companyDirectors.length} directors
-                  </div>
-                )}
-                
-                {!company && (
+                {!modalData ? (
                   <div className="mt-2 text-xs text-gray-500">
-                    ⏳ Waiting for company data...
+                    ⏳ Loading data with manual fetch...
                   </div>
-                )}
-                
-                {!userData && (
-                  <div className="mt-1 text-xs text-gray-500">
-                    ⏳ Waiting for user data...
+                ) : modalData.error ? (
+                  <div className="mt-2 text-xs text-red-600">
+                    ⚠ Error: {modalData.error}
                   </div>
-                )}
-                
-                {dataLoaded && (
-                  <div className="mt-3 text-xs text-blue-600 font-semibold">
-                    🎉 Ready for document creation! (No React crashes!)
-                  </div>
+                ) : (
+                  <>
+                    {modalData.company && (
+                      <div className="mt-2 text-xs text-green-600">
+                        ✓ Company data loaded: {modalData.company.name}
+                      </div>
+                    )}
+                    {modalData.userData && (
+                      <div className="mt-1 text-xs text-green-600">
+                        ✓ User data loaded: {modalData.userData.firstName} {modalData.userData.lastName}
+                      </div>
+                    )}
+                    {modalData.companyDirectors && modalData.companyDirectors.length > 0 && (
+                      <div className="mt-1 text-xs text-green-600">
+                        ✓ Directors loaded: {modalData.companyDirectors.length} directors
+                      </div>
+                    )}
+                    <div className="mt-3 text-xs text-blue-600 font-semibold">
+                      🎉 Ready for document creation! (No useQuery, no crashes!)
+                    </div>
+                  </>
                 )}
               </div>
             </TabsContent>
