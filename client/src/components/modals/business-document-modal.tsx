@@ -1,66 +1,23 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface BusinessDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  company?: any;
+  userData?: any;
+  companyDirectors?: any[];
 }
 
-export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
+export default function BusinessDocumentModal({ 
+  isOpen, 
+  onClose, 
+  company, 
+  userData, 
+  companyDirectors 
+}: BusinessDocumentModalProps) {
   const [currentTab, setCurrentTab] = useState("ai");
   const [dataLoaded, setDataLoaded] = useState(false);
-
-  // FIXED: Delay query execution to prevent React crashes
-  const [enableQueries, setEnableQueries] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      // Delay queries slightly to let modal stabilize
-      const timer = setTimeout(() => {
-        setEnableQueries(true);
-      }, 50);
-      return () => clearTimeout(timer);
-    } else {
-      setEnableQueries(false);
-      setDataLoaded(false);
-    }
-  }, [isOpen]);
-
-  // Safe queries with error boundaries
-  const { data: company, error: companyError } = useQuery({
-    queryKey: ["/api/companies/current"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/companies/current");
-      return response.json();
-    },
-    enabled: enableQueries,
-    retry: false,
-    throwOnError: false
-  });
-
-  const { data: userData, error: userError } = useQuery({
-    queryKey: ["/api/user"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/user");
-      return response.json();
-    },
-    enabled: enableQueries,
-    retry: false,
-    throwOnError: false
-  });
-
-  const { data: companyDirectors, error: directorsError } = useQuery({
-    queryKey: ["/api/company-directors"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/company-directors");
-      return response.json();
-    },
-    enabled: enableQueries,
-    retry: false,
-    throwOnError: false
-  });
 
   useEffect(() => {
     if (company && userData) {
@@ -84,7 +41,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
           <div>
             <h2 className="text-lg font-semibold">Create Document</h2>
             <p className="text-sm text-gray-600 mt-1">
-              FIXED: Safe query implementation with error handling
+              FIXED: Using pre-fetched data from props (no useQuery hooks in modal)
             </p>
           </div>
           <button 
@@ -105,46 +62,40 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               <div className="bg-gray-50 p-4 rounded-lg">
                 <h3 className="font-medium mb-3">AI Document Generation</h3>
                 <p className="text-sm text-gray-600">
-                  Fixed query implementation with proper error handling
+                  FIXED: Reading pre-fetched data from props (no useQuery crashes)
                 </p>
-                
-                {!enableQueries && (
-                  <div className="mt-2 text-xs text-gray-500">
-                    ⏳ Initializing queries...
-                  </div>
-                )}
-                
-                {companyError && (
-                  <div className="mt-2 text-xs text-red-600">
-                    ⚠ Company data error: {companyError.message}
-                  </div>
-                )}
-                
-                {userError && (
-                  <div className="mt-1 text-xs text-red-600">
-                    ⚠ User data error: {userError.message}
-                  </div>
-                )}
                 
                 {company && (
                   <div className="mt-2 text-xs text-green-600">
-                    ✓ Company data loaded: {company.name}
+                    ✓ Company data available: {company.name}
                   </div>
                 )}
                 {userData && (
                   <div className="mt-1 text-xs text-green-600">
-                    ✓ User data loaded: {userData.firstName} {userData.lastName}
+                    ✓ User data available: {userData.firstName} {userData.lastName}
                   </div>
                 )}
                 {companyDirectors && companyDirectors.length > 0 && (
                   <div className="mt-1 text-xs text-green-600">
-                    ✓ Directors loaded: {companyDirectors.length} directors
+                    ✓ Directors available: {companyDirectors.length} directors
+                  </div>
+                )}
+                
+                {!company && (
+                  <div className="mt-2 text-xs text-gray-500">
+                    ⏳ Waiting for company data...
+                  </div>
+                )}
+                
+                {!userData && (
+                  <div className="mt-1 text-xs text-gray-500">
+                    ⏳ Waiting for user data...
                   </div>
                 )}
                 
                 {dataLoaded && (
                   <div className="mt-3 text-xs text-blue-600 font-semibold">
-                    🎉 Ready for document creation!
+                    🎉 Ready for document creation! (No React crashes!)
                   </div>
                 )}
               </div>
