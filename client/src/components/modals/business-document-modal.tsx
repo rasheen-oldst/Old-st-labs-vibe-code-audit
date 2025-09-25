@@ -426,8 +426,22 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Set the formatted content with document control info (no approval section for drafts)
       const finalContent = documentControl + formattedContent;
+      console.log("🔧 DEBUG: Setting generated content", { 
+        contentLength: finalContent?.length,
+        isEditingBefore: isEditing,
+        contentPreview: finalContent?.substring(0, 100) + "..."
+      });
+      
       setGeneratedContent(finalContent);
       form.setValue("content", finalContent);
+      
+      // Force a small delay to ensure state has updated
+      setTimeout(() => {
+        console.log("🔧 DEBUG: After state update", { 
+          generatedContentLength: generatedContent?.length,
+          isEditingAfter: isEditing 
+        });
+      }, 100);
       
       toast({
         title: "Content generated",
@@ -718,7 +732,15 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                       <FormItem>
                         <FormControl>
                           <div className="min-h-[400px]">
-                            {!isEditing && (generatedContent || editorContent) ? (
+                            {(() => {
+                              console.log("🔧 DEBUG: Render condition check", { 
+                                isEditing, 
+                                generatedContentLength: generatedContent?.length, 
+                                editorContentLength: editorContent?.length,
+                                shouldShowContent: !isEditing && (generatedContent || editorContent)
+                              });
+                              return !isEditing && (generatedContent || editorContent);
+                            })() ? (
                               // Display formatted content in view mode
                               <div 
                                 className="p-5 min-h-[400px] max-h-[600px] overflow-y-auto" 
