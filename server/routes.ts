@@ -4165,10 +4165,10 @@ IMPORTANT: Format the output as HTML with proper formatting:
   // AI-powered business document generation endpoint
   app.post("/api/business-documents/ai-generate", isUser, async (req, res) => {
     try {
-      const { documentType, prompt, companyData, userData, directors } = req.body;
+      const { topic, topicLabel, documentType, relevantStandards, prompt, companyData, userData, directors } = req.body;
       
-      if (!documentType || !prompt) {
-        return res.status(400).json({ message: "Document type and prompt are required" });
+      if (!topic || !documentType || !prompt) {
+        return res.status(400).json({ message: "Topic, document type, and prompt are required" });
       }
       
       // Get the current organization
@@ -4202,24 +4202,27 @@ Location: ${companyData.city}, ${companyData.country}`;
       }
 
       // Create AI prompt for document generation
-      const aiPrompt = `You are a professional business consultant. Generate a comprehensive ${documentType.toLowerCase().replace('-', ' ')} document for the following organization.
+      const aiPrompt = `You are a professional business consultant specializing in ${topicLabel} compliance and documentation. Generate a comprehensive ${documentType.toLowerCase()} document for the following organization.
 
 ORGANIZATION CONTEXT:
 ${context}
 
-DOCUMENT TYPE: ${documentType.replace('-', ' ')}
+TOPIC: ${topicLabel}
+DOCUMENT TYPE: ${documentType}
+RELEVANT STANDARDS: ${relevantStandards}
 
 USER REQUIREMENTS:
 ${prompt}
 
 INSTRUCTIONS:
-1. Generate a professional ${documentType.toLowerCase().replace('-', ' ')} document
-2. Tailor the content to the organization's industry (${companyData.industry}) and type (${companyData.organizationType})
-3. Use proper business document structure with clear sections and numbering
-4. Include implementation guidance where appropriate
-5. Make it specific to ${companyData.name} - not generic
-6. Format as clean HTML with proper headings (<h1>, <h2>, <h3>) and paragraphs (<p>)
-7. Include a clear document title
+1. Generate a professional, compliant ${documentType.toLowerCase()} document specifically for ${topicLabel}
+2. Include all relevant ${relevantStandards} requirements and guidelines
+3. Tailor the content to the organization's industry (${companyData.industry}) and type (${companyData.organizationType})
+4. Use proper business document structure with clear sections and numbering
+5. Include implementation guidance where appropriate
+6. Make it specific to ${companyData.name} - not generic
+7. Format as clean HTML with proper headings (<h1>, <h2>, <h3>) and paragraphs (<p>)
+8. Include a clear document title that follows the pattern: "${companyData.name} ${topicLabel} ${documentType}"
 
 The document should be ready for immediate use in a professional business environment.`;
 
@@ -4241,7 +4244,7 @@ The document should be ready for immediate use in a professional business enviro
       }
 
       // Generate document title
-      const documentTitle = `${companyData.name} ${documentType.replace('-', ' ')}`;
+      const documentTitle = `${companyData.name} ${topicLabel} ${documentType}`;
       
       // Auto-generate document ID based on document type
       const documentId = await storage.generateUniqueDocumentId(documentType);
@@ -4253,11 +4256,11 @@ The document should be ready for immediate use in a professional business enviro
         title: documentTitle,
         content: generatedContent,
         type: documentType,
-        description: `AI-generated ${documentType.toLowerCase().replace('-', ' ')}`,
+        description: `AI-generated ${topicLabel} ${documentType.toLowerCase()} based on ${relevantStandards}`,
         isoStandard: "None",
         publiclyAvailable: false,
-        keywords: [documentType.toLowerCase(), 'ai-generated'],
-        category: "",
+        keywords: [topic, documentType.toLowerCase(), 'ai-generated'],
+        category: topic,
         department: "",
         createdBy: req.user!.id,
         updatedBy: req.user!.id
