@@ -376,6 +376,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // AI Content generation - manual implementation to avoid React Query crashes
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isCloseLocked, setIsCloseLocked] = useState(false);
   
   const generateContent = async () => {
     setIsGenerating(true);
@@ -443,6 +444,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Force component to exit editing mode and show content
       setIsEditing(false);
+      
+      // Lock modal from closing for 2 seconds to prevent external cache invalidations from closing it
+      setIsCloseLocked(true);
+      setTimeout(() => {
+        setIsCloseLocked(false);
+      }, 2000);
       
       console.log("🚀 AI SUCCESS: Content set, editing disabled");
       
@@ -546,9 +553,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     <Dialog open={isOpen} onOpenChange={(open) => {
       console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen, isGenerating: isGenerating });
       
-      // Prevent modal from closing during AI generation
-      if (!open && isGenerating) {
-        console.log("🔧 DEBUG: Prevented modal close during AI generation");
+      // Prevent modal from closing during AI generation or when close is locked
+      if (!open && (isGenerating || isCloseLocked)) {
+        console.log("🔧 DEBUG: Prevented modal close during AI generation or close lock");
         return;
       }
       
