@@ -7,7 +7,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
 import 'react-quill/dist/quill.snow.css';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// Dialog imports removed - using custom modal
 import {
   Form,
   FormControl,
@@ -524,23 +524,33 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     }
   }, [isOpen]);
 
+  if (!isOpen) return null;
+
   return (
-    <Dialog 
-      open={isOpen} 
-      onOpenChange={(open) => {
-        // Only allow manual closing (user actions), ignore programmatic ones
-        if (!open && isOpen) {
+    <div 
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
           onClose();
         }
       }}
     >
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Create Document</DialogTitle>
-          <DialogDescription>
-            Create a new business document using our AI assistant or manual editor
-          </DialogDescription>
-        </DialogHeader>
+      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto mx-4">
+        <div className="flex items-center justify-between p-6 border-b">
+          <div>
+            <h2 className="text-lg font-semibold">Create Document</h2>
+            <p className="text-sm text-gray-600 mt-1">
+              Create a new business document using our AI assistant or manual editor
+            </p>
+          </div>
+          <button 
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+          >
+            ×
+          </button>
+        </div>
+        <div className="p-6">
 
         <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
           <TabsList className="mb-4">
@@ -764,7 +774,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 )}
               </div>
 
-              <DialogFooter>
+              <div className="flex justify-end gap-2 pt-4 border-t">
                 <Button
                   type="button"
                   variant="outline"
@@ -800,11 +810,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                     "Create & Publish Document"
                   )}
                 </Button>
-              </DialogFooter>
+              </div>
             </form>
           </Form>
         </Tabs>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </div>
   );
 }
