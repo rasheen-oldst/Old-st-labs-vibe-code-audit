@@ -31,66 +31,8 @@ interface BusinessDocumentModalProps {
   onClose: () => void;
 }
 
-// Topic and document type mappings from CSV data
-const TOPICS = [
-  {
-    value: "data-protection-privacy",
-    label: "Data Protection & Privacy",
-    standards: "ISO/IEC 27701:2019 – Privacy Information Management; ISO/IEC 29100 – Privacy Framework; ISO/IEC 29134 – Privacy Impact Assessment; ISO/IEC 29151 – Personally Identifiable Information Protection; UK GDPR Guidelines; ICO Accountability Framework"
-  },
-  {
-    value: "environmental",
-    label: "Environmental",
-    standards: "ISO 14001:2015 – Environmental Management Systems; ISO 14004 – General Guidelines; ISO 14006 – Eco-design; ISO 14064 – Greenhouse Gases; ISO 14046 – Water Footprint; ISO 14067 – Carbon Footprint; ISO 14090 – Climate Change Adaptation"
-  },
-  {
-    value: "health-safety",
-    label: "Health & Safety",
-    standards: "ISO 45001:2018 – Occupational Health and Safety Management Systems; ISO 45003:2021 – Psychological Health and Safety at Work; ISO 45002 – General Guidelines; ISO 45004 – Performance Evaluation"
-  },
-  {
-    value: "information-security",
-    label: "Information Security",
-    standards: "ISO/IEC 27001:2022 – Information Security Management Systems; ISO/IEC 27002 – Code of Practice; ISO/IEC 27005 – Information Security Risk Management; ISO/IEC 27017 – Cloud Security; ISO/IEC 27018 – Protection of Personal Data in Cloud; ISO/IEC 27701 – Privacy Information Management"
-  },
-  {
-    value: "mental-health",
-    label: "Mental Health",
-    standards: "ISO 45003:2021 – Psychological Health and Safety at Work; WHO Guidance on Mental Health Policy and Strategic Action Plans; ISO 45001:2018 – Occupational Health and Safety Management Systems; National Institute for Health and Care Excellence (NICE) Guidelines"
-  },
-  {
-    value: "modern-slavery",
-    label: "Modern Slavery",
-    standards: "ISO 37001 – Anti-bribery Management Systems; ISO 20400 – Sustainable Procurement; BS 25700:2022 – Organizational Responses to Modern Slavery; ISO/CD 37200 – Managing the Risk of Modern Slavery; UK Modern Slavery Act 2015; UN Guiding Principles on Business and Human Rights"
-  },
-  {
-    value: "quality",
-    label: "Quality",
-    standards: "ISO 9001:2015 – Quality Management Systems; ISO 9004 – Quality of an Organization; ISO 10001 – Customer Satisfaction Codes of Conduct; ISO 10002 – Complaints Handling; ISO 10003 – Dispute Resolution; ISO 10004 – Monitoring and Measuring; ISO 10005 – Quality Plans; ISO 10006 – Quality Management in Projects; ISO 10007 – Configuration Management; ISO 10008 – E-commerce Transactions"
-  },
-  {
-    value: "risk-management",
-    label: "Risk Management",
-    standards: "ISO 31000:2018 – Risk Management Guidelines; ISO 31010 – Risk Assessment Techniques; ISO/IEC 31022 – Legal Risk Management; ISO 22301 – Business Continuity Management; ISO 22317 – Business Impact Analysis; ISO 22320 – Emergency Management"
-  },
-  {
-    value: "supply-chain",
-    label: "Supply Chain",
-    standards: "ISO 28000 – Security Management Systems for the Supply Chain; ISO 28001 – Best Practices for Supply Chain Security; ISO 28002 – Resilience in the Supply Chain; ISO 20400 – Sustainable Procurement; ISO 22301 – Business Continuity Management; ISO 44001 – Collaborative Business Relationship Management"
-  }
-];
-
-const DOCUMENT_TYPES = [
-  { value: "policy", label: "Policy" },
-  { value: "strategy", label: "Strategy" },
-  { value: "plan", label: "Plan" },
-  { value: "procedure", label: "Procedure" },
-  { value: "checklist", label: "Checklist" }
-];
-
 // Form validation schemas
 const aiDocumentSchema = z.object({
-  topic: z.string().min(1, "Topic is required"),
   documentType: z.string().min(1, "Document type is required"),
   prompt: z.string().min(10, "Please provide a detailed description (at least 10 characters)"),
 });
@@ -98,7 +40,6 @@ const aiDocumentSchema = z.object({
 const manualDocumentSchema = z.object({
   title: z.string().min(1, "Title is required"),
   content: z.string().min(1, "Content is required"),
-  topic: z.string().min(1, "Topic is required"),
   documentType: z.string().min(1, "Document type is required"),
 });
 
@@ -114,7 +55,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const aiForm = useForm<AIDocumentForm>({
     resolver: zodResolver(aiDocumentSchema),
     defaultValues: {
-      topic: "",
       documentType: "",
       prompt: "",
     },
@@ -125,7 +65,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     defaultValues: {
       title: "",
       content: "",
-      topic: "",
       documentType: "",
     },
   });
@@ -133,13 +72,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // Document creation mutations
   const createAIDocument = useMutation({
     mutationFn: async (data: AIDocumentForm) => {
-      const selectedTopic = TOPICS.find(topic => topic.value === data.topic);
       const response = await apiRequest("POST", "/api/business-documents/ai-generate", {
         body: JSON.stringify({
-          topic: data.topic,
-          topicLabel: selectedTopic?.label,
           documentType: data.documentType,
-          relevantStandards: selectedTopic?.standards,
           prompt: data.prompt,
           companyData: modalData?.company,
           userData: modalData?.userData,
@@ -168,15 +103,11 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   const createManualDocument = useMutation({
     mutationFn: async (data: ManualDocumentForm) => {
-      const selectedTopic = TOPICS.find(topic => topic.value === data.topic);
       const response = await apiRequest("POST", "/api/business-documents", {
         body: JSON.stringify({
           title: data.title,
           content: data.content,
-          topic: data.topic,
-          topicLabel: selectedTopic?.label,
           documentType: data.documentType,
-          relevantStandards: selectedTopic?.standards,
         }),
       });
       return response.json();
@@ -240,14 +171,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     if (!isOpen) {
       setModalData(null);
       aiForm.reset({
-        topic: "",
         documentType: "",
         prompt: "",
       });
       manualForm.reset({
         title: "",
         content: "",
-        topic: "",
         documentType: "",
       });
     }
@@ -324,31 +253,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
                       <FormField
                         control={aiForm.control}
-                        name="topic"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Topic (Discipline)</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-topic">
-                                  <SelectValue placeholder="Select topic/discipline" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {TOPICS.map((topic) => (
-                                  <SelectItem key={topic.value} value={topic.value}>
-                                    {topic.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={aiForm.control}
                         name="documentType"
                         render={({ field }) => (
                           <FormItem>
@@ -360,11 +264,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {DOCUMENT_TYPES.map((docType) => (
-                                  <SelectItem key={docType.value} value={docType.value}>
-                                    {docType.label}
-                                  </SelectItem>
-                                ))}
+                                <SelectItem value="business-plan">Business Plan</SelectItem>
+                                <SelectItem value="proposal">Proposal</SelectItem>
+                                <SelectItem value="contract">Contract</SelectItem>
+                                <SelectItem value="policy">Policy</SelectItem>
+                                <SelectItem value="report">Report</SelectItem>
+                                <SelectItem value="memo">Memo</SelectItem>
+                                <SelectItem value="letter">Letter</SelectItem>
+                                <SelectItem value="other">Other</SelectItem>
                               </SelectContent>
                             </Select>
                             <FormMessage />
@@ -448,31 +355,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
                     <FormField
                       control={manualForm.control}
-                      name="topic"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Topic (Discipline)</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger data-testid="select-manual-topic">
-                                <SelectValue placeholder="Select topic/discipline" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {TOPICS.map((topic) => (
-                                <SelectItem key={topic.value} value={topic.value}>
-                                  {topic.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={manualForm.control}
                       name="documentType"
                       render={({ field }) => (
                         <FormItem>
@@ -484,11 +366,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {DOCUMENT_TYPES.map((docType) => (
-                                <SelectItem key={docType.value} value={docType.value}>
-                                  {docType.label}
-                                </SelectItem>
-                              ))}
+                              <SelectItem value="business-plan">Business Plan</SelectItem>
+                              <SelectItem value="proposal">Proposal</SelectItem>
+                              <SelectItem value="contract">Contract</SelectItem>
+                              <SelectItem value="policy">Policy</SelectItem>
+                              <SelectItem value="report">Report</SelectItem>
+                              <SelectItem value="memo">Memo</SelectItem>
+                              <SelectItem value="letter">Letter</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormMessage />
