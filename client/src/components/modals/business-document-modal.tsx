@@ -10,44 +10,63 @@ interface BusinessDocumentModalProps {
 
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
   const [currentTab, setCurrentTab] = useState("ai");
+  const [dataLoaded, setDataLoaded] = useState(false);
 
-  // Step 2: Add read-only queries
-  const { data: company } = useQuery({
+  // FIXED: Delay query execution to prevent React crashes
+  const [enableQueries, setEnableQueries] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      // Delay queries slightly to let modal stabilize
+      const timer = setTimeout(() => {
+        setEnableQueries(true);
+      }, 50);
+      return () => clearTimeout(timer);
+    } else {
+      setEnableQueries(false);
+      setDataLoaded(false);
+    }
+  }, [isOpen]);
+
+  // Safe queries with error boundaries
+  const { data: company, error: companyError } = useQuery({
     queryKey: ["/api/companies/current"],
     queryFn: async () => {
       const response = await apiRequest("GET", "/api/companies/current");
       return response.json();
     },
-    enabled: isOpen
+    enabled: enableQueries,
+    retry: false,
+    throwOnError: false
   });
 
-  const { data: userData } = useQuery({
+  const { data: userData, error: userError } = useQuery({
     queryKey: ["/api/user"],
     queryFn: async () => {
-      try {
-        const response = await apiRequest("GET", "/api/user");
-        return response.json();
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-        return null;
-      }
+      const response = await apiRequest("GET", "/api/user");
+      return response.json();
     },
-    enabled: isOpen
+    enabled: enableQueries,
+    retry: false,
+    throwOnError: false
   });
 
-  const { data: companyDirectors } = useQuery({
+  const { data: companyDirectors, error: directorsError } = useQuery({
     queryKey: ["/api/company-directors"],
     queryFn: async () => {
-      try {
-        const response = await apiRequest("GET", "/api/company-directors");
-        return response.json();
-      } catch (error) {
-        console.error("Error fetching directors:", error);
-        return [];
-      }
+      const response = await apiRequest("GET", "/api/company-directors");
+      return response.json();
     },
-    enabled: isOpen
+    enabled: enableQueries,
+    retry: false,
+    throwOnError: false
   });
+
+  useEffect(() => {
+    if (company && userData) {
+      setDataLoaded(true);
+    }
+  }, [company, userData]);
 
   if (!isOpen) return null;
 
@@ -65,7 +84,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
           <div>
             <h2 className="text-lg font-semibold">Create Document</h2>
             <p className="text-sm text-gray-600 mt-1">
-              Step 2: Testing read-only queries
+              FIXED: Safe query implementation with error handling
             </p>
           </div>
           <button 
@@ -86,8 +105,27 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               <div className="bg-gray-50 p-4 rounded-lg">
                 <h3 className="font-medium mb-3">AI Document Generation</h3>
                 <p className="text-sm text-gray-600">
-                  Step 2: Testing read-only queries
+                  Fixed query implementation with proper error handling
                 </p>
+                
+                {!enableQueries && (
+                  <div className="mt-2 text-xs text-gray-500">
+                    ⏳ Initializing queries...
+                  </div>
+                )}
+                
+                {companyError && (
+                  <div className="mt-2 text-xs text-red-600">
+                    ⚠ Company data error: {companyError.message}
+                  </div>
+                )}
+                
+                {userError && (
+                  <div className="mt-1 text-xs text-red-600">
+                    ⚠ User data error: {userError.message}
+                  </div>
+                )}
+                
                 {company && (
                   <div className="mt-2 text-xs text-green-600">
                     ✓ Company data loaded: {company.name}
@@ -101,6 +139,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 {companyDirectors && companyDirectors.length > 0 && (
                   <div className="mt-1 text-xs text-green-600">
                     ✓ Directors loaded: {companyDirectors.length} directors
+                  </div>
+                )}
+                
+                {dataLoaded && (
+                  <div className="mt-3 text-xs text-blue-600 font-semibold">
+                    🎉 Ready for document creation!
                   </div>
                 )}
               </div>
