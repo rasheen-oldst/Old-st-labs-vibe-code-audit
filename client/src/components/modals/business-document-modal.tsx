@@ -476,8 +476,8 @@ export default function BusinessDocumentModal({
       setGeneratedContent(finalContent);
       form.setValue("content", finalContent);
       
-      // Force component to exit editing mode and show content
-      setIsEditing(false);
+      // Switch to editing mode so user can edit the generated content
+      setIsEditing(true);
       
       // Lock modal from closing for 2 seconds to prevent external cache invalidations from closing it
       setIsCloseLocked(true);
