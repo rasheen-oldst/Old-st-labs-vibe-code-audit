@@ -428,7 +428,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       </div>`;
       
       // Set the formatted content with document control info (no approval section for drafts)
-      setGeneratedContent(documentControl + formattedContent);
+      const finalContent = documentControl + formattedContent;
+      setGeneratedContent(finalContent);
+      form.setValue("content", finalContent);
       setIsGenerating(false);
       
       toast({
