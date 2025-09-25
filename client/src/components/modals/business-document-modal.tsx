@@ -154,6 +154,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // Reset data when modal closes
   useEffect(() => {
     if (!isOpen) {
+      console.log("🔧 DEBUG: Resetting modal state because modal closed");
       setCompany(null);
       setUserData(null);
       setCompanyDirectors([]);
@@ -162,7 +163,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setIsEditing(false);
       form.reset();
     }
-  }, [isOpen, form]);
+  }, [isOpen]); // Removed form dependency to prevent unwanted resets
 
   // Update standards information when topic changes
   useEffect(() => {
