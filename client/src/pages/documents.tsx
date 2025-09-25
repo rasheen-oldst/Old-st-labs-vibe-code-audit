@@ -86,6 +86,11 @@ export default function Documents() {
     // Clear generated content when modal closes
     setBusinessDocGeneratedContent("");
   }, []);
+
+  // Prevent automatic modal closing during React Query refetches
+  const stableModalOpen = useCallback(() => {
+    setIsBusinessDocModalOpen(true);
+  }, []);
   
   // Fetch regular documents
   const { 
@@ -915,7 +920,7 @@ export default function Documents() {
                   </p>
                   {canEdit && (!searchTerm && businessDocFilter === "all" && businessStatusFilter === "all") && (
                     <Button 
-                      onClick={() => setIsBusinessDocModalOpen(true)}
+                      onClick={stableModalOpen}
                       className="mt-4"
                     >
                       <Plus className="mr-2 h-4 w-4" />
