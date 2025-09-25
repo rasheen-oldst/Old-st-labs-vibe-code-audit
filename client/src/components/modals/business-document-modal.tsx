@@ -426,6 +426,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Set the formatted content with document control info (no approval section for drafts)
       const finalContent = documentControl + formattedContent;
+      console.log("Setting generated content:", finalContent.substring(0, 200) + "...");
+      console.log("isEditing state:", isEditing);
       setGeneratedContent(finalContent);
       form.setValue("content", finalContent);
       
@@ -718,6 +720,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                       <FormItem>
                         <FormControl>
                           <div className="min-h-[400px]">
+                            {console.log("Display logic debug:", { isEditing, generatedContentLength: generatedContent?.length, editorContentLength: editorContent?.length })}
                             {!isEditing && (generatedContent || editorContent) ? (
                               // Display formatted content in view mode
                               <div 
