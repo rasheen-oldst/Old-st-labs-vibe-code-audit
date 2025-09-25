@@ -62,7 +62,13 @@ export default function Documents() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
+  const [isBusinessDocModalOpen, setIsBusinessDocModalOpenOriginal] = useState(false);
+  
+  // Wrap setIsBusinessDocModalOpen with debugging
+  const setIsBusinessDocModalOpen = (value: boolean) => {
+    console.warn(`[DEBUG] setIsBusinessDocModalOpen called with: ${value}`, new Error().stack);
+    setIsBusinessDocModalOpenOriginal(value);
+  };
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
