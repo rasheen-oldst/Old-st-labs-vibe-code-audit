@@ -427,11 +427,19 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       // Set the formatted content with document control info (no approval section for drafts)
       const finalContent = documentControl + formattedContent;
+      console.log("🚀 AI SUCCESS: About to set content", { 
+        contentLength: finalContent?.length, 
+        hasContent: !!finalContent,
+        currentEditing: isEditing 
+      });
+      
       setGeneratedContent(finalContent);
       form.setValue("content", finalContent);
       
       // Force component to exit editing mode and show content
       setIsEditing(false);
+      
+      console.log("🚀 AI SUCCESS: Content set, editing disabled");
       
       toast({
         title: "Content generated",
@@ -529,7 +537,13 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen });
+      if (!open) {
+        console.log("🔧 DEBUG: Dialog requesting close, calling onClose()");
+        onClose();
+      }
+    }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Document</DialogTitle>
