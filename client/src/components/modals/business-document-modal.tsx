@@ -85,6 +85,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const [isGenerating, setIsGenerating] = useState(false);
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
   
   // Get today's date and review date for the document
   // Using direct Date objects rather than ISO strings to avoid validation errors
@@ -512,6 +513,18 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   // Debug logging
   console.log('BusinessDocumentModal render - isOpen:', isOpen);
+  
+  // Delay showing ReactQuill to prevent findDOMNode warnings from crashing the modal
+  useEffect(() => {
+    if (isOpen) {
+      const timer = setTimeout(() => {
+        setShowEditor(true);
+      }, 100); // Small delay to let modal stabilize
+      return () => clearTimeout(timer);
+    } else {
+      setShowEditor(false);
+    }
+  }, [isOpen]);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => {
@@ -722,24 +735,31 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                               />
                             ) : (
                               // Show editor in edit mode
-                              <Suspense fallback={
-                                <div className="p-8 flex justify-center items-center">
+                              showEditor ? (
+                                <Suspense fallback={
+                                  <div className="p-8 flex justify-center items-center">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <span className="ml-2">Loading editor...</span>
+                                  </div>
+                                }>
+                                  <ReactQuill 
+                                    theme="snow"
+                                    modules={editorModules}
+                                    value={editorContent || generatedContent || field.value}
+                                    onChange={(content) => {
+                                      field.onChange(content);
+                                      setEditorContent(content);
+                                    }}
+                                    placeholder="Enter document content or use the AI generation button above to create content..."
+                                    className="min-h-[400px]"
+                                  />
+                                </Suspense>
+                              ) : (
+                                <div className="p-8 flex justify-center items-center min-h-[400px]">
                                   <Loader2 className="h-4 w-4 animate-spin" />
-                                  <span className="ml-2">Loading editor...</span>
+                                  <span className="ml-2">Initializing editor...</span>
                                 </div>
-                              }>
-                                <ReactQuill 
-                                  theme="snow"
-                                  modules={editorModules}
-                                  value={editorContent || generatedContent || field.value}
-                                  onChange={(content) => {
-                                    field.onChange(content);
-                                    setEditorContent(content);
-                                  }}
-                                  placeholder="Enter document content or use the AI generation button above to create content..."
-                                  className="min-h-[400px]"
-                                />
-                              </Suspense>
+                              )
                             )}
                           </div>
                         </FormControl>
