@@ -554,7 +554,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          disabled={isGenerating}
+                          disabled={generateContent.isPending}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -582,7 +582,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          disabled={!selectedTopic || isGenerating}
+                          disabled={!selectedTopic || generateContent.isPending}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -622,7 +622,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                             `${selectedDocumentType} for ${selectedTopic}` : 
                             "Enter document title"}
                           {...field} 
-                          disabled={isGenerating}
+                          disabled={generateContent.isPending}
                         />
                       </FormControl>
                       <FormMessage />
@@ -639,7 +639,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Checkbox
                           checked={field.value}
                           onCheckedChange={field.onChange}
-                          disabled={isGenerating}
+                          disabled={generateContent.isPending}
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
