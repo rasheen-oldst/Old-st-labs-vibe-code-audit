@@ -174,7 +174,7 @@ export default function BusinessDocumentModal({
       setCompany(null);
       setUserData(null);
       setCompanyDirectors([]);
-      setGeneratedContent("");
+      // Note: Don't clear setGeneratedContent here - it's managed externally now
       setEditorContent("");
       setIsEditing(false);
       form.reset();
