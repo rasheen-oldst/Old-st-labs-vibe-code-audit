@@ -150,6 +150,20 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         });
     }
   }, [isOpen]);
+  
+  // Reset data when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setCompany(null);
+      setUserData(null);
+      setCompanyDirectors([]);
+      setGeneratedContent("");
+      setEditorContent("");
+      setIsGenerating(false);
+      setIsEditing(false);
+      form.reset();
+    }
+  }, [isOpen, form]);
 
   // Update standards information when topic changes
   useEffect(() => {
@@ -181,20 +195,21 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     ? `${userData.firstName} ${userData.lastName}`
     : "Current User";
     
-  // Get Director information for the document approver
-  const { data: companyDirectors } = useQuery({
-    queryKey: ["/api/company-directors"],
-    queryFn: async () => {
-      try {
-        const response = await apiRequest("GET", "/api/company-directors");
-        return response.json();
-      } catch (e) {
-        console.error("Failed to fetch company directors:", e);
-        return [];
-      }
-    },
-    enabled: isOpen && !!company?.id
-  });
+  // Manual fetch for company directors to avoid React Query crashes
+  const [companyDirectors, setCompanyDirectors] = useState<any[]>([]);
+  
+  // Fetch directors when modal opens and company is available
+  useEffect(() => {
+    if (isOpen && company?.id && companyDirectors.length === 0) {
+      apiRequest("GET", "/api/company-directors")
+        .then(response => response.json())
+        .then(data => setCompanyDirectors(Array.isArray(data) ? data : []))
+        .catch(error => {
+          console.error("Failed to fetch company directors:", error);
+          setCompanyDirectors([]);
+        });
+    }
+  }, [isOpen, company?.id, companyDirectors.length]);
 
   // Get the first director from the list for approval section
   const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
