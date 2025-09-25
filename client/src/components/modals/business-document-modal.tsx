@@ -80,7 +80,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const [currentTab, setCurrentTab] = useState("ai");
   const [generatedContent, setGeneratedContent] = useState("");
   const [editorContent, setEditorContent] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
+  // isGenerating state removed - now using generateContent.isPending instead
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   
@@ -159,7 +159,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setCompanyDirectors([]);
       setGeneratedContent("");
       setEditorContent("");
-      setIsGenerating(false);
       setIsEditing(false);
       form.reset();
     }
@@ -374,8 +373,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // AI Content generation mutation
   const generateContent = useMutation({
     mutationFn: async () => {
-      setIsGenerating(true);
-      
       // Ensure we have a valid title
       if (!form.getValues("title") && company?.name) {
         const suggestedTitle = `${company.name} ${selectedTopic} ${selectedDocumentType}`;
@@ -431,7 +428,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       const finalContent = documentControl + formattedContent;
       setGeneratedContent(finalContent);
       form.setValue("content", finalContent);
-      setIsGenerating(false);
       
       toast({
         title: "Content generated",
@@ -439,7 +435,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       });
     },
     onError: (error) => {
-      setIsGenerating(false);
       toast({
         title: "Failed to generate content",
         description: error.message || "Please check if xAI API key is configured",
@@ -663,10 +658,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   <Button 
                     type="button" 
                     onClick={handleGenerate}
-                    disabled={isGenerating || !selectedTopic || !selectedDocumentType}
+                    disabled={generateContent.isPending || !selectedTopic || !selectedDocumentType}
                     className="w-full md:w-auto"
                   >
-                    {isGenerating ? (
+                    {generateContent.isPending ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin mr-2" />
                         Generating Document...
@@ -693,7 +688,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                       variant="ghost" 
                       size="sm"
                       onClick={handleEditToggle}
-                      disabled={isGenerating}
+                      disabled={generateContent.isPending}
                     >
                       {isEditing ? (
                         <>
@@ -710,7 +705,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   )}
                 </div>
                 
-                {isGenerating ? (
+                {generateContent.isPending ? (
                   <div className="p-8 flex justify-center items-center">
                     <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
                     <span className="ml-2 text-gray-600">Generating document content...</span>
@@ -766,7 +761,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   type="button"
                   variant="outline"
                   onClick={onSaveDraft}
-                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || generateContent.isPending}
                 >
                   {createBusinessDocumentDraft.isPending ? (
                     <>
@@ -779,7 +774,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || generateContent.isPending}
                 >
                   {createBusinessDocumentPublished.isPending ? (
                     <>
