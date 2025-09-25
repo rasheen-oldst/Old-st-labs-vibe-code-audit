@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface BusinessDocumentModalProps {
@@ -8,6 +10,44 @@ interface BusinessDocumentModalProps {
 
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
   const [currentTab, setCurrentTab] = useState("ai");
+
+  // Step 2: Add read-only queries
+  const { data: company } = useQuery({
+    queryKey: ["/api/companies/current"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/companies/current");
+      return response.json();
+    },
+    enabled: isOpen
+  });
+
+  const { data: userData } = useQuery({
+    queryKey: ["/api/user"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/user");
+        return response.json();
+      } catch (error) {
+        console.error("Error fetching user data:", error);
+        return null;
+      }
+    },
+    enabled: isOpen
+  });
+
+  const { data: companyDirectors } = useQuery({
+    queryKey: ["/api/company-directors"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/company-directors");
+        return response.json();
+      } catch (error) {
+        console.error("Error fetching directors:", error);
+        return [];
+      }
+    },
+    enabled: isOpen
+  });
 
   if (!isOpen) return null;
 
@@ -25,7 +65,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
           <div>
             <h2 className="text-lg font-semibold">Create Document</h2>
             <p className="text-sm text-gray-600 mt-1">
-              Step 1: Testing Tabs component
+              Step 2: Testing read-only queries
             </p>
           </div>
           <button 
@@ -46,8 +86,23 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
               <div className="bg-gray-50 p-4 rounded-lg">
                 <h3 className="font-medium mb-3">AI Document Generation</h3>
                 <p className="text-sm text-gray-600">
-                  AI tab content placeholder - no complex logic yet
+                  Step 2: Testing read-only queries
                 </p>
+                {company && (
+                  <div className="mt-2 text-xs text-green-600">
+                    ✓ Company data loaded: {company.name}
+                  </div>
+                )}
+                {userData && (
+                  <div className="mt-1 text-xs text-green-600">
+                    ✓ User data loaded: {userData.firstName} {userData.lastName}
+                  </div>
+                )}
+                {companyDirectors && companyDirectors.length > 0 && (
+                  <div className="mt-1 text-xs text-green-600">
+                    ✓ Directors loaded: {companyDirectors.length} directors
+                  </div>
+                )}
               </div>
             </TabsContent>
 
