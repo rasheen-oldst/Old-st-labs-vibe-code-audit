@@ -58,30 +58,11 @@ import EditDocumentModal from "@/components/modals/edit-document-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
-// Global state to persist across component remounts
-let globalBusinessDocModalOpen = false;
-const businessDocModalSubscribers = new Set<(value: boolean) => void>();
-
-const setGlobalBusinessDocModalOpen = (value: boolean) => {
-  console.warn(`[DEBUG] setGlobalBusinessDocModalOpen called with: ${value}`, new Error().stack);
-  globalBusinessDocModalOpen = value;
-  businessDocModalSubscribers.forEach(callback => callback(value));
-};
-
 export default function Documents() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isBusinessDocModalOpen, setIsBusinessDocModalOpenLocal] = useState(globalBusinessDocModalOpen);
-  
-  // Subscribe to global state changes
-  useEffect(() => {
-    const callback = (value: boolean) => setIsBusinessDocModalOpenLocal(value);
-    businessDocModalSubscribers.add(callback);
-    return () => businessDocModalSubscribers.delete(callback);
-  }, []);
-  
-  const setIsBusinessDocModalOpen = setGlobalBusinessDocModalOpen;
+  const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -553,10 +534,7 @@ export default function Documents() {
             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
               <CardTitle>Business Documents</CardTitle>
               {canEdit && (
-                <Button onClick={() => {
-                  console.warn('[DEBUG] Opening business doc modal from header button', new Error().stack);
-                  setIsBusinessDocModalOpen(true);
-                }}>
+                <Button onClick={() => setIsBusinessDocModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Create Business Document
                 </Button>
@@ -927,10 +905,7 @@ export default function Documents() {
                   </p>
                   {canEdit && (!searchTerm && businessDocFilter === "all" && businessStatusFilter === "all") && (
                     <Button 
-                      onClick={() => {
-                        console.warn('[DEBUG] Opening business doc modal from empty state button', new Error().stack);
-                        setIsBusinessDocModalOpen(true);
-                      }}
+                      onClick={() => setIsBusinessDocModalOpen(true)}
                       className="mt-4"
                     >
                       <Plus className="mr-2 h-4 w-4" />
@@ -953,10 +928,7 @@ export default function Documents() {
       {/* Business Document Modal */}
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
-        onClose={() => {
-          console.warn('[DEBUG] Closing business doc modal via onClose', new Error().stack);
-          setIsBusinessDocModalOpen(false);
-        }}
+        onClose={() => setIsBusinessDocModalOpen(false)}
       />
       
       {/* Edit Business Document Modal */}
