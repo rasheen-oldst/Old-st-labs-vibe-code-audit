@@ -77,8 +77,8 @@ interface BusinessDocumentModalProps {
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
   // Protected close function that respects the close lock
   const protectedOnClose = () => {
-    if (isCloseLocked) {
-      console.log("🔧 DEBUG: Close call blocked due to close lock");
+    if (isCloseLocked || isGenerating) {
+      console.log("🔧 DEBUG: Close call blocked due to close lock or generation in progress");
       return;
     }
     onClose();
@@ -385,6 +385,23 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   // AI Content generation - manual implementation to avoid React Query crashes
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCloseLocked, setIsCloseLocked] = useState(false);
+  
+  // Debug component lifecycle
+  useEffect(() => {
+    console.log("🔧 LIFECYCLE: BusinessDocumentModal mounted");
+    return () => {
+      console.log("🔧 LIFECYCLE: BusinessDocumentModal unmounting");
+    };
+  }, []);
+  
+  useEffect(() => {
+    console.log("🔧 STATE: Modal state changed", { 
+      isOpen, 
+      isGenerating, 
+      isCloseLocked,
+      hasGeneratedContent: !!generatedContent 
+    });
+  }, [isOpen, isGenerating, isCloseLocked, generatedContent]);
   
   const generateContent = async () => {
     setIsGenerating(true);
