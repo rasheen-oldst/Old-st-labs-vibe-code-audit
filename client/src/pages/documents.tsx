@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, BusinessDocument } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
@@ -76,6 +76,11 @@ export default function Documents() {
   const [documentToEdit, setDocumentToEdit] = useState<BusinessDocument | null>(null);
   const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
   const [generalDocumentToEdit, setGeneralDocumentToEdit] = useState<Document | null>(null);
+  
+  // Memoize modal close functions to prevent unnecessary unmounting/remounting
+  const handleBusinessDocModalClose = useCallback(() => {
+    setIsBusinessDocModalOpen(false);
+  }, []);
   
   // Fetch regular documents
   const { 
@@ -928,7 +933,7 @@ export default function Documents() {
       {/* Business Document Modal */}
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
-        onClose={() => setIsBusinessDocModalOpen(false)}
+        onClose={handleBusinessDocModalClose}
       />
       
       {/* Edit Business Document Modal */}
