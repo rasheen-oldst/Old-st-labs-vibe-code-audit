@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -34,7 +34,9 @@ import {
   FileText,
   Pencil
 } from "lucide-react";
-import ReactQuill from 'react-quill';
+
+// Lazy load ReactQuill to prevent findDOMNode warnings from crashing the modal
+const ReactQuill = lazy(() => import('react-quill'));
 
 // Define the document topics from the table
 const DOCUMENT_TOPICS = [
@@ -720,17 +722,24 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                               />
                             ) : (
                               // Show editor in edit mode
-                              <ReactQuill 
-                                theme="snow"
-                                modules={editorModules}
-                                value={editorContent || generatedContent || field.value}
-                                onChange={(content) => {
-                                  field.onChange(content);
-                                  setEditorContent(content);
-                                }}
-                                placeholder="Enter document content or use the AI generation button above to create content..."
-                                className="min-h-[400px]"
-                              />
+                              <Suspense fallback={
+                                <div className="p-8 flex justify-center items-center">
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  <span className="ml-2">Loading editor...</span>
+                                </div>
+                              }>
+                                <ReactQuill 
+                                  theme="snow"
+                                  modules={editorModules}
+                                  value={editorContent || generatedContent || field.value}
+                                  onChange={(content) => {
+                                    field.onChange(content);
+                                    setEditorContent(content);
+                                  }}
+                                  placeholder="Enter document content or use the AI generation button above to create content..."
+                                  className="min-h-[400px]"
+                                />
+                              </Suspense>
                             )}
                           </div>
                         </FormControl>
