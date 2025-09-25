@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface BusinessDocumentModalProps {
   isOpen: boolean;
@@ -6,6 +7,8 @@ interface BusinessDocumentModalProps {
 }
 
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
+  const [currentTab, setCurrentTab] = useState("ai");
+
   if (!isOpen) return null;
 
   return (
@@ -17,12 +20,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         }
       }}
     >
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b">
           <div>
             <h2 className="text-lg font-semibold">Create Document</h2>
             <p className="text-sm text-gray-600 mt-1">
-              SIMPLIFIED VERSION - Testing what causes the crash
+              Step 1: Testing Tabs component
             </p>
           </div>
           <button 
@@ -33,8 +36,31 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
           </button>
         </div>
         <div className="p-6">
-          <p>This is a simplified test of the BusinessDocumentModal component.</p>
-          <p>If this stays open, we can gradually add components back to find the issue.</p>
+          <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="ai">AI Document Generation</TabsTrigger>
+              <TabsTrigger value="manual">Manual Creation</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="ai" className="space-y-4">
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h3 className="font-medium mb-3">AI Document Generation</h3>
+                <p className="text-sm text-gray-600">
+                  AI tab content placeholder - no complex logic yet
+                </p>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="manual" className="space-y-4">
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h3 className="font-medium mb-3">Manual Document Creation</h3>
+                <p className="text-sm text-gray-600">
+                  Manual tab content placeholder - no complex logic yet
+                </p>
+              </div>
+            </TabsContent>
+          </Tabs>
+
           <div className="flex justify-end gap-2 pt-4 border-t mt-4">
             <button 
               onClick={onClose}
