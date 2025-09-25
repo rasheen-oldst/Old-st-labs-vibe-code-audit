@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, BusinessDocument } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
@@ -58,17 +58,30 @@ import EditDocumentModal from "@/components/modals/edit-document-modal";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
+// Global state to persist across component remounts
+let globalBusinessDocModalOpen = false;
+const businessDocModalSubscribers = new Set<(value: boolean) => void>();
+
+const setGlobalBusinessDocModalOpen = (value: boolean) => {
+  console.warn(`[DEBUG] setGlobalBusinessDocModalOpen called with: ${value}`, new Error().stack);
+  globalBusinessDocModalOpen = value;
+  businessDocModalSubscribers.forEach(callback => callback(value));
+};
+
 export default function Documents() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isBusinessDocModalOpen, setIsBusinessDocModalOpenOriginal] = useState(false);
+  const [isBusinessDocModalOpen, setIsBusinessDocModalOpenLocal] = useState(globalBusinessDocModalOpen);
   
-  // Wrap setIsBusinessDocModalOpen with debugging
-  const setIsBusinessDocModalOpen = (value: boolean) => {
-    console.warn(`[DEBUG] setIsBusinessDocModalOpen called with: ${value}`, new Error().stack);
-    setIsBusinessDocModalOpenOriginal(value);
-  };
+  // Subscribe to global state changes
+  useEffect(() => {
+    const callback = (value: boolean) => setIsBusinessDocModalOpenLocal(value);
+    businessDocModalSubscribers.add(callback);
+    return () => businessDocModalSubscribers.delete(callback);
+  }, []);
+  
+  const setIsBusinessDocModalOpen = setGlobalBusinessDocModalOpen;
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
