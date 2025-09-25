@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
@@ -80,7 +79,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const [currentTab, setCurrentTab] = useState("ai");
   const [generatedContent, setGeneratedContent] = useState("");
   const [editorContent, setEditorContent] = useState("");
-  // isGenerating state removed - now using generateContent.isPending instead
+  // isGenerating state removed - now using isGenerating instead
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   
@@ -244,13 +243,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     </div>`;
   };
 
-  // Create business document mutation (draft)
-  const createBusinessDocumentDraft = useMutation({
-    mutationFn: async (data: FormValues) => {
-      return createDocumentWithStatus(data, "Draft");
-    },
-    onSuccess: async (data) => {
-      console.log("Document draft saved successfully:", data);
+  // Create business document (draft) - manual implementation to avoid React Query crashes
+  const [isDraftSaving, setIsDraftSaving] = useState(false);
+  
+  const createBusinessDocumentDraft = async (data: FormValues) => {
+    setIsDraftSaving(true);
+    try {
+      const result = await createDocumentWithStatus(data, "Draft");
+      console.log("Document draft saved successfully:", result);
       
       // Force refetch of business documents to ensure the list updates immediately
       await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
@@ -267,19 +267,23 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setGeneratedContent("");
       setEditorContent("");
       setIsEditing(false);
-    },
-    onError: (error) => {
+    } catch (error: any) {
       toast({
         title: "Failed to save draft",
         description: error.message,
         variant: "destructive"
       });
+    } finally {
+      setIsDraftSaving(false);
     }
-  });
+  };
 
-  // Create and publish business document mutation
-  const createBusinessDocumentPublished = useMutation({
-    mutationFn: async (data: FormValues) => {
+  // Create and publish business document - manual implementation to avoid React Query crashes
+  const [isPublishSaving, setIsPublishSaving] = useState(false);
+  
+  const createBusinessDocumentPublished = async (data: FormValues) => {
+    setIsPublishSaving(true);
+    try {
       const document = await createDocumentWithStatus(data, "Draft");
       
       // Now publish it
@@ -290,10 +294,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         throw new Error(errorResponse.message || "Failed to publish document");
       }
       
-      return response.json();
-    },
-    onSuccess: async (data) => {
-      console.log("Document created and published successfully:", data);
+      const result = await response.json();
+      console.log("Document created and published successfully:", result);
       
       // Force refetch of business documents to ensure the list updates immediately
       await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
@@ -310,15 +312,16 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       setGeneratedContent("");
       setEditorContent("");
       setIsEditing(false);
-    },
-    onError: (error) => {
+    } catch (error: any) {
       toast({
         title: "Failed to create and publish document",
         description: error.message,
         variant: "destructive"
       });
+    } finally {
+      setIsPublishSaving(false);
     }
-  });
+  };
 
   // Helper function to create document with specified status
   const createDocumentWithStatus = async (data: FormValues, status: "Draft" | "Published") => {
@@ -371,9 +374,12 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     return jsonResponse;
   };
 
-  // AI Content generation mutation
-  const generateContent = useMutation({
-    mutationFn: async () => {
+  // AI Content generation - manual implementation to avoid React Query crashes
+  const [isGenerating, setIsGenerating] = useState(false);
+  
+  const generateContent = async () => {
+    setIsGenerating(true);
+    try {
       // Ensure we have a valid title
       if (!form.getValues("title") && company?.name) {
         const suggestedTitle = `${company.name} ${selectedTopic} ${selectedDocumentType}`;
@@ -394,9 +400,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       
       console.log("Generating content with prompt:", promptData);
       const response = await apiRequest("POST", "/api/ai/generate-document", promptData);
-      return response.json();
-    },
-    onSuccess: (data) => {
+      const data = await response.json();
+      
       // Process the content - remove any duplicate headers or document control sections
       const rawContent = data.content;
       
@@ -445,29 +450,30 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         title: "Content generated",
         description: "AI has generated a draft document for you to review.",
       });
-    },
-    onError: (error) => {
+    } catch (error: any) {
       toast({
         title: "Failed to generate content",
         description: error.message || "Please check if xAI API key is configured",
         variant: "destructive"
       });
+    } finally {
+      setIsGenerating(false);
     }
-  });
+  };
 
   // Handle form submission for publishing
-  const onSubmit = (data: FormValues) => {
-    validateAndSubmit(data, "publish");
+  const onSubmit = async (data: FormValues) => {
+    await validateAndSubmit(data, "publish");
   };
 
   // Handle draft submission
-  const onSaveDraft = () => {
+  const onSaveDraft = async () => {
     const data = form.getValues();
-    validateAndSubmit(data, "draft");
+    await validateAndSubmit(data, "draft");
   };
 
   // Validate and submit helper function
-  const validateAndSubmit = (data: FormValues, action: "draft" | "publish") => {
+  const validateAndSubmit = async (data: FormValues, action: "draft" | "publish") => {
     // Validate content length
     const contentToCheck = editorContent || generatedContent || data.content;
     if (!contentToCheck || contentToCheck.trim().length < 10) {
@@ -501,14 +507,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     }
     
     if (action === "draft") {
-      createBusinessDocumentDraft.mutate(data);
+      await createBusinessDocumentDraft(data);
     } else {
-      createBusinessDocumentPublished.mutate(data);
+      await createBusinessDocumentPublished(data);
     }
   };
 
   // Handle AI generation
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!selectedTopic || !selectedDocumentType) {
       toast({
         title: "Missing information",
@@ -518,7 +524,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       return;
     }
 
-    generateContent.mutate();
+    await generateContent();
   };
 
   // Toggle edit mode
@@ -538,10 +544,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => {
-      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen, isGenerating: generateContent.isPending });
+      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen, isGenerating: isGenerating });
       
       // Prevent modal from closing during AI generation
-      if (!open && generateContent.isPending) {
+      if (!open && isGenerating) {
         console.log("🔧 DEBUG: Prevented modal close during AI generation");
         return;
       }
@@ -579,7 +585,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          disabled={generateContent.isPending}
+                          disabled={isGenerating}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -607,7 +613,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Select
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          disabled={!selectedTopic || generateContent.isPending}
+                          disabled={!selectedTopic || isGenerating}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -647,7 +653,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                             `${selectedDocumentType} for ${selectedTopic}` : 
                             "Enter document title"}
                           {...field} 
-                          disabled={generateContent.isPending}
+                          disabled={isGenerating}
                         />
                       </FormControl>
                       <FormMessage />
@@ -664,7 +670,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                         <Checkbox
                           checked={field.value}
                           onCheckedChange={field.onChange}
-                          disabled={generateContent.isPending}
+                          disabled={isGenerating}
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
@@ -683,10 +689,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   <Button 
                     type="button" 
                     onClick={handleGenerate}
-                    disabled={generateContent.isPending || !selectedTopic || !selectedDocumentType}
+                    disabled={isGenerating || !selectedTopic || !selectedDocumentType}
                     className="w-full md:w-auto"
                   >
-                    {generateContent.isPending ? (
+                    {isGenerating ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin mr-2" />
                         Generating Document...
@@ -713,7 +719,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                       variant="ghost" 
                       size="sm"
                       onClick={handleEditToggle}
-                      disabled={generateContent.isPending}
+                      disabled={isGenerating}
                     >
                       {isEditing ? (
                         <>
@@ -730,7 +736,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   )}
                 </div>
                 
-                {generateContent.isPending ? (
+                {isGenerating ? (
                   <div className="p-8 flex justify-center items-center">
                     <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
                     <span className="ml-2 text-gray-600">Generating document content...</span>
@@ -786,9 +792,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                   type="button"
                   variant="outline"
                   onClick={onSaveDraft}
-                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || generateContent.isPending}
+                  disabled={isDraftSaving || isPublishSaving || isGenerating}
                 >
-                  {createBusinessDocumentDraft.isPending ? (
+                  {isDraftSaving ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                       Saving draft...
@@ -799,9 +805,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || generateContent.isPending}
+                  disabled={isDraftSaving || isPublishSaving || isGenerating}
                 >
-                  {createBusinessDocumentPublished.isPending ? (
+                  {isPublishSaving ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                       Creating & publishing...
