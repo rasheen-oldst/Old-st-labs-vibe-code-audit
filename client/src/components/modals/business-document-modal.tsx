@@ -136,15 +136,24 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       const fetchData = async () => {
         try {
           // Use fetch directly instead of useQuery
-          const [companyRes, userRes, directorsRes] = await Promise.all([
-            fetch('/api/companies/current'),
+          // Get session info to ensure we have the current selected organization
+          const [sessionRes, userRes, directorsRes] = await Promise.all([
+            fetch('/api/session/org'),
             fetch('/api/user'),
             fetch('/api/company-directors')
           ]);
 
-          const company = await companyRes.json();
+          const sessionData = await sessionRes.json();
           const userData = await userRes.json();
           const companyDirectors = await directorsRes.json();
+
+          // Use the current organization from session (matches selected company dropdown)
+          const company = sessionData.currentOrg;
+
+          if (!company) {
+            setModalData({ error: 'No organization selected. Please select an organization from the dropdown.' });
+            return;
+          }
 
           setModalData({ company, userData, companyDirectors });
         } catch (error) {
@@ -234,25 +243,6 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 ) : (
                   <Form {...aiForm}>
                     <form onSubmit={aiForm.handleSubmit(onSubmitAI)} className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="bg-gray-50 p-3 rounded-lg">
-                          <div className="flex items-center gap-2 mb-2">
-                            <Building2 className="h-4 w-4 text-blue-600" />
-                            <span className="text-sm font-medium">Company</span>
-                          </div>
-                          <div className="text-sm text-gray-700">{modalData.company?.name}</div>
-                        </div>
-                        
-                        <div className="bg-gray-50 p-3 rounded-lg">
-                          <div className="flex items-center gap-2 mb-2">
-                            <User className="h-4 w-4 text-green-600" />
-                            <span className="text-sm font-medium">User</span>
-                          </div>
-                          <div className="text-sm text-gray-700">
-                            {modalData.userData?.firstName} {modalData.userData?.lastName}
-                          </div>
-                        </div>
-                      </div>
 
                       <FormField
                         control={aiForm.control}
