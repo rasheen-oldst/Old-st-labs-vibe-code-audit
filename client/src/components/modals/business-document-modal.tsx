@@ -508,8 +508,16 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
     setIsEditing(!isEditing);
   };
 
+  // Debug logging
+  console.log('BusinessDocumentModal render - isOpen:', isOpen);
+
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+      console.log('Dialog onOpenChange called - open:', open);
+      if (!open) {
+        onClose();
+      }
+    }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Document</DialogTitle>
