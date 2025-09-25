@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
@@ -123,29 +123,33 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   const selectedTopic = form.watch("topic");
   const selectedDocumentType = form.watch("documentType");
 
-  // Get the company data for organization context
-  const { data: company } = useQuery({
-    queryKey: ["/api/companies/current"],
-    queryFn: async () => {
-      const response = await apiRequest("GET", "/api/companies/current");
-      return response.json();
-    },
-    enabled: isOpen
-  });
-
-  // Get the current user data for creator information
-  const { data: userData } = useQuery({
-    queryKey: ["/api/user"],
-    queryFn: async () => {
-      try {
-        const response = await apiRequest("GET", "/api/user");
-        return response.json();
-      } catch (e) {
-        return null;
-      }
-    },
-    enabled: isOpen
-  });
+  // Manual fetch for company and user data to avoid React Query crashes
+  const [company, setCompany] = useState<any>(null);
+  const [userData, setUserData] = useState<any>(null);
+  const [isLoadingCompanyData, setIsLoadingCompanyData] = useState(false);
+  
+  // Fetch data when modal opens
+  useEffect(() => {
+    if (isOpen && !company) {
+      setIsLoadingCompanyData(true);
+      
+      // Fetch company data
+      apiRequest("GET", "/api/companies/current")
+        .then(response => response.json())
+        .then(data => setCompany(data))
+        .catch(error => console.error("Failed to fetch company data:", error))
+        .finally(() => setIsLoadingCompanyData(false));
+      
+      // Fetch user data
+      apiRequest("GET", "/api/user")
+        .then(response => response.json())
+        .then(data => setUserData(data))
+        .catch(error => {
+          console.error("Failed to fetch user data:", error);
+          setUserData(null);
+        });
+    }
+  }, [isOpen]);
 
   // Update standards information when topic changes
   useEffect(() => {
