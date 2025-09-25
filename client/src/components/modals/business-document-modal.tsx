@@ -7,7 +7,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDocumentContent } from "@/lib/format-document-content";
 import 'react-quill/dist/quill.snow.css';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -513,6 +513,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Document</DialogTitle>
+          <DialogDescription>
+            Create a new business document using our AI assistant or manual editor
+          </DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
