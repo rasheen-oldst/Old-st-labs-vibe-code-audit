@@ -72,9 +72,16 @@ type FormValues = z.infer<typeof formSchema>;
 interface BusinessDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  externalGeneratedContent?: string;
+  onGeneratedContentChange?: (content: string) => void;
 }
 
-export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
+export default function BusinessDocumentModal({ 
+  isOpen, 
+  onClose, 
+  externalGeneratedContent = "", 
+  onGeneratedContentChange 
+}: BusinessDocumentModalProps) {
   // Protected close function that respects the close lock
   const protectedOnClose = () => {
     if (isCloseLocked || isGenerating) {
@@ -85,7 +92,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
   };
   const { toast } = useToast();
   const [currentTab, setCurrentTab] = useState("ai");
-  const [generatedContent, setGeneratedContent] = useState("");
+  // Use external state for generated content to survive unmount/remount cycles
+  const generatedContent = externalGeneratedContent;
+  const setGeneratedContent = onGeneratedContentChange || (() => {});
   const [editorContent, setEditorContent] = useState("");
   // isGenerating state removed - now using isGenerating instead
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
