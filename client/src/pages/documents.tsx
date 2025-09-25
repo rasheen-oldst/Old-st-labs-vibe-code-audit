@@ -534,7 +534,10 @@ export default function Documents() {
             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
               <CardTitle>Business Documents</CardTitle>
               {canEdit && (
-                <Button onClick={() => setIsBusinessDocModalOpen(true)}>
+                <Button onClick={() => {
+                  console.warn('[DEBUG] Opening business doc modal from header button', new Error().stack);
+                  setIsBusinessDocModalOpen(true);
+                }}>
                   <Plus className="mr-2 h-4 w-4" />
                   Create Business Document
                 </Button>
@@ -905,7 +908,10 @@ export default function Documents() {
                   </p>
                   {canEdit && (!searchTerm && businessDocFilter === "all" && businessStatusFilter === "all") && (
                     <Button 
-                      onClick={() => setIsBusinessDocModalOpen(true)}
+                      onClick={() => {
+                        console.warn('[DEBUG] Opening business doc modal from empty state button', new Error().stack);
+                        setIsBusinessDocModalOpen(true);
+                      }}
                       className="mt-4"
                     >
                       <Plus className="mr-2 h-4 w-4" />
@@ -928,7 +934,10 @@ export default function Documents() {
       {/* Business Document Modal */}
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
-        onClose={() => setIsBusinessDocModalOpen(false)}
+        onClose={() => {
+          console.warn('[DEBUG] Closing business doc modal via onClose', new Error().stack);
+          setIsBusinessDocModalOpen(false);
+        }}
       />
       
       {/* Edit Business Document Modal */}

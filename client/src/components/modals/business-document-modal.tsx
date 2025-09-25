@@ -528,8 +528,9 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => {
-      console.log('Dialog onOpenChange called - open:', open);
+      console.warn('[DEBUG] Dialog onOpenChange called - open:', open, 'Stack:', new Error().stack);
       if (!open) {
+        console.warn('[DEBUG] About to call onClose from Dialog onOpenChange', new Error().stack);
         onClose();
       }
     }}>
@@ -736,24 +737,17 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                             ) : (
                               // Show editor in edit mode
                               showEditor ? (
-                                <Suspense fallback={
-                                  <div className="p-8 flex justify-center items-center">
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                    <span className="ml-2">Loading editor...</span>
-                                  </div>
-                                }>
-                                  <ReactQuill 
-                                    theme="snow"
-                                    modules={editorModules}
-                                    value={editorContent || generatedContent || field.value}
-                                    onChange={(content) => {
-                                      field.onChange(content);
-                                      setEditorContent(content);
-                                    }}
-                                    placeholder="Enter document content or use the AI generation button above to create content..."
-                                    className="min-h-[400px]"
-                                  />
-                                </Suspense>
+                                // TEMP DEBUG: Replace ReactQuill with textarea to test if modal stays open
+                                <textarea
+                                  value={editorContent || generatedContent || field.value || ""}
+                                  onChange={(e) => {
+                                    field.onChange(e.target.value);
+                                    setEditorContent(e.target.value);
+                                  }}
+                                  placeholder="Enter document content or use the AI generation button above to create content..."
+                                  className="min-h-[400px] w-full p-3 border border-gray-300 rounded-md"
+                                  rows={20}
+                                />
                               ) : (
                                 <div className="p-8 flex justify-center items-center min-h-[400px]">
                                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -774,7 +768,10 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={onClose}
+                  onClick={() => {
+                    console.warn('[DEBUG] Cancel button clicked', new Error().stack);
+                    onClose();
+                  }}
                 >
                   Cancel
                 </Button>
