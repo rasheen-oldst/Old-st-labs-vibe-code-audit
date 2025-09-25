@@ -538,7 +538,14 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => {
-      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen });
+      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen, isGenerating: generateContent.isPending });
+      
+      // Prevent modal from closing during AI generation
+      if (!open && generateContent.isPending) {
+        console.log("🔧 DEBUG: Prevented modal close during AI generation");
+        return;
+      }
+      
       if (!open) {
         console.log("🔧 DEBUG: Dialog requesting close, calling onClose()");
         onClose();
