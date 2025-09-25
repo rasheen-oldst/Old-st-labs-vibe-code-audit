@@ -925,11 +925,38 @@ export default function Documents() {
         onClose={() => setIsUploadModalOpen(false)}
       />
       
-      {/* Business Document Modal */}
-      <BusinessDocumentModal
-        isOpen={isBusinessDocModalOpen}
-        onClose={() => setIsBusinessDocModalOpen(false)}
-      />
+      {/* Simple Test Modal - NOT using Radix Dialog */}
+      {isBusinessDocModalOpen && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
+          onClick={() => setIsBusinessDocModalOpen(false)}
+        >
+          <div 
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-xl font-bold mb-4">Test Modal</h2>
+            <p className="mb-4">
+              This is a simple test modal that doesn't use Radix Dialog. 
+              If this stays open, the issue is with the Radix Dialog component.
+            </p>
+            <button 
+              className="bg-blue-500 text-white px-4 py-2 rounded mr-2"
+              onClick={() => setIsBusinessDocModalOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Original Business Document Modal - DISABLED FOR TESTING */}
+      {false && (
+        <BusinessDocumentModal
+          isOpen={isBusinessDocModalOpen}
+          onClose={() => setIsBusinessDocModalOpen(false)}
+        />
+      )}
       
       {/* Edit Business Document Modal */}
       <EditBusinessDocumentModal
