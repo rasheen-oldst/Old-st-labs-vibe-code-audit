@@ -75,6 +75,14 @@ interface BusinessDocumentModalProps {
 }
 
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
+  // Protected close function that respects the close lock
+  const protectedOnClose = () => {
+    if (isCloseLocked) {
+      console.log("🔧 DEBUG: Close call blocked due to close lock");
+      return;
+    }
+    onClose();
+  };
   const { toast } = useToast();
   const [currentTab, setCurrentTab] = useState("ai");
   const [generatedContent, setGeneratedContent] = useState("");
@@ -262,7 +270,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         description: "The document has been saved as a draft.",
       });
       
-      onClose();
+      protectedOnClose();
       form.reset();
       setGeneratedContent("");
       setEditorContent("");
@@ -307,7 +315,7 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
         description: "The document has been created and published successfully.",
       });
       
-      onClose();
+      protectedOnClose();
       form.reset();
       setGeneratedContent("");
       setEditorContent("");
@@ -560,8 +568,8 @@ export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocum
       }
       
       if (!open) {
-        console.log("🔧 DEBUG: Dialog requesting close, calling onClose()");
-        onClose();
+        console.log("🔧 DEBUG: Dialog requesting close, calling protectedOnClose()");
+        protectedOnClose();
       }
     }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
