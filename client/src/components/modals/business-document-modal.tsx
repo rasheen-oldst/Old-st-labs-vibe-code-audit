@@ -1,553 +1,779 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { formatDocumentContent } from "@/lib/format-document-content";
+import 'react-quill/dist/quill.snow.css';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue
 } from "@/components/ui/select";
-import { FileText, Sparkles, User, Building2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  Loader2, 
+  FileEdit,
+  FileText,
+  Pencil
+} from "lucide-react";
+import ReactQuill from 'react-quill';
+
+// Define the document topics from the table
+const DOCUMENT_TOPICS = [
+  "Data Protection & Privacy",
+  "Environmental",
+  "Health & Safety",
+  "Information Security",
+  "Mental Health",
+  "Modern Slavery",
+  "Quality",
+  "Risk Management",
+  "Social Value",
+  "Supply Chain"
+];
+
+// Define the document types from the table
+const DOCUMENT_TYPES = [
+  "Policy",
+  "Strategy",
+  "Plan",
+  "Procedure",
+  "Checklist"
+];
+
+// Document creation form schema
+const formSchema = z.object({
+  title: z.string().min(3, "Title must be at least 3 characters"),
+  topic: z.string().min(1, "Please select a topic"),
+  documentType: z.string().min(1, "Please select a document type"),
+  content: z.string().optional(), // Make content optional in the schema and validate in onSubmit
+  isPubliclyAvailable: z.boolean().default(false)
+});
+
+type FormValues = z.infer<typeof formSchema>;
 
 interface BusinessDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-// Topic and document type mappings from CSV data
-const TOPICS = [
-  {
-    value: "data-protection-privacy",
-    label: "Data Protection & Privacy",
-    standards: "ISO/IEC 27701:2019 – Privacy Information Management; ISO/IEC 29100 – Privacy Framework; ISO/IEC 29134 – Privacy Impact Assessment; ISO/IEC 29151 – Personally Identifiable Information Protection; UK GDPR Guidelines; ICO Accountability Framework"
-  },
-  {
-    value: "environmental",
-    label: "Environmental",
-    standards: "ISO 14001:2015 – Environmental Management Systems; ISO 14004 – General Guidelines; ISO 14006 – Eco-design; ISO 14064 – Greenhouse Gases; ISO 14046 – Water Footprint; ISO 14067 – Carbon Footprint; ISO 14090 – Climate Change Adaptation"
-  },
-  {
-    value: "health-safety",
-    label: "Health & Safety",
-    standards: "ISO 45001:2018 – Occupational Health and Safety Management Systems; ISO 45003:2021 – Psychological Health and Safety at Work; ISO 45002 – General Guidelines; ISO 45004 – Performance Evaluation"
-  },
-  {
-    value: "information-security",
-    label: "Information Security",
-    standards: "ISO/IEC 27001:2022 – Information Security Management Systems; ISO/IEC 27002 – Code of Practice; ISO/IEC 27005 – Information Security Risk Management; ISO/IEC 27017 – Cloud Security; ISO/IEC 27018 – Protection of Personal Data in Cloud; ISO/IEC 27701 – Privacy Information Management"
-  },
-  {
-    value: "mental-health",
-    label: "Mental Health",
-    standards: "ISO 45003:2021 – Psychological Health and Safety at Work; WHO Guidance on Mental Health Policy and Strategic Action Plans; ISO 45001:2018 – Occupational Health and Safety Management Systems; National Institute for Health and Care Excellence (NICE) Guidelines"
-  },
-  {
-    value: "modern-slavery",
-    label: "Modern Slavery",
-    standards: "ISO 37001 – Anti-bribery Management Systems; ISO 20400 – Sustainable Procurement; BS 25700:2022 – Organizational Responses to Modern Slavery; ISO/CD 37200 – Managing the Risk of Modern Slavery; UK Modern Slavery Act 2015; UN Guiding Principles on Business and Human Rights"
-  },
-  {
-    value: "quality",
-    label: "Quality",
-    standards: "ISO 9001:2015 – Quality Management Systems; ISO 9004 – Quality of an Organization; ISO 10001 – Customer Satisfaction Codes of Conduct; ISO 10002 – Complaints Handling; ISO 10003 – Dispute Resolution; ISO 10004 – Monitoring and Measuring; ISO 10005 – Quality Plans; ISO 10006 – Quality Management in Projects; ISO 10007 – Configuration Management; ISO 10008 – E-commerce Transactions"
-  },
-  {
-    value: "risk-management",
-    label: "Risk Management",
-    standards: "ISO 31000:2018 – Risk Management Guidelines; ISO 31010 – Risk Assessment Techniques; ISO/IEC 31022 – Legal Risk Management; ISO 22301 – Business Continuity Management; ISO 22317 – Business Impact Analysis; ISO 22320 – Emergency Management"
-  },
-  {
-    value: "supply-chain",
-    label: "Supply Chain",
-    standards: "ISO 28000 – Security Management Systems for the Supply Chain; ISO 28001 – Best Practices for Supply Chain Security; ISO 28002 – Resilience in the Supply Chain; ISO 20400 – Sustainable Procurement; ISO 22301 – Business Continuity Management; ISO 44001 – Collaborative Business Relationship Management"
-  }
-];
-
-const DOCUMENT_TYPES = [
-  { value: "policy", label: "Policy" },
-  { value: "strategy", label: "Strategy" },
-  { value: "plan", label: "Plan" },
-  { value: "procedure", label: "Procedure" },
-  { value: "checklist", label: "Checklist" }
-];
-
-// Form validation schemas
-const aiDocumentSchema = z.object({
-  topic: z.string().min(1, "Topic is required"),
-  documentType: z.string().min(1, "Document type is required"),
-  prompt: z.string().min(10, "Please provide a detailed description (at least 10 characters)"),
-});
-
-const manualDocumentSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  content: z.string().min(1, "Content is required"),
-  topic: z.string().min(1, "Topic is required"),
-  documentType: z.string().min(1, "Document type is required"),
-});
-
-type AIDocumentForm = z.infer<typeof aiDocumentSchema>;
-type ManualDocumentForm = z.infer<typeof manualDocumentSchema>;
-
 export default function BusinessDocumentModal({ isOpen, onClose }: BusinessDocumentModalProps) {
-  const [currentTab, setCurrentTab] = useState("ai");
-  const [modalData, setModalData] = useState<any>(null);
   const { toast } = useToast();
+  const [currentTab, setCurrentTab] = useState("ai");
+  const [generatedContent, setGeneratedContent] = useState("");
+  const [editorContent, setEditorContent] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // Get today's date and review date for the document
+  // Using direct Date objects rather than ISO strings to avoid validation errors
+  const today = new Date();
+  const reviewDate = new Date(today);
+  reviewDate.setFullYear(reviewDate.getFullYear() + 1); // Set to exactly 1 year ahead
+  
+  // Formatted dates for display in the UI and passing to the AI service
+  const todayFormatted = today.toISOString().split('T')[0];
+  const reviewDateFormatted = reviewDate.toISOString().split('T')[0];
+  
+  // Define the Quill editor modules/formats with more formatting options
+  const editorModules = {
+    toolbar: [
+      ['bold', 'italic', 'underline', 'strike'],
+      [{'header': [1, 2, 3, 4, 5, 6, false]}],
+      [{'size': ['small', false, 'large', 'huge']}],
+      [{'list': 'ordered'}, {'list': 'bullet'}],
+      [{'align': ['', 'center', 'right', 'justify']}],
+      [{'color': []}, {'background': []}],
+      ['clean']
+    ]
+  };
 
-  // Form instances
-  const aiForm = useForm<AIDocumentForm>({
-    resolver: zodResolver(aiDocumentSchema),
-    defaultValues: {
-      topic: "",
-      documentType: "",
-      prompt: "",
-    },
-  });
-
-  const manualForm = useForm<ManualDocumentForm>({
-    resolver: zodResolver(manualDocumentSchema),
+  // Create form with validation
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
-      content: "",
       topic: "",
       documentType: "",
-    },
+      content: "",
+      isPubliclyAvailable: false
+    }
   });
 
-  // Document creation mutations
-  const createAIDocument = useMutation({
-    mutationFn: async (data: AIDocumentForm) => {
-      const selectedTopic = TOPICS.find(topic => topic.value === data.topic);
-      const response = await apiRequest("POST", "/api/business-documents/ai-generate", {
-        body: JSON.stringify({
-          topic: data.topic,
-          topicLabel: selectedTopic?.label,
-          documentType: data.documentType,
-          relevantStandards: selectedTopic?.standards,
-          prompt: data.prompt,
-          companyData: modalData?.company,
-          userData: modalData?.userData,
-          directors: modalData?.companyDirectors,
-        }),
-      });
+  // Watch form values
+  const selectedTopic = form.watch("topic");
+  const selectedDocumentType = form.watch("documentType");
+
+  // Get the company data for organization context
+  const { data: company } = useQuery({
+    queryKey: ["/api/companies/current"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/companies/current");
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-      toast({
-        title: "Document created",
-        description: "Your AI-generated document has been created successfully.",
-      });
-      onClose();
-      aiForm.reset();
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Creation failed",
-        description: error.message || "Failed to create document",
-        variant: "destructive",
-      });
-    },
+    enabled: isOpen
   });
 
-  const createManualDocument = useMutation({
-    mutationFn: async (data: ManualDocumentForm) => {
-      const selectedTopic = TOPICS.find(topic => topic.value === data.topic);
-      const response = await apiRequest("POST", "/api/business-documents", {
-        body: JSON.stringify({
-          title: data.title,
-          content: data.content,
-          topic: data.topic,
-          topicLabel: selectedTopic?.label,
-          documentType: data.documentType,
-          relevantStandards: selectedTopic?.standards,
-        }),
-      });
-      return response.json();
+  // Get the current user data for creator information
+  const { data: userData } = useQuery({
+    queryKey: ["/api/user"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/user");
+        return response.json();
+      } catch (e) {
+        return null;
+      }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
-      toast({
-        title: "Document created",
-        description: "Your document has been created successfully.",
-      });
-      onClose();
-      manualForm.reset();
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Creation failed",
-        description: error.message || "Failed to create document",
-        variant: "destructive",
-      });
-    },
+    enabled: isOpen
   });
 
-  // ALTERNATIVE APPROACH: Manual fetch without useQuery
+  // Update standards information when topic changes
   useEffect(() => {
-    if (isOpen && !modalData) {
-      const fetchData = async () => {
-        try {
-          // Use fetch directly instead of useQuery
-          // Get session info to ensure we have the current selected organization
-          const [sessionRes, userRes, directorsRes] = await Promise.all([
-            fetch('/api/session/org'),
-            fetch('/api/user'),
-            fetch('/api/company-directors')
-          ]);
-
-          const sessionData = await sessionRes.json();
-          const userData = await userRes.json();
-          const companyDirectors = await directorsRes.json();
-
-          // Use the current organization from session (matches selected company dropdown)
-          const company = sessionData.currentOrg;
-
-          if (!company) {
-            setModalData({ error: 'No organization selected. Please select an organization from the dropdown.' });
-            return;
-          }
-
-          setModalData({ company, userData, companyDirectors });
-        } catch (error) {
-          console.error('Error fetching modal data:', error);
-          setModalData({ error: 'Failed to load data' });
-        }
-      };
-
-      fetchData();
+    // Map of topics to their standards information
+    const standardsMap: Record<string, string> = {
+      "Data Protection & Privacy": "ISO/IEC 27701:2019, ISO/IEC 29100, ISO/IEC 29134, ISO/IEC 29151, UK GDPR, ICO Accountability Framework",
+      "Environmental": "ISO 14001:2015, ISO 14004, ISO 14006, ISO 14064, ISO 14046, ISO 14067, ISO 14090",
+      "Health & Safety": "ISO 45001:2018, ISO 45003:2021, ISO 45002, ISO 45004",
+      "Information Security": "ISO/IEC 27001:2022, ISO/IEC 27002, ISO/IEC 27005, ISO/IEC 27017, ISO/IEC 27018, ISO/IEC 27701",
+      "Mental Health": "ISO 45003:2021, WHO Guidance, ISO 45001:2018, NICE Guidelines",
+      "Modern Slavery": "ISO 37001, ISO 20400, BS 25700:2022, ISO/CD 37200, UK Modern Slavery Act 2015, UN Guiding Principles",
+      "Quality": "ISO 9001:2015, ISO 9004, ISO 10001-10008, ISO 10005 - Quality Plans",
+      "Risk Management": "ISO 31000:2018, ISO 31010, ISO/IEC 31022, ISO 22301, ISO 22317, ISO 22320",
+      "Social Value": "ISO 26000:2010, ISO 20400:2017, UN Sustainable Development Goals (SDGs), Social Value Act 2012, UN Global Compact, GRI Standards",
+      "Supply Chain": "ISO 28000, ISO 28001, ISO 28002, ISO 20400, ISO 22301, ISO 44001"
+    };
+    
+    setDocumentTopicStandards(standardsMap[selectedTopic] || "");
+    
+    // Update the document title when topic or document type changes
+    if (selectedTopic && selectedDocumentType && company?.name) {
+      const suggestedTitle = `${company.name} ${selectedTopic} ${selectedDocumentType}`;
+      form.setValue("title", suggestedTitle);
     }
-  }, [isOpen, modalData]);
+  }, [selectedTopic, selectedDocumentType, company]);
 
-  // Reset modal data when closing
-  useEffect(() => {
-    if (!isOpen) {
-      setModalData(null);
-      aiForm.reset({
-        topic: "",
-        documentType: "",
-        prompt: "",
-      });
-      manualForm.reset({
-        title: "",
-        content: "",
-        topic: "",
-        documentType: "",
-      });
-    }
-  }, [isOpen, aiForm, manualForm]);
+  // Get formatted creator name
+  const creatorName = userData?.firstName && userData?.lastName
+    ? `${userData.firstName} ${userData.lastName}`
+    : "Current User";
+    
+  // Get Director information for the document approver
+  const { data: companyDirectors } = useQuery({
+    queryKey: ["/api/company-directors"],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest("GET", "/api/company-directors");
+        return response.json();
+      } catch (e) {
+        console.error("Failed to fetch company directors:", e);
+        return [];
+      }
+    },
+    enabled: isOpen && !!company?.id
+  });
 
-  const onSubmitAI = (data: AIDocumentForm) => {
-    createAIDocument.mutate(data);
-  };
-
-  const onSubmitManual = (data: ManualDocumentForm) => {
-    createManualDocument.mutate(data);
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div 
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b">
-          <div>
-            <h2 className="text-lg font-semibold">Create Business Document</h2>
-            <p className="text-sm text-gray-600 mt-1">
-              Create professional business documents with AI assistance or manual creation
-            </p>
-          </div>
-          <button 
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-xl font-bold"
-          >
-            ×
-          </button>
-        </div>
-        <div className="p-6">
-          <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
-            <TabsList className="mb-4">
-              <TabsTrigger value="ai">AI Document Generation</TabsTrigger>
-              <TabsTrigger value="manual">Manual Creation</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="ai" className="space-y-4">
-              <div className="space-y-6">
-                <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-lg border">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Sparkles className="h-5 w-5 text-purple-600" />
-                    <h3 className="font-medium text-gray-900">AI Document Generation</h3>
-                  </div>
-                  <p className="text-sm text-gray-600">
-                    Let AI create professional business documents using your company information.
-                  </p>
-                </div>
-
-                {!modalData ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="text-center">
-                      <div className="text-sm text-gray-500">Loading company data...</div>
-                    </div>
-                  </div>
-                ) : modalData.error ? (
-                  <div className="bg-red-50 p-4 rounded-lg border border-red-200">
-                    <div className="text-sm text-red-600">
-                      Error: {modalData.error}
-                    </div>
-                  </div>
-                ) : (
-                  <Form {...aiForm}>
-                    <form onSubmit={aiForm.handleSubmit(onSubmitAI)} className="space-y-4">
-
-                      <FormField
-                        control={aiForm.control}
-                        name="topic"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Topic (Discipline)</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-topic">
-                                  <SelectValue placeholder="Select topic/discipline" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {TOPICS.map((topic) => (
-                                  <SelectItem key={topic.value} value={topic.value}>
-                                    {topic.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={aiForm.control}
-                        name="documentType"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Document Type</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-document-type">
-                                  <SelectValue placeholder="Select document type" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {DOCUMENT_TYPES.map((docType) => (
-                                  <SelectItem key={docType.value} value={docType.value}>
-                                    {docType.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={aiForm.control}
-                        name="prompt"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Description</FormLabel>
-                            <FormControl>
-                              <Textarea
-                                {...field}
-                                data-testid="textarea-ai-prompt"
-                                placeholder="Describe the document you want to create. Be specific about the purpose, audience, and key points to include..."
-                                className="min-h-24"
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <div className="flex justify-end gap-2 pt-4">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={onClose}
-                          data-testid="button-cancel-ai"
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          type="submit"
-                          disabled={createAIDocument.isPending}
-                          data-testid="button-generate-ai"
-                        >
-                          {createAIDocument.isPending ? "Generating..." : "Generate Document"}
-                        </Button>
-                      </div>
-                    </form>
-                  </Form>
-                )}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="manual" className="space-y-4">
-              <div className="space-y-6">
-                <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-lg border">
-                  <div className="flex items-center gap-2 mb-2">
-                    <FileText className="h-5 w-5 text-green-600" />
-                    <h3 className="font-medium text-gray-900">Manual Document Creation</h3>
-                  </div>
-                  <p className="text-sm text-gray-600">
-                    Create a custom document with your own content and formatting.
-                  </p>
-                </div>
-
-                <Form {...manualForm}>
-                  <form onSubmit={manualForm.handleSubmit(onSubmitManual)} className="space-y-4">
-                    <FormField
-                      control={manualForm.control}
-                      name="title"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Document Title</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              data-testid="input-document-title"
-                              placeholder="Enter document title"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={manualForm.control}
-                      name="topic"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Topic (Discipline)</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger data-testid="select-manual-topic">
-                                <SelectValue placeholder="Select topic/discipline" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {TOPICS.map((topic) => (
-                                <SelectItem key={topic.value} value={topic.value}>
-                                  {topic.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={manualForm.control}
-                      name="documentType"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Document Type</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger data-testid="select-manual-document-type">
-                                <SelectValue placeholder="Select document type" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {DOCUMENT_TYPES.map((docType) => (
-                                <SelectItem key={docType.value} value={docType.value}>
-                                  {docType.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={manualForm.control}
-                      name="content"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Content</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              {...field}
-                              data-testid="textarea-document-content"
-                              placeholder="Enter your document content here..."
-                              className="min-h-32"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <div className="flex justify-end gap-2 pt-4">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onClose}
-                        data-testid="button-cancel-manual"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        disabled={createManualDocument.isPending}
-                        data-testid="button-create-manual"
-                      >
-                        {createManualDocument.isPending ? "Creating..." : "Create Document"}
-                      </Button>
-                    </div>
-                  </form>
-                </Form>
-              </div>
-            </TabsContent>
-          </Tabs>
-
-          <div className="flex justify-end gap-2 pt-4 border-t mt-4">
-            <button 
-              onClick={onClose}
-              className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
-            >
-              Close
-            </button>
-          </div>
+  // Get the first director from the list for approval section
+  const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
+  
+  // Generate document control header HTML - without title for drafts as it will be shown in the metadata
+  const generateDocumentControl = () => {
+    return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
+      <div style="font-size: 12px; color: #555;">
+        <p><strong>Document Control Information</strong></p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p>Version: 1.0</p>
+          <p>Date created: ${todayFormatted}</p>
+          <p>Review date: ${reviewDateFormatted}</p>
+          ${company ? `<p>Company: ${company.name}</p>` : ''}
+          <p>Creator: ${creatorName}</p>
         </div>
       </div>
-    </div>
+    </div>`;
+  };
+  
+  // Generate document approver section for the footer
+  const generateDocumentApprover = () => {
+    // Get the first director's full name and position if available
+    const directorName = firstDirector ? firstDirector.name : 'Director';
+    const directorPosition = firstDirector ? firstDirector.position : '';
+    
+    return `<div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc;">
+      <h3 style="font-size: 16px; margin-bottom: 10px;">Document Approval</h3>
+      <p><strong>Approved by:</strong> <strong>${directorName}</strong></p>
+      ${directorPosition ? `<p><strong>Position:</strong> ${directorPosition}</p>` : ''}
+      <p><strong>Date:</strong> ${todayFormatted}</p>
+    </div>`;
+  };
+
+  // Create business document mutation (draft)
+  const createBusinessDocumentDraft = useMutation({
+    mutationFn: async (data: FormValues) => {
+      return createDocumentWithStatus(data, "Draft");
+    },
+    onSuccess: async (data) => {
+      console.log("Document draft saved successfully:", data);
+      
+      // Force refetch of business documents to ensure the list updates immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
+      toast({
+        title: "Draft saved",
+        description: "The document has been saved as a draft.",
+      });
+      
+      onClose();
+      form.reset();
+      setGeneratedContent("");
+      setEditorContent("");
+      setIsEditing(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to save draft",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Create and publish business document mutation
+  const createBusinessDocumentPublished = useMutation({
+    mutationFn: async (data: FormValues) => {
+      const document = await createDocumentWithStatus(data, "Draft");
+      
+      // Now publish it
+      const response = await apiRequest("POST", `/api/business-documents/${document.id}/publish`);
+      
+      if (!response.ok) {
+        const errorResponse = await response.json();
+        throw new Error(errorResponse.message || "Failed to publish document");
+      }
+      
+      return response.json();
+    },
+    onSuccess: async (data) => {
+      console.log("Document created and published successfully:", data);
+      
+      // Force refetch of business documents to ensure the list updates immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      
+      toast({
+        title: "Document published",
+        description: "The document has been created and published successfully.",
+      });
+      
+      onClose();
+      form.reset();
+      setGeneratedContent("");
+      setEditorContent("");
+      setIsEditing(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create and publish document",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Helper function to create document with specified status
+  const createDocumentWithStatus = async (data: FormValues, status: "Draft" | "Published") => {
+    // Format the title to include organization name first
+    let formattedTitle = data.title || `${data.documentType} for ${data.topic}`;
+    if (company?.name && !formattedTitle.startsWith(company.name)) {
+      formattedTitle = `${company.name} ${data.topic} ${data.documentType}`;
+    }
+    
+    // Get the document content
+    let finalContent = editorContent || generatedContent || data.content;
+    
+    // Convert ISO string dates to Date objects to fix validation error
+    const createdDate = new Date(today);
+    const reviewDueDate = new Date(reviewDate);
+    
+    // Create form data with the generated content
+    const formData = {
+      title: formattedTitle,
+      type: data.documentType,
+      content: finalContent,
+      publiclyAvailable: data.isPubliclyAvailable,
+      category: data.topic,
+      description: `${data.documentType} for ${data.topic}`,
+      status: status,
+      createdAt: createdDate,
+      reviewDate: reviewDueDate,
+      keywords: [data.topic, data.documentType],
+      createdBy: userData?.id,
+      creatorName: creatorName,
+      isoStandard: documentTopicStandards.includes("ISO 9001") ? "ISO 9001" : 
+                   documentTopicStandards.includes("ISO 14001") ? "ISO 14001" :
+                   documentTopicStandards.includes("ISO 27001") ? "ISO 27001" :
+                   documentTopicStandards.includes("ISO 45001") ? "ISO 45001" :
+                   documentTopicStandards.includes("ISO 22301") ? "ISO 22301" :
+                   documentTopicStandards.includes("ISO 50001") ? "ISO 50001" : "None"
+    };
+    
+    console.log("Submitting document data:", formData);
+
+    const response = await apiRequest("POST", "/api/business-documents", formData);
+    
+    if (!response.ok) {
+      const errorResponse = await response.json();
+      throw new Error(errorResponse.message || "Failed to create document");
+    }
+    
+    const jsonResponse = await response.json();
+    console.log("Response from server:", jsonResponse);
+    return jsonResponse;
+  };
+
+  // AI Content generation mutation
+  const generateContent = useMutation({
+    mutationFn: async () => {
+      setIsGenerating(true);
+      
+      // Ensure we have a valid title
+      if (!form.getValues("title") && company?.name) {
+        const suggestedTitle = `${company.name} ${selectedTopic} ${selectedDocumentType}`;
+        form.setValue("title", suggestedTitle);
+      }
+      
+      const promptData = {
+        documentType: selectedDocumentType,
+        topic: selectedTopic,
+        standards: documentTopicStandards,
+        title: form.getValues("title") || `${selectedDocumentType} for ${selectedTopic}`,
+        // Include creator and company info to prevent placeholder data in generated content
+        creatorName: creatorName,
+        companyName: company?.name || "Your Company",
+        currentDate: todayFormatted,
+        reviewDate: reviewDateFormatted
+      };
+      
+      console.log("Generating content with prompt:", promptData);
+      const response = await apiRequest("POST", "/api/ai/generate-document", promptData);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // Process the content - remove any duplicate headers or document control sections
+      const rawContent = data.content;
+      
+      // Remove any "Document Control Information" sections from the AI-generated content
+      // as we'll add our own properly formatted version
+      let processedContent = rawContent
+        .replace(/# .+?(\r?\n|\r)/, '') // Remove the first heading (title)
+        .replace(/#+\s*Document\s+Control\s+Information[\s\S]*?(?=#+|$)/, '') // Remove document control section
+        .replace(/\|?\s*Version\s*\|?\s*Date\s*\|?\s*Approved\s+By[\s\S]*?(?=#+|$)/, '') // Remove version tables
+        .replace(/\s*\|?\s*1\.0[\s\S]*?John\s+Doe[\s\S]*?(?=#+|$)/, '') // Remove any John Doe references
+        .replace(/Document\s+Approval[\s\S]*?(?=#+|$)/, ''); // Remove any existing approval sections
+      
+      // Format the processed content
+      let formattedContent = formatDocumentContent(processedContent);
+      
+      // For draft documents, we'll show a simplified document control that just 
+      // includes creator information without duplicating the title
+      const documentControl = `<div style="font-size: 12px; color: #555; margin-bottom: 20px;">
+        <p><strong>Document Control Information</strong></p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p>Version: 1.0</p>
+          <p>Date created: ${todayFormatted}</p>
+          <p>Review date: ${reviewDateFormatted}</p>
+          ${company ? `<p>Company: ${company.name}</p>` : ''}
+          <p>Creator: ${creatorName}</p>
+        </div>
+      </div>`;
+      
+      // Set the formatted content with document control info (no approval section for drafts)
+      setGeneratedContent(documentControl + formattedContent);
+      setIsGenerating(false);
+      
+      toast({
+        title: "Content generated",
+        description: "AI has generated a draft document for you to review.",
+      });
+    },
+    onError: (error) => {
+      setIsGenerating(false);
+      toast({
+        title: "Failed to generate content",
+        description: error.message || "Please check if xAI API key is configured",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Handle form submission for publishing
+  const onSubmit = (data: FormValues) => {
+    validateAndSubmit(data, "publish");
+  };
+
+  // Handle draft submission
+  const onSaveDraft = () => {
+    const data = form.getValues();
+    validateAndSubmit(data, "draft");
+  };
+
+  // Validate and submit helper function
+  const validateAndSubmit = (data: FormValues, action: "draft" | "publish") => {
+    // Validate content length
+    const contentToCheck = editorContent || generatedContent || data.content;
+    if (!contentToCheck || contentToCheck.trim().length < 10) {
+      toast({
+        title: "Invalid content",
+        description: "Document content must be at least 10 characters",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Set the title in a consistent format if it's not already set
+    if (!data.title && company?.name) {
+      const suggestedTitle = `${company.name} ${data.topic} ${data.documentType}`;
+      form.setValue("title", suggestedTitle);
+      data.title = suggestedTitle;
+    }
+    
+    // Only add approver section for published documents, not drafts
+    let finalContent = editorContent || generatedContent || data.content;
+    if (action === "publish" && finalContent && !finalContent.includes("Document Approval")) {
+      const approverSection = generateDocumentApprover();
+      finalContent = finalContent + approverSection;
+      // Update the state to show the complete content
+      if (editorContent) {
+        setEditorContent(finalContent);
+      } else {
+        setGeneratedContent(finalContent);
+      }
+      form.setValue("content", finalContent);
+    }
+    
+    if (action === "draft") {
+      createBusinessDocumentDraft.mutate(data);
+    } else {
+      createBusinessDocumentPublished.mutate(data);
+    }
+  };
+
+  // Handle AI generation
+  const handleGenerate = () => {
+    if (!selectedTopic || !selectedDocumentType) {
+      toast({
+        title: "Missing information",
+        description: "Please select both a topic and document type before generating content",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    generateContent.mutate();
+  };
+
+  // Toggle edit mode
+  const handleEditToggle = () => {
+    if (!isEditing) {
+      // When starting to edit, initialize with generated content
+      if (!editorContent && generatedContent) {
+        setEditorContent(generatedContent);
+        form.setValue("content", generatedContent);
+      }
+    } else {
+      // When leaving edit mode (going back to view mode)
+      // No need to auto-add approval section since drafts shouldn't have them
+    }
+    setIsEditing(!isEditing);
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Create Document</DialogTitle>
+          <DialogDescription>
+            Create a new business document using our AI assistant or manual editor
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs defaultValue="ai" onValueChange={setCurrentTab}>
+          <TabsList className="mb-4">
+            <TabsTrigger value="ai">AI Document Generation</TabsTrigger>
+            <TabsTrigger value="manual">Manual Creation</TabsTrigger>
+          </TabsList>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="flex items-center gap-2 mb-6">
+                <span className="text-sm font-medium text-gray-700">I need a</span>
+                
+                <div className="flex-1">
+                  <FormField
+                    control={form.control}
+                    name="topic"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                          disabled={isGenerating}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select topic" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {DOCUMENT_TOPICS.map((topic) => (
+                              <SelectItem key={topic} value={topic}>{topic}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <div className="flex-1">
+                  <FormField
+                    control={form.control}
+                    name="documentType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                          disabled={!selectedTopic || isGenerating}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select document type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {DOCUMENT_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+              
+              {documentTopicStandards && (
+                <div className="bg-blue-50 p-3 rounded-md mb-4">
+                  <p className="text-xs text-blue-600 mb-1 font-semibold">Relevant Standards</p>
+                  <p className="text-xs text-blue-800">{documentTopicStandards}</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Document Title</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder={selectedTopic && selectedDocumentType ? 
+                            `${selectedDocumentType} for ${selectedTopic}` : 
+                            "Enter document title"}
+                          {...field} 
+                          disabled={isGenerating}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="isPubliclyAvailable"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 pt-8">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={isGenerating}
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Make document public</FormLabel>
+                        <FormDescription>
+                          Make this document visible to external parties
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {currentTab === "ai" && (
+                <div className="flex justify-center mb-4">
+                  <Button 
+                    type="button" 
+                    onClick={handleGenerate}
+                    disabled={isGenerating || !selectedTopic || !selectedDocumentType}
+                    className="w-full md:w-auto"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        Generating Document...
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-4 w-4 mr-2" />
+                        Generate Document Content
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {/* Document content */}
+              <div className="mt-2 border rounded-md overflow-hidden">
+                <div className="flex justify-between items-center border-b p-2 bg-gray-50">
+                  <h3 className="text-sm font-medium">Document Content</h3>
+                  
+                  {/* Edit button - always shown if there's content */}
+                  {(generatedContent || editorContent) && (
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={handleEditToggle}
+                      disabled={isGenerating}
+                    >
+                      {isEditing ? (
+                        <>
+                          <FileText className="h-4 w-4 mr-1" />
+                          View
+                        </>
+                      ) : (
+                        <>
+                          <Pencil className="h-4 w-4 mr-1" />
+                          Edit
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+                
+                {isGenerating ? (
+                  <div className="p-8 flex justify-center items-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+                    <span className="ml-2 text-gray-600">Generating document content...</span>
+                  </div>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="content"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <div className="min-h-[400px]">
+                            {!isEditing && (generatedContent || editorContent) ? (
+                              // Display formatted content in view mode
+                              <div 
+                                className="p-5 min-h-[400px] max-h-[600px] overflow-y-auto" 
+                                dangerouslySetInnerHTML={{ 
+                                  __html: editorContent || generatedContent || "No content yet. Generate or enter content."
+                                }}
+                              />
+                            ) : (
+                              // Show editor in edit mode
+                              <ReactQuill 
+                                theme="snow"
+                                modules={editorModules}
+                                value={editorContent || generatedContent || field.value}
+                                onChange={(content) => {
+                                  field.onChange(content);
+                                  setEditorContent(content);
+                                }}
+                                placeholder="Enter document content or use the AI generation button above to create content..."
+                                className="min-h-[400px]"
+                              />
+                            )}
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="button"
+                  variant="outline"
+                  onClick={onSaveDraft}
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
+                >
+                  {createBusinessDocumentDraft.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Saving draft...
+                    </>
+                  ) : (
+                    "Save Draft"
+                  )}
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createBusinessDocumentDraft.isPending || createBusinessDocumentPublished.isPending || isGenerating}
+                >
+                  {createBusinessDocumentPublished.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Creating & publishing...
+                    </>
+                  ) : (
+                    "Create & Publish Document"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
   );
 }
