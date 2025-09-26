@@ -96,9 +96,12 @@ const updateUserSchema = z.object({
 
 // Form validation schema for changing password
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(8, "Password must be at least 8 characters"),
-  newPassword: z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .regex(/[!@#$%^&*(),.?":{}|<>]/, "Password must contain at least one special character"),
+  confirmPassword: z.string().min(1, "Password confirmation is required"),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: "New passwords do not match",
   path: ["confirmPassword"],
@@ -661,6 +664,9 @@ export default function Settings() {
                 <FormControl>
                   <Input type="password" placeholder="Enter your new password" {...field} />
                 </FormControl>
+                <p className="text-xs text-gray-500 mt-1">
+                  Must be at least 8 characters with a special character (!@#$%^&*...)
+                </p>
                 <FormMessage />
               </FormItem>
             )}
@@ -980,7 +986,7 @@ export default function Settings() {
           ) : (
             <TabsTrigger value="users" disabled className="opacity-50 cursor-not-allowed">User Management</TabsTrigger>
           )}
-          <TabsTrigger value="account">My Account</TabsTrigger>
+          <TabsTrigger value="account">Password</TabsTrigger>
           <TabsTrigger value="billing">Billing & Subscription</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>

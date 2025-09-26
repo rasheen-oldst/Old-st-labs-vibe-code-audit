@@ -696,8 +696,14 @@ export function setupAuth(app: Express) {
       }
       
       // Validate new password
-      if (newPassword.length < 6) {
-        return res.status(400).json({ message: "New password must be at least 6 characters long" });
+      if (newPassword.length < 8) {
+        return res.status(400).json({ message: "New password must be at least 8 characters long" });
+      }
+      
+      // Check for special character requirement
+      const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
+      if (!specialCharRegex.test(newPassword)) {
+        return res.status(400).json({ message: "New password must contain at least one special character" });
       }
       
       // Hash new password
