@@ -77,14 +77,9 @@ export default function Documents() {
   const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
   const [generalDocumentToEdit, setGeneralDocumentToEdit] = useState<Document | null>(null);
   
-  // Persist AI-generated content outside modal to survive unmount/remount cycles
-  const [businessDocGeneratedContent, setBusinessDocGeneratedContent] = useState<string>("");
-  
-  // Memoize modal close functions to prevent unnecessary unmounting/remounting
+  // Simple modal close function - no external content management needed
   const handleBusinessDocModalClose = useCallback(() => {
     setIsBusinessDocModalOpen(false);
-    // Clear generated content when modal closes
-    setBusinessDocGeneratedContent("");
   }, []);
 
   // Prevent automatic modal closing during React Query refetches
@@ -950,11 +945,8 @@ export default function Documents() {
       
       {/* Business Document Modal */}
       <BusinessDocumentModal
-        key="business-document-modal"
         isOpen={isBusinessDocModalOpen}
         onClose={handleBusinessDocModalClose}
-        externalGeneratedContent={businessDocGeneratedContent}
-        onGeneratedContentChange={setBusinessDocGeneratedContent}
       />
       
       {/* Edit Business Document Modal */}
