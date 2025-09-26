@@ -144,28 +144,28 @@ export default function BusinessDocumentModal({
   const [userData, setUserData] = useState<any>(null);
   const [isLoadingCompanyData, setIsLoadingCompanyData] = useState(false);
   
-  // Fetch data when modal opens
-  useEffect(() => {
-    if (isOpen && !company) {
-      setIsLoadingCompanyData(true);
+  // TEMPORARILY DISABLED - testing if these API calls cause unmounting
+  // useEffect(() => {
+  //   if (isOpen && !company) {
+  //     setIsLoadingCompanyData(true);
       
-      // Fetch company data
-      apiRequest("GET", "/api/companies/current")
-        .then(response => response.json())
-        .then(data => setCompany(data))
-        .catch(error => console.error("Failed to fetch company data:", error))
-        .finally(() => setIsLoadingCompanyData(false));
+  //     // Fetch company data
+  //     apiRequest("GET", "/api/companies/current")
+  //       .then(response => response.json())
+  //       .then(data => setCompany(data))
+  //       .catch(error => console.error("Failed to fetch company data:", error))
+  //       .finally(() => setIsLoadingCompanyData(false));
       
-      // Fetch user data
-      apiRequest("GET", "/api/user")
-        .then(response => response.json())
-        .then(data => setUserData(data))
-        .catch(error => {
-          console.error("Failed to fetch user data:", error);
-          setUserData(null);
-        });
-    }
-  }, [isOpen]);
+  //     // Fetch user data
+  //     apiRequest("GET", "/api/user")
+  //       .then(response => response.json())
+  //       .then(data => setUserData(data))
+  //       .catch(error => {
+  //         console.error("Failed to fetch user data:", error);
+  //         setUserData(null);
+  //       });
+  //   }
+  // }, [isOpen]);
   
   // Reset data when modal closes
   useEffect(() => {
@@ -214,18 +214,18 @@ export default function BusinessDocumentModal({
   // Manual fetch for company directors to avoid React Query crashes
   const [companyDirectors, setCompanyDirectors] = useState<any[]>([]);
   
-  // Fetch directors when modal opens and company is available
-  useEffect(() => {
-    if (isOpen && company?.id && companyDirectors.length === 0) {
-      apiRequest("GET", "/api/company-directors")
-        .then(response => response.json())
-        .then(data => setCompanyDirectors(Array.isArray(data) ? data : []))
-        .catch(error => {
-          console.error("Failed to fetch company directors:", error);
-          setCompanyDirectors([]);
-        });
-    }
-  }, [isOpen, company?.id, companyDirectors.length]);
+  // TEMPORARILY DISABLED - testing if these API calls cause unmounting  
+  // useEffect(() => {
+  //   if (isOpen && company?.id && companyDirectors.length === 0) {
+  //     apiRequest("GET", "/api/company-directors")
+  //       .then(response => response.json())
+  //       .then(data => setCompanyDirectors(Array.isArray(data) ? data : []))
+  //       .catch(error => {
+  //         console.error("Failed to fetch company directors:", error);
+  //         setCompanyDirectors([]);
+  //       });
+  //   }
+  // }, [isOpen, company?.id, companyDirectors.length]);
 
   // Get the first director from the list for approval section
   const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
@@ -280,8 +280,8 @@ export default function BusinessDocumentModal({
       });
       
       // Update external state only when saving
-      if (onGeneratedContentChange && content) {
-        onGeneratedContentChange(content);
+      if (onGeneratedContentChange && data.content) {
+        onGeneratedContentChange(data.content);
       }
       
       protectedOnClose();
@@ -329,9 +329,9 @@ export default function BusinessDocumentModal({
         description: "The document has been created and published successfully.",
       });
       
-      // Update external state only when publishing
-      if (onGeneratedContentChange && content) {
-        onGeneratedContentChange(content);
+      // Update external state only when publishing  
+      if (onGeneratedContentChange && data.content) {
+        onGeneratedContentChange(data.content);
       }
       
       protectedOnClose();
