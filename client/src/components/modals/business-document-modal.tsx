@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useModal } from "@/contexts/modal-context";
 import { formatDocumentContent } from "@/lib/format-document-content";
 import 'react-quill/dist/quill.snow.css';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -69,33 +70,27 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-interface BusinessDocumentModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onOpenChange?: (open: boolean) => void;
-}
+// No props needed - using global modal state
 
-export default function BusinessDocumentModal({ 
-  isOpen, 
-  onClose,
-  onOpenChange
-}: BusinessDocumentModalProps) {
-  // Protected close function that respects the close lock
-  const protectedOnClose = () => {
-    if (isCloseLocked || isGenerating) {
-      console.log("🔧 DEBUG: Close call blocked due to close lock or generation in progress");
-      return;
-    }
-    onClose();
-  };
+export default function BusinessDocumentModal() {
+  // Get global modal state and functions
+  const {
+    businessDocModal,
+    closeBusinessDocModal,
+    setBusinessDocModalGenerating,
+    setBusinessDocModalEditing,
+    setBusinessDocModalContent,
+    setBusinessDocModalFormData,
+    resetBusinessDocModal
+  } = useModal();
+
+  const { isOpen, isGenerating, isEditing, hasGeneratedContent, content: modalContent, formData } = businessDocModal;
   const { toast } = useToast();
   const [currentTab, setCurrentTab] = useState("ai");
-  // Internal state for generated content 
-  const [generatedContent, setGeneratedContent] = useState("");
+  // Use global state for generated content - local state for editor content
   const [editorContent, setEditorContent] = useState("");
-  // isGenerating state removed - now using isGenerating instead
   const [documentTopicStandards, setDocumentTopicStandards] = useState<string>("");
-  const [isEditing, setIsEditing] = useState(false);
+  // Remove local isEditing - using global state now
   
   // Get today's date and review date for the document
   // Using direct Date objects rather than ISO strings to avoid validation errors
@@ -173,7 +168,7 @@ export default function BusinessDocumentModal({
       setCompanyDirectors([]);
       // Note: Don't clear setGeneratedContent here - it's managed externally now
       setEditorContent("");
-      setIsEditing(false);
+      setBusinessDocModalEditing(false);
       form.reset();
     }
   }, [isOpen]); // Removed form dependency to prevent unwanted resets
@@ -278,11 +273,11 @@ export default function BusinessDocumentModal({
       
       // No external state to update - content managed internally
       
-      protectedOnClose();
+      closeBusinessDocModal();
       form.reset();
-      setGeneratedContent("");
+      setBusinessDocModalContent("", false);
       setEditorContent("");
-      setIsEditing(false);
+      setBusinessDocModalEditing(false);
     } catch (error: any) {
       toast({
         title: "Failed to save draft",
@@ -325,11 +320,11 @@ export default function BusinessDocumentModal({
       
       // No external state to update - content managed internally
       
-      protectedOnClose();
+      closeBusinessDocModal();
       form.reset();
-      setGeneratedContent("");
+      setBusinessDocModalContent("", false);
       setEditorContent("");
-      setIsEditing(false);
+      setBusinessDocModalEditing(false);
     } catch (error: any) {
       toast({
         title: "Failed to create and publish document",
@@ -350,7 +345,7 @@ export default function BusinessDocumentModal({
     }
     
     // Get the document content
-    let finalContent = editorContent || generatedContent || data.content;
+    let finalContent = editorContent || modalContent || data.content;
     
     // Convert ISO string dates to Date objects to fix validation error
     const createdDate = new Date(today);
@@ -392,8 +387,8 @@ export default function BusinessDocumentModal({
     return jsonResponse;
   };
 
-  // AI Content generation - manual implementation to avoid React Query crashes
-  const [isGenerating, setIsGenerating] = useState(false);
+  // AI Content generation - using global state now
+  // isGenerating is from global state - isCloseLocked is local state for modal close behavior
   const [isCloseLocked, setIsCloseLocked] = useState(false);
   
   // Debug component lifecycle
@@ -414,12 +409,12 @@ export default function BusinessDocumentModal({
       isOpen, 
       isGenerating, 
       isCloseLocked,
-      hasGeneratedContent: !!generatedContent 
+      hasGeneratedContent: !!modalContent 
     });
-  }, [isOpen, isGenerating, isCloseLocked, generatedContent]);
+  }, [isOpen, isGenerating, isCloseLocked, modalContent]);
   
   const generateContent = async () => {
-    setIsGenerating(true);
+    setBusinessDocModalGenerating(true);
     try {
       // Ensure we have a valid title
       if (!form.getValues("title") && company?.name) {
@@ -484,7 +479,7 @@ export default function BusinessDocumentModal({
       form.setValue("content", finalContent);
       
       // Switch to editing mode so user can edit the generated content
-      setIsEditing(true);
+      setBusinessDocModalEditing(true);
       
       // Lock modal from closing for 5 seconds to prevent external cache invalidations from closing it
       // AI generation increments usage counter which triggers AI usage query refetches in parent components
@@ -506,7 +501,7 @@ export default function BusinessDocumentModal({
         variant: "destructive"
       });
     } finally {
-      setIsGenerating(false);
+      setBusinessDocModalGenerating(false);
     }
   };
 
@@ -524,7 +519,7 @@ export default function BusinessDocumentModal({
   // Validate and submit helper function
   const validateAndSubmit = async (data: FormValues, action: "draft" | "publish") => {
     // Validate content length
-    const contentToCheck = editorContent || generatedContent || data.content;
+    const contentToCheck = editorContent || modalContent || data.content;
     if (!contentToCheck || contentToCheck.trim().length < 10) {
       toast({
         title: "Invalid content",
@@ -542,7 +537,7 @@ export default function BusinessDocumentModal({
     }
     
     // Only add approver section for published documents, not drafts
-    let finalContent = editorContent || generatedContent || data.content;
+    let finalContent = editorContent || modalContent || data.content;
     if (action === "publish" && finalContent && !finalContent.includes("Document Approval")) {
       const approverSection = generateDocumentApprover();
       finalContent = finalContent + approverSection;
@@ -550,7 +545,7 @@ export default function BusinessDocumentModal({
       if (editorContent) {
         setEditorContent(finalContent);
       } else {
-        setGeneratedContent(finalContent);
+        setBusinessDocModalContent(finalContent, true);
       }
       form.setValue("content", finalContent);
     }
@@ -580,15 +575,15 @@ export default function BusinessDocumentModal({
   const handleEditToggle = () => {
     if (!isEditing) {
       // When starting to edit, initialize with generated content
-      if (!editorContent && generatedContent) {
-        setEditorContent(generatedContent);
-        form.setValue("content", generatedContent);
+      if (!editorContent && modalContent) {
+        setEditorContent(modalContent);
+        form.setValue("content", modalContent);
       }
     } else {
       // When leaving edit mode (going back to view mode)
       // No need to auto-add approval section since drafts shouldn't have them
     }
-    setIsEditing(!isEditing);
+    setBusinessDocModalEditing(!isEditing);
   };
 
   return (
@@ -612,7 +607,7 @@ export default function BusinessDocumentModal({
       
       if (!open) {
         console.log("🔧 DEBUG: Dialog requesting close, calling protectedOnClose()");
-        protectedOnClose();
+        closeBusinessDocModal();
       }
     }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -771,7 +766,7 @@ export default function BusinessDocumentModal({
                   <h3 className="text-sm font-medium">Document Content</h3>
                   
                   {/* Edit button - always shown if there's content */}
-                  {(generatedContent || editorContent) && (
+                  {(modalContent || editorContent) && (
                     <Button 
                       type="button" 
                       variant="ghost" 
@@ -807,12 +802,12 @@ export default function BusinessDocumentModal({
                       <FormItem>
                         <FormControl>
                           <div className="min-h-[400px]">
-                            {!isEditing && (generatedContent || editorContent) ? (
+                            {!isEditing && (modalContent || editorContent) ? (
                               // Display formatted content in view mode
                               <div 
                                 className="p-5 min-h-[400px] max-h-[600px] overflow-y-auto" 
                                 dangerouslySetInnerHTML={{ 
-                                  __html: editorContent || generatedContent || "No content yet. Generate or enter content."
+                                  __html: editorContent || modalContent || "No content yet. Generate or enter content."
                                 }}
                               />
                             ) : (
@@ -820,7 +815,7 @@ export default function BusinessDocumentModal({
                               <ReactQuill 
                                 theme="snow"
                                 modules={editorModules}
-                                value={editorContent || generatedContent || field.value}
+                                value={editorContent || modalContent || field.value}
                                 onChange={(content) => {
                                   field.onChange(content);
                                   setEditorContent(content);
@@ -842,7 +837,7 @@ export default function BusinessDocumentModal({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={onClose}
+                  onClick={closeBusinessDocModal}
                 >
                   Cancel
                 </Button>

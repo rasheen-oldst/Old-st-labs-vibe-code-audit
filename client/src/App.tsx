@@ -24,6 +24,8 @@ import { AuthProvider, useAuth } from "./hooks/use-auth";
 import { useOrganizations } from "@/hooks/use-organizations";
 import { Toaster } from "@/components/ui/toaster";
 import OrganizationSelection from "@/components/organization-selection";
+import { ModalProvider } from "@/contexts/modal-context";
+import BusinessDocumentModal from "@/components/modals/business-document-modal";
 
 function Router() {
   const { user, isLoading: authLoading } = useAuth();
@@ -97,8 +99,11 @@ function App() {
 function AppWithProviders() {
   return (
     <AuthProvider>
-      <App />
-      <Toaster />
+      <ModalProvider>
+        <App />
+        <BusinessDocumentModal />
+        <Toaster />
+      </ModalProvider>
     </AuthProvider>
   );
 }

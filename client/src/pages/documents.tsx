@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, BusinessDocument } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
+import { useModal } from "@/contexts/modal-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatDocumentContent } from "@/lib/format-document-content";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,7 +53,7 @@ import {
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import UploadDocumentModal from "@/components/modals/upload-document-modal";
-import BusinessDocumentModal from "@/components/modals/business-document-modal";
+// BusinessDocumentModal is now managed globally
 import EditBusinessDocumentModal from "@/components/modals/edit-business-document-modal";
 import EditDocumentModal from "@/components/modals/edit-document-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -61,18 +62,15 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 export default function Documents() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { openBusinessDocModal } = useModal();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
   
   // 1) Prove whether the page is remounting (not just the modal)
   const mountId = useRef(crypto.randomUUID());
   useEffect(() => console.log('📄 Documents MOUNT', mountId.current), []);
   useEffect(() => () => console.log('📄 Documents UNMOUNT', mountId.current), []);
   
-  // Debug modal state changes
-  useEffect(() => {
-    console.log("🚨 DOCUMENTS: Modal state changed to", isBusinessDocModalOpen, new Error().stack);
-  }, [isBusinessDocModalOpen]);
+  // Modal is now managed globally - no local state needed
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -87,28 +85,10 @@ export default function Documents() {
   const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
   const [generalDocumentToEdit, setGeneralDocumentToEdit] = useState<Document | null>(null);
   
-  // 2) Prove whether the dialog library is closing us
-  const handleOpenChange = useCallback((next: boolean) => {
-    // Log every external close signal
-    console.log('🧲 Dialog onOpenChange', next, new Error().stack);
-    if (next) {
-      setIsBusinessDocModalOpen(true);
-    } else {
-      // For now, allow all closes but log them
-      setIsBusinessDocModalOpen(false);
-    }
-  }, []);
-  
-  // Simple modal close function - no external content management needed
-  const handleBusinessDocModalClose = useCallback(() => {
-    console.log("🚨 DOCUMENTS: Modal close called", new Error().stack);
-    setIsBusinessDocModalOpen(false);
-  }, []);
-
-  // Prevent automatic modal closing during React Query refetches
-  const stableModalOpen = useCallback(() => {
-    setIsBusinessDocModalOpen(true);
-  }, []);
+  // Modal functions now come from global context
+  const handleCreateDocument = useCallback(() => {
+    openBusinessDocModal();
+  }, [openBusinessDocModal]);
   
   // Fetch regular documents - prevent auto-refetching that causes modal unmounting
   const { 
@@ -575,7 +555,7 @@ export default function Documents() {
             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
               <CardTitle>Business Documents</CardTitle>
               {canEdit && (
-                <Button onClick={() => setIsBusinessDocModalOpen(true)}>
+                <Button onClick={handleCreateDocument}>
                   <Plus className="mr-2 h-4 w-4" />
                   Create Business Document
                 </Button>
@@ -946,7 +926,7 @@ export default function Documents() {
                   </p>
                   {canEdit && (!searchTerm && businessDocFilter === "all" && businessStatusFilter === "all") && (
                     <Button 
-                      onClick={stableModalOpen}
+                      onClick={handleCreateDocument}
                       className="mt-4"
                     >
                       <Plus className="mr-2 h-4 w-4" />
@@ -966,12 +946,7 @@ export default function Documents() {
         onClose={() => setIsUploadModalOpen(false)}
       />
       
-      {/* Business Document Modal */}
-      <BusinessDocumentModal
-        isOpen={isBusinessDocModalOpen}
-        onClose={handleBusinessDocModalClose}
-        onOpenChange={handleOpenChange}
-      />
+      {/* Business Document Modal is now managed globally in App.tsx */}
       
       {/* Edit Business Document Modal */}
       <EditBusinessDocumentModal
