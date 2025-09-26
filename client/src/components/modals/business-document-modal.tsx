@@ -138,26 +138,32 @@ export default function BusinessDocumentModal() {
   
   // Fetch company and user data when modal opens
   useEffect(() => {
-    if (isOpen && !company) {
+    if (isOpen) {
       setIsLoadingCompanyData(true);
       
-      // Fetch company data
-      apiRequest("GET", "/api/companies/current")
-        .then(response => response.json())
-        .then(data => setCompany(data))
-        .catch(error => console.error("Failed to fetch company data:", error))
-        .finally(() => setIsLoadingCompanyData(false));
+      // Always fetch company data when modal opens
+      if (!company) {
+        apiRequest("GET", "/api/companies/current")
+          .then(response => response.json())
+          .then(data => setCompany(data))
+          .catch(error => console.error("Failed to fetch company data:", error))
+          .finally(() => setIsLoadingCompanyData(false));
+      } else {
+        setIsLoadingCompanyData(false);
+      }
       
-      // Fetch user data
-      apiRequest("GET", "/api/user")
-        .then(response => response.json())
-        .then(data => setUserData(data))
-        .catch(error => {
-          console.error("Failed to fetch user data:", error);
-          setUserData(null);
-        });
+      // Always fetch user data when modal opens (don't condition on company)
+      if (!userData) {
+        apiRequest("GET", "/api/user")
+          .then(response => response.json())
+          .then(data => setUserData(data))
+          .catch(error => {
+            console.error("Failed to fetch user data:", error);
+            setUserData(null);
+          });
+      }
     }
-  }, [isOpen, company]);
+  }, [isOpen, company, userData]);
   
   // Reset data when modal closes
   useEffect(() => {
