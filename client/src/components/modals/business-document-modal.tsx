@@ -279,6 +279,11 @@ export default function BusinessDocumentModal({
         description: "The document has been saved as a draft.",
       });
       
+      // Update external state only when saving
+      if (onGeneratedContentChange && content) {
+        onGeneratedContentChange(content);
+      }
+      
       protectedOnClose();
       form.reset();
       setGeneratedContent("");
@@ -323,6 +328,11 @@ export default function BusinessDocumentModal({
         title: "Document published",
         description: "The document has been created and published successfully.",
       });
+      
+      // Update external state only when publishing
+      if (onGeneratedContentChange && content) {
+        onGeneratedContentChange(content);
+      }
       
       protectedOnClose();
       form.reset();
@@ -478,15 +488,9 @@ export default function BusinessDocumentModal({
         currentEditing: isEditing 
       });
       
-      // Set content locally first - don't trigger external state update yet to prevent unmounting
+      // Set content locally only - never update external state during AI generation
+      // This prevents parent re-renders that unmount the modal
       form.setValue("content", finalContent);
-      
-      // Update external state after modal is stable (after the close lock expires)
-      setTimeout(() => {
-        if (onGeneratedContentChange) {
-          onGeneratedContentChange(finalContent);
-        }
-      }, 2100); // Slightly after the 2-second close lock
       
       // Switch to editing mode so user can edit the generated content
       setIsEditing(true);
