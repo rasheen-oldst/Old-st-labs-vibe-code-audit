@@ -4253,9 +4253,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(403).json({ message: "Forbidden: You don't have access to publish this document" });
       }
       
-      // Can only publish documents in draft status
-      if (document.status !== "Draft") {
-        return res.status(400).json({ message: "Only draft documents can be published" });
+      // Allow publishing of draft documents and republishing of published documents
+      if (document.status !== "Draft" && document.status !== "Published") {
+        return res.status(400).json({ message: "Only draft and published documents can be published/republished" });
       }
       
       const publishedDocument = await storage.publishBusinessDocument(documentId, req.user.id);

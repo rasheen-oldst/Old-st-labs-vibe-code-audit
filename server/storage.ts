@@ -1925,17 +1925,25 @@ export class DatabaseStorage implements IStorage {
     const existingDoc = await this.getBusinessDocument(id);
     if (!existingDoc) return undefined;
     
-    // Archive the previous version of the document
-    await this.archiveBusinessDocument(id, docData.updatedBy || 0);
-    
-    // Increment major version number when the document is edited
-    // Extract the current version number
+    // For draft documents: increment version by 0.1 (minor version)
+    // For published documents: keep current logic (major version increment)
     let currentVersion = existingDoc.version || "1.0";
     let versionParts = currentVersion.split(".");
     let majorVersion = parseInt(versionParts[0]);
+    let minorVersion = parseFloat(versionParts[1] || "0");
     
-    // Increment the major version for each edit
-    let newVersion = `${majorVersion + 1}.0`;
+    let newVersion: string;
+    
+    if (existingDoc.status === "Draft") {
+      // Draft amendment: increment by 0.1 (minor version)
+      minorVersion += 0.1;
+      newVersion = `${majorVersion}.${minorVersion.toFixed(1)}`;
+    } else {
+      // Published document edit: increment major version
+      majorVersion += 1;
+      minorVersion = 0;
+      newVersion = `${majorVersion}.${minorVersion}`;
+    }
     
     // Set a default review date for the published document if not provided
     if (!docData.reviewDate) {
@@ -1944,15 +1952,20 @@ export class DatabaseStorage implements IStorage {
       docData.reviewDate = reviewDateObj;
     }
     
-    // Always set the new version to Published status when updated
+    // Update the document with new version
     const now = new Date();
+    
+    // Only archive if it's a published document being updated
+    if (existingDoc.status === "Published") {
+      await this.archiveBusinessDocument(id, docData.updatedBy || 0);
+    }
     
     const [document] = await db.update(businessDocuments)
       .set({
         ...docData,
         version: newVersion,
-        status: "Published", // Set status to Published for the new version
-        publishedAt: now,
+        // Keep the same status unless explicitly changing it
+        status: docData.status || existingDoc.status,
         updatedAt: now
       })
       .where(eq(businessDocuments.id, id))
@@ -1989,20 +2002,23 @@ export class DatabaseStorage implements IStorage {
     let reviewDate = new Date(now);
     reviewDate.setDate(reviewDate.getDate() + 364); // Set review date to one year minus one day
     
-    // Increment version number
+    // Increment version number based on current status
     let currentVersion = doc.version || "1.0";
     let versionParts = currentVersion.split(".");
     let majorVersion = parseInt(versionParts[0]);
-    let minorVersion = parseInt(versionParts[1] || "0");
+    let minorVersion = parseFloat(versionParts[1] || "0");
     
-    // For each publish, increment the minor version
-    minorVersion += 1;
-    if (minorVersion >= 10) {  // Roll over to next major version after 9 minor versions
+    let newVersion: string;
+    
+    if (doc.status === "Published") {
+      // Republishing: increment to next major version (e.g., 3.3 → 4.0)
       majorVersion += 1;
       minorVersion = 0;
+      newVersion = `${majorVersion}.${minorVersion}`;
+    } else {
+      // First publish of draft: keep current version or set to 1.0
+      newVersion = currentVersion;
     }
-    
-    const newVersion = `${majorVersion}.${minorVersion}`;
     
     // Add approval section to content if it doesn't already exist
     let updatedContent = doc.content;
