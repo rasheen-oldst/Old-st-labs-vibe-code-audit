@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useOrganizations } from "@/hooks/use-organizations";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Form,
@@ -81,13 +82,15 @@ export default function EditBusinessDocumentModal({ isOpen, onClose, document }:
   const todayFormatted = today.toISOString().split('T')[0];
   
   // Get the company data for organization context
+  const { currentOrgId } = useOrganizations();
   const { data: company } = useQuery({
-    queryKey: ["/api/companies/current"],
+    queryKey: ["/api/companies", currentOrgId],
     queryFn: async () => {
-      const response = await apiRequest("GET", "/api/companies/current");
+      if (!currentOrgId) return null;
+      const response = await apiRequest("GET", `/api/companies/${currentOrgId}`);
       return response.json();
     },
-    enabled: isOpen
+    enabled: isOpen && !!currentOrgId
   });
 
   // Get the current user data for creator information
