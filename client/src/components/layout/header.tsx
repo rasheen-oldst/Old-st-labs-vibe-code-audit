@@ -57,7 +57,9 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       return data;
     },
     enabled: !!currentOrgId,
-    staleTime: 0, // No cache to always fetch fresh data when logo changes
+    staleTime: 5 * 60 * 1000, // 5 minutes - prevent frequent refetches that cause page remounts
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   // Update page title based on current location
