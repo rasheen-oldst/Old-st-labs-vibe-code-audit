@@ -762,7 +762,7 @@ export default function Documents() {
                                                   ${doc.createdAt ? `<p>Date created: ${format(new Date(doc.createdAt), 'MMM dd, yyyy')}</p>` : ''}
                                                   ${doc.reviewDate ? `<p>Review date: ${format(new Date(doc.reviewDate), 'MMM dd, yyyy')}</p>` : ''}
                                                   ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
-                                                  ${doc.createdBy ? `<p>Creator: ${doc.createdBy}</p>` : ''}
+                                                  ${doc.creatorName ? `<p>Creator: ${doc.creatorName}</p>` : ''}
                                                 </div>
                                               </div>
                                             </div>

@@ -1665,7 +1665,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBusinessDocumentsByCompany(companyId: number): Promise<BusinessDocument[]> {
-    return await db.select().from(businessDocuments).where(eq(businessDocuments.companyId, companyId));
+    // Join with users table to get creator names
+    const results = await db.select({
+      ...businessDocuments,
+      creatorName: sql<string>`${users.firstName} || ' ' || ${users.lastName}`.as('creatorName')
+    })
+    .from(businessDocuments)
+    .leftJoin(users, eq(businessDocuments.createdBy, users.id))
+    .where(eq(businessDocuments.companyId, companyId))
+    .orderBy(desc(businessDocuments.createdAt));
+    
+    // Transform the results to include creatorName as a top-level property
+    return results.map(result => ({
+      ...result,
+      creatorName: result.creatorName || `User ${result.createdBy}`
+    }));
   }
 
   async getBusinessDocumentsByStatus(companyId: number, status: "Draft" | "Published" | "Archived"): Promise<BusinessDocument[]> {
