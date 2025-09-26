@@ -473,8 +473,15 @@ export default function BusinessDocumentModal({
         currentEditing: isEditing 
       });
       
-      setGeneratedContent(finalContent);
+      // Set content locally first - don't trigger external state update yet to prevent unmounting
       form.setValue("content", finalContent);
+      
+      // Update external state after modal is stable (after the close lock expires)
+      setTimeout(() => {
+        if (onGeneratedContentChange) {
+          onGeneratedContentChange(finalContent);
+        }
+      }, 2100); // Slightly after the 2-second close lock
       
       // Switch to editing mode so user can edit the generated content
       setIsEditing(true);
