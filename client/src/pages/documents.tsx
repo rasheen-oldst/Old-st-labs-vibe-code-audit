@@ -92,20 +92,28 @@ export default function Documents() {
     setIsBusinessDocModalOpen(true);
   }, []);
   
-  // Fetch regular documents
+  // Fetch regular documents - prevent auto-refetching that causes modal unmounting
   const { 
     data: documents, 
     isLoading 
   } = useQuery<Document[]>({
     queryKey: ["/api/documents"],
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
   
-  // Fetch business documents
+  // Fetch business documents - prevent auto-refetching that causes modal unmounting
   const {
     data: businessDocuments,
     isLoading: isLoadingBusinessDocs
   } = useQuery<BusinessDocument[]>({
     queryKey: ["/api/business-documents"],
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
   
   // Delete document mutation
