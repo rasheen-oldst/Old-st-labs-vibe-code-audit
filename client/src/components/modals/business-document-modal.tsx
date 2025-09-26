@@ -198,10 +198,13 @@ export default function BusinessDocumentModal() {
     }
   }, [selectedTopic, selectedDocumentType, company]);
 
-  // Get formatted creator name
+  // Get formatted creator name - ensure we're using the actual user data
   const creatorName = userData?.firstName && userData?.lastName
     ? `${userData.firstName} ${userData.lastName}`
-    : "Current User";
+    : userData?.username || "Current User";
+    
+  // Debug userData to see what we're getting
+  console.log("👤 USER DATA DEBUG:", { userData, creatorName });
     
   // Manual fetch for company directors to avoid React Query crashes
   const [companyDirectors, setCompanyDirectors] = useState<any[]>([]);
@@ -229,7 +232,7 @@ export default function BusinessDocumentModal() {
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
       <div style="font-size: 12px; color: #555;">
         <p><strong>Document Control Information</strong></p>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
           <p>Version: ${documentVersion}</p>
           <p>Date created: ${todayFormatted}</p>
           <p>Review date: ${reviewDateFormatted}</p>
@@ -455,22 +458,9 @@ export default function BusinessDocumentModal() {
       // Format the processed content
       let formattedContent = formatDocumentContent(processedContent);
       
-      // For draft documents, we'll show a simplified document control that just 
-      // includes creator information without duplicating the title
-      const documentVersion = formData?.version || "1.0";
-      const documentControl = `<div style="font-size: 12px; color: #555; margin-bottom: 20px;">
-        <p><strong>Document Control Information</strong></p>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <p>Version: ${documentVersion}</p>
-          <p>Date created: ${todayFormatted}</p>
-          <p>Review date: ${reviewDateFormatted}</p>
-          ${company ? `<p>Company: ${company.name}</p>` : ''}
-          <p>Creator: ${creatorName}</p>
-        </div>
-      </div>`;
-      
-      // Set the formatted content with document control info (no approval section for drafts)
-      const finalContent = documentControl + formattedContent;
+      // Set the formatted content directly without adding another document control section
+      // The document control will be handled by the main form content
+      const finalContent = formattedContent;
       console.log("🚀 AI SUCCESS: About to set content", { 
         contentLength: finalContent?.length, 
         hasContent: !!finalContent,
