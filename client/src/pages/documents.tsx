@@ -647,7 +647,125 @@ export default function Documents() {
                           <TableCell>
                             <div className="flex items-center">
                               <FileText className="text-blue-500 mr-2 h-5 w-5" />
-                              <span className="font-medium text-neutral-800">{doc.title}</span>
+                              <button 
+                                className="font-medium text-neutral-800 hover:text-blue-600 text-left underline-offset-4 hover:underline transition-colors cursor-pointer"
+                                onClick={() => {
+                                  // For business documents, create a new tab with the content
+                                  // since they're stored as content in the database
+                                  if (doc.content) {
+                                    const newWindow = window.open('', '_blank');
+                                    if (newWindow) {
+                                      newWindow.document.write(`
+                                        <html>
+                                          <head>
+                                            <title>${doc.title} - ${doc.documentId}</title>
+                                            <style>
+                                              body {
+                                                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+                                                line-height: 1.6;
+                                                color: #333;
+                                                max-width: 800px;
+                                                margin: 0 auto;
+                                                padding: 2rem;
+                                              }
+                                              h1, h2, h3, h4, h5, h6 {
+                                                margin-top: 1.5em;
+                                                margin-bottom: 0.5em;
+                                              }
+                                              p {
+                                                margin-bottom: 1em;
+                                              }
+                                              pre {
+                                                background: #f5f5f5;
+                                                padding: 1em;
+                                                border-radius: 5px;
+                                                overflow: auto;
+                                              }
+                                              code {
+                                                background: #f5f5f5;
+                                                padding: 0.2em 0.4em;
+                                                border-radius: 3px;
+                                              }
+                                              blockquote {
+                                                border-left: 4px solid #ddd;
+                                                padding-left: 1em;
+                                                color: #666;
+                                              }
+                                              .document-header {
+                                                border-bottom: 1px solid #eee;
+                                                margin-bottom: 2em;
+                                                padding-bottom: 1em;
+                                              }
+                                              .document-info {
+                                                font-size: 0.9em;
+                                                color: #666;
+                                                margin-bottom: 1em;
+                                              }
+                                              /* Prose styling */
+                                              .prose {
+                                                color: #333;
+                                              }
+                                              .prose h1 {
+                                                font-size: 2rem;
+                                                font-weight: 700;
+                                                margin-top: 1.5rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose h2 {
+                                                font-size: 1.5rem;
+                                                font-weight: 600;
+                                                margin-top: 1.4rem;
+                                                margin-bottom: 0.8rem;
+                                              }
+                                              .prose h3 {
+                                                font-size: 1.25rem;
+                                                font-weight: 600;
+                                                margin-top: 1.3rem;
+                                                margin-bottom: 0.6rem;
+                                              }
+                                              .prose p {
+                                                margin-top: 0.5rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose ul, .prose ol {
+                                                margin-left: 2rem;
+                                                margin-bottom: 1rem;
+                                              }
+                                              .prose strong {
+                                                font-weight: 600;
+                                              }
+                                            </style>
+                                          </head>
+                                          <body>
+                                            <div class="document-header">
+                                              <h1>${doc.title}</h1>
+                                              <div class="document-info">
+                                                <p><strong>Document Control Information</strong></p>
+                                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                                  <p>Document ID: ${doc.documentId}</p>
+                                                  <p>Status: ${doc.status}</p>
+                                                  <p>Version: ${doc.version}</p>
+                                                  <p>Type: ${doc.type}</p>
+                                                  ${doc.createdAt ? `<p>Date created: ${format(new Date(doc.createdAt), 'MMM dd, yyyy')}</p>` : ''}
+                                                  ${doc.reviewDate ? `<p>Review date: ${format(new Date(doc.reviewDate), 'MMM dd, yyyy')}</p>` : ''}
+                                                  ${doc.isoStandard && doc.isoStandard !== "None" ? `<p>ISO Standard: ${doc.isoStandard}</p>` : ''}
+                                                  ${doc.creatorName ? `<p>Creator: ${doc.creatorName}</p>` : ''}
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div class="prose prose-lg max-w-none">
+                                              ${formatDocumentContent(doc.content)}
+                                            </div>
+                                          </body>
+                                        </html>
+                                      `);
+                                      newWindow.document.close();
+                                    }
+                                  }
+                                }}
+                              >
+                                {doc.title}
+                              </button>
                             </div>
                           </TableCell>
                           <TableCell className="text-neutral-600">{doc.type}</TableCell>
