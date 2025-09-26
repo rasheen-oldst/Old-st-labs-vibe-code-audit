@@ -235,6 +235,11 @@ export default function BusinessDocumentModal() {
   const generateDocumentControl = () => {
     // Use the actual document version if editing, otherwise default to 1.0 for new documents
     const documentVersion = formData?.version || "1.0";
+    // Make sure we have user data before generating - if not, don't generate yet
+    if (!userData) {
+      console.log("⚠️ DOCUMENT CONTROL: Waiting for user data before generating document control");
+      return `<div style="margin-bottom: 20px;"><p>Loading document control information...</p></div>`;
+    }
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
       <div style="font-size: 12px; color: #555;">
         <p><strong>Document Control Information</strong></p>
