@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, BusinessDocument } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
@@ -63,6 +63,11 @@ export default function Documents() {
   const { toast } = useToast();
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
+  
+  // Debug modal state changes
+  useEffect(() => {
+    console.log("🚨 DOCUMENTS: Modal state changed to", isBusinessDocModalOpen, new Error().stack);
+  }, [isBusinessDocModalOpen]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -79,6 +84,7 @@ export default function Documents() {
   
   // Simple modal close function - no external content management needed
   const handleBusinessDocModalClose = useCallback(() => {
+    console.log("🚨 DOCUMENTS: Modal close called", new Error().stack);
     setIsBusinessDocModalOpen(false);
   }, []);
 
