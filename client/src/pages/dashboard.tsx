@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HelpTip, helpTipContent } from "@/components/sustainability/sustainability-help-tips";
 import { useAuth } from "@/hooks/use-auth";
+import { useOrganizations } from "@/hooks/use-organizations";
 import StatsCard from "@/components/dashboard/stats-card";
 import ActionItems from "@/components/dashboard/action-items";
 import RecentActivity from "@/components/dashboard/recent-activity";
@@ -44,6 +45,7 @@ import 'react-quill/dist/quill.snow.css';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { currentOrgId } = useOrganizations();
   const { toast } = useToast();
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -192,8 +194,8 @@ export default function Dashboard() {
                              
   // Fetch company data for profile completion alert
   const { data: company } = useQuery<Company>({
-    queryKey: [`/api/companies/${user?.companyId}`],
-    enabled: !!user?.companyId,
+    queryKey: [`/api/companies/${currentOrgId}`],
+    enabled: !!currentOrgId,
   });
 
   // Initialize organizational context from company organizationalContext when company data loads
