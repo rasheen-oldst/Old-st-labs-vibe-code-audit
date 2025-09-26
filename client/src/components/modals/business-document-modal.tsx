@@ -321,10 +321,7 @@ export default function BusinessDocumentModal({
         description: "The document has been created and published successfully.",
       });
       
-      // Update external state only when publishing  
-      if (onGeneratedContentChange && data.content) {
-        onGeneratedContentChange(data.content);
-      }
+      // No external state to update - content managed internally
       
       protectedOnClose();
       form.reset();
