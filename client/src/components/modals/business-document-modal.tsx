@@ -399,7 +399,12 @@ export default function BusinessDocumentModal({
   useEffect(() => {
     console.log("🔧 LIFECYCLE: BusinessDocumentModal mounted");
     return () => {
-      console.log("🔧 LIFECYCLE: BusinessDocumentModal unmounting");
+      console.log("🔧 LIFECYCLE: BusinessDocumentModal unmounting", {
+        isOpen,
+        isGenerating,
+        isCloseLocked,
+        stackTrace: new Error().stack
+      });
     };
   }, []);
   
@@ -592,7 +597,13 @@ export default function BusinessDocumentModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => {
-      console.log("🔧 DEBUG: Dialog onOpenChange called", { open, isOpen, isGenerating: isGenerating });
+      console.log("🔧 DEBUG: Dialog onOpenChange called", { 
+        open, 
+        isOpen, 
+        isGenerating, 
+        isCloseLocked,
+        stackTrace: new Error().stack 
+      });
       
       // Prevent modal from closing during AI generation or when close is locked
       if (!open && (isGenerating || isCloseLocked)) {
