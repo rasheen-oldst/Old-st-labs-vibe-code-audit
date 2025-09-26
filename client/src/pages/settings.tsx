@@ -665,7 +665,7 @@ export default function Settings() {
                   <Input type="password" placeholder="Enter your new password" {...field} />
                 </FormControl>
                 <p className="text-xs text-gray-500 mt-1">
-                  Must be at least 8 characters with a special character (!@#$%^&*...)
+                  Must be at least 8 characters and include at least one special character (!@#$%^&*...)
                 </p>
                 <FormMessage />
               </FormItem>
