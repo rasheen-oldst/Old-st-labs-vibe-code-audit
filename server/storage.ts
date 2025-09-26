@@ -2839,12 +2839,11 @@ export class DatabaseStorage implements IStorage {
   }
   
   async getCompanyCountByMonth(): Promise<{month: string, count: number}[]> {
-    // Companies table doesn't have created_at, so we'll use the minimum created_at from users per company
+    // Use user_organizations table to track when organizations are created (first user association)
     const result = await db.execute<{ month: string, count: string }>(sql`
       WITH company_creation AS (
         SELECT company_id, MIN(created_at) as creation_date
-        FROM users
-        WHERE company_id IS NOT NULL
+        FROM user_organizations
         GROUP BY company_id
       )
       SELECT TO_CHAR(creation_date, 'YYYY-MM') as month,
