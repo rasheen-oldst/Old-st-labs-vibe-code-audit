@@ -1043,14 +1043,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
   
-  app.put("/api/companies/:id", isUser, async (req, res) => {
+  app.put("/api/companies/:id", isOrgAdmin, async (req, res) => {
     try {
       const companyId = parseInt(req.params.id);
-      
-      // Check if this is the user's company
-      if (companyId !== req.user.companyId) {
-        return res.status(403).json({ message: "Forbidden: You can only update your own company" });
-      }
       
       // Parse request body but exclude uniqueId to prevent it from being overwritten
       const requestData = insertCompanySchema.partial().parse(req.body);
