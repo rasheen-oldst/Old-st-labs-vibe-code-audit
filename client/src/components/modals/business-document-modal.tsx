@@ -486,11 +486,12 @@ export default function BusinessDocumentModal({
       // Switch to editing mode so user can edit the generated content
       setIsEditing(true);
       
-      // Lock modal from closing for 2 seconds to prevent external cache invalidations from closing it
+      // Lock modal from closing for 5 seconds to prevent external cache invalidations from closing it
+      // AI generation increments usage counter which triggers AI usage query refetches in parent components
       setIsCloseLocked(true);
       setTimeout(() => {
         setIsCloseLocked(false);
-      }, 2000);
+      }, 5000);
       
       console.log("🚀 AI SUCCESS: Content set, editing enabled");
       
