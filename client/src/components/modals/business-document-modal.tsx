@@ -485,7 +485,7 @@ export default function BusinessDocumentModal({
         setIsCloseLocked(false);
       }, 2000);
       
-      console.log("🚀 AI SUCCESS: Content set, editing disabled");
+      console.log("🚀 AI SUCCESS: Content set, editing enabled");
       
       toast({
         title: "Content generated",
