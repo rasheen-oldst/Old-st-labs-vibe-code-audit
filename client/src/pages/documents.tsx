@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, BusinessDocument } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
@@ -64,6 +64,11 @@ export default function Documents() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isBusinessDocModalOpen, setIsBusinessDocModalOpen] = useState(false);
   
+  // 1) Prove whether the page is remounting (not just the modal)
+  const mountId = useRef(crypto.randomUUID());
+  useEffect(() => console.log('📄 Documents MOUNT', mountId.current), []);
+  useEffect(() => () => console.log('📄 Documents UNMOUNT', mountId.current), []);
+  
   // Debug modal state changes
   useEffect(() => {
     console.log("🚨 DOCUMENTS: Modal state changed to", isBusinessDocModalOpen, new Error().stack);
@@ -81,6 +86,18 @@ export default function Documents() {
   const [documentToEdit, setDocumentToEdit] = useState<BusinessDocument | null>(null);
   const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
   const [generalDocumentToEdit, setGeneralDocumentToEdit] = useState<Document | null>(null);
+  
+  // 2) Prove whether the dialog library is closing us
+  const handleOpenChange = useCallback((next: boolean) => {
+    // Log every external close signal
+    console.log('🧲 Dialog onOpenChange', next, new Error().stack);
+    if (next) {
+      setIsBusinessDocModalOpen(true);
+    } else {
+      // For now, allow all closes but log them
+      setIsBusinessDocModalOpen(false);
+    }
+  }, []);
   
   // Simple modal close function - no external content management needed
   const handleBusinessDocModalClose = useCallback(() => {
@@ -953,6 +970,7 @@ export default function Documents() {
       <BusinessDocumentModal
         isOpen={isBusinessDocModalOpen}
         onClose={handleBusinessDocModalClose}
+        onOpenChange={handleOpenChange}
       />
       
       {/* Edit Business Document Modal */}

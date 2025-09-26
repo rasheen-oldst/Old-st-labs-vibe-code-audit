@@ -1,0 +1,220 @@
+Got you. This smells like a **controlled/uncontrolled modal mismatch + parent remount** right after AI success.
+
+Below is a tight “find it → fix it” plan you can run now. You don’t need more info to try these; they’re safe, reversible, and will pinpoint the culprit.
+
+---
+
+# 1) Prove whether the **page** is remounting (not just the modal)
+
+Add once (temporary):
+
+```tsx
+// documents.tsx
+const mountId = useRef(crypto.randomUUID());
+useEffect(() => console.log('📄 Documents MOUNT', mountId.current), []);
+useEffect(() => () => console.log('📄 Documents UNMOUNT', mountId.current), []);
+```
+
+If you see `UNMOUNT` right after AI success, the **Documents** component (parent) is being replaced. That would auto-drop `isBusinessDocModalOpen` back to its initial `false`.
+
+### Most common causes of that remount
+
+* A changing `key` prop on an ancestor (often tied to `companyId`, a tab, or a query result object).
+* A route or querystring change after success (`router.replace`, `setSearchParams`, etc.).
+* A list/AnimatePresence wrapper that re-keys the subtree when you update the documents array.
+* React Query invalidation that flips a `key` somewhere (e.g., using an object/array literal in the query key).
+
+**Fix**: remove/neutralise the volatile `key`, or move the modal **outside** the keyed subtree (see Fix A below).
+
+---
+
+# 2) Prove whether the **dialog library** is closing you
+
+Most modal libs (Radix, Headless UI, shadcn/Dialog) will call `onOpenChange(false)` internally on certain focus/ESC events. If you pass the raw `setIsBusinessDocModalOpen` to `onOpenChange`, it will close **without** hitting your custom close handler (which matches your logs).
+
+Harden it:
+
+```tsx
+// documents.tsx
+const [isBusinessDocModalOpen, setOpen] = useState(false);
+
+const handleOpenChange = useCallback((next: boolean) => {
+  // Log every external close signal
+  console.log('🧲 Dialog onOpenChange', next, new Error().stack);
+  if (next) setOpen(true);
+  // Ignore library-initiated closes during generation window
+  // (you can gate on a ref like isGeneratingRef.current)
+  else setOpen(prev => prev && /*lock*/ true ? prev : false);
+}, []);
+```
+
+And pass:
+
+```tsx
+<BusinessDocumentModal
+  isOpen={isBusinessDocModalOpen}
+  onOpenChange={handleOpenChange}
+/>
+```
+
+If this **stops** the spontaneous close, the dialog library was calling `onOpenChange(false)` (focus trap/focus return after content replace is a classic trigger).
+
+**Permanent**: never pass a bare `setState` to `onOpenChange`. Wrap it and decide when a close is allowed.
+
+---
+
+# 3) Verify the toast isn’t the trigger
+
+Some toast systems grab focus and emit an `onOpenChange(false)` through the dialog (focus return). Quick A/B:
+
+* Comment the success toast and the “focus()” lines after success.
+* If it stops closing, re-enable the toast inside `setTimeout(() => toast.success(...), 0)` to break the focus race, or toast from **outside** the modal subtree.
+
+---
+
+# 4) Guard against parent re-keying
+
+Search for any `key={...}` on wrappers around the modal or the page:
+
+```tsx
+// ❌ fragile if company object identity changes
+<div key={company?.id}>
+
+// ❌ fragile: array/object literals in query keys
+useQuery(['company', company], ...)
+
+// ✅ use stable primitives
+useQuery(['company', company?.id], ...)
+```
+
+If you need a `key`, ensure it’s a **stable primitive** and doesn’t change as a side effect of AI success.
+
+---
+
+# 5) “Can’t-close” lock while you write content into the modal
+
+During the AI success handler (where you `setContent`, `setIsEditing(true)`), set a short-lived lock to ignore dialog close signals for, say, 300–500ms while the editor mounts:
+
+```tsx
+// business-document-modal.tsx
+const closeLockRef = useRef(false);
+
+const lockClose = (ms = 500) => {
+  closeLockRef.current = true;
+  setTimeout(() => (closeLockRef.current = false), ms);
+};
+
+// after AI success, right before you set content:
+lockClose();
+
+// and in onOpenChange handler:
+if (!next && closeLockRef.current) return; // ignore
+```
+
+This removes the “focus bounce closes dialog” race after large DOM swaps (rich editor mount).
+
+---
+
+# 6) If the **page** is remounting, pick one of these fixes
+
+### Fix A — Hoist the modal to a stable root
+
+Render `BusinessDocumentModal` **once** near your app root (next to your toaster), and control it via a global store (Zustand/Redux) or React context. Then page remounts won’t touch it.
+
+```tsx
+// AppRoot.tsx
+<BusinessDocumentModal />
+<Toaster />
+<Outlet />  // routes/pages
+```
+
+### Fix B — Persist `isBusinessDocModalOpen` in a global store
+
+Keep the open flag and draft content in Zustand/Redux. Parent remount no longer matters.
+
+### Fix C — Make the page not re-key
+
+Remove volatile keys and route changes on success, or split the modal into a sibling layout route so the documents page doesn’t get replaced.
+
+---
+
+# 7) One more easy gotcha to check
+
+If you do:
+
+```tsx
+const [isOpen, setIsOpen] = useState(false);
+// ...
+useEffect(() => {
+  // ❌ runs on every re-render if deps unstable
+  setIsOpen(false);
+}, [somethingThatChangesAfterSuccess]);
+```
+
+Audit effects that **reset open state**. Tie them to **explicit** user actions only.
+
+---
+
+## A minimal, robust pattern (drop-in)
+
+**Parent:**
+
+```tsx
+const [open, setOpen] = useState(false);
+const [draftId, setDraftId] = useState<string | null>(null);
+
+const handleOpenChange = useCallback((next: boolean) => {
+  console.log('onOpenChange', next);
+  if (!next) {
+    // only close if not locked by the modal (exposed via ref/callback)
+    setOpen(false);
+  } else {
+    setOpen(true);
+  }
+}, []);
+
+<BusinessDocumentModal
+  isOpen={open}
+  onOpenChange={handleOpenChange}
+  draftId={draftId}
+/>
+```
+
+**Modal (Radix/headless-style):**
+
+```tsx
+export function BusinessDocumentModal({ isOpen, onOpenChange, draftId }: Props) {
+  const closeLockRef = useRef(false);
+  const lockClose = (ms=500)=>{ closeLockRef.current=true; setTimeout(()=>closeLockRef.current=false, ms); };
+
+  const safeOnOpenChange = (next: boolean) => {
+    if (!next && closeLockRef.current) return;   // ignore transient close
+    onOpenChange?.(next);
+  };
+
+  const handleAISuccess = useCallback((content: string) => {
+    lockClose();
+    setEditorContent(content);
+    setIsEditing(true);
+    // defer toast to avoid focus races
+    setTimeout(() => toast.success('Document generated'), 0);
+  }, []);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={safeOnOpenChange}>
+      {/* editor */}
+    </Dialog>
+  );
+}
+```
+
+---
+
+## Likeliest root cause (based on your logs)
+
+* **Either** the page is remounting (double “Company data fetched” + commitPassiveUnmount chain) due to a **key/route/query** change that occurs right after success,
+* **or** the dialog library is calling `onOpenChange(false)` and you’re passing a **raw state setter**, which bypasses your close handler logging.
+
+The fixes above address both.
+
+Run steps 1–3; you’ll know within minutes which path it is. If it’s a parent remount, do Fix A or B. If it’s dialog-initiated, keep the wrapped `onOpenChange`, add the short close-lock, and defer the toast.

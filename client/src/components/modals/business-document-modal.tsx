@@ -72,11 +72,13 @@ type FormValues = z.infer<typeof formSchema>;
 interface BusinessDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export default function BusinessDocumentModal({ 
   isOpen, 
-  onClose
+  onClose,
+  onOpenChange
 }: BusinessDocumentModalProps) {
   // Protected close function that respects the close lock
   const protectedOnClose = () => {
@@ -597,6 +599,9 @@ export default function BusinessDocumentModal({
         isCloseLocked,
         stackTrace: new Error().stack 
       });
+      
+      // Pass through to parent's onOpenChange for debugging
+      onOpenChange?.(open);
       
       // Prevent modal from closing during AI generation or when close is locked
       if (!open && (isGenerating || isCloseLocked)) {
