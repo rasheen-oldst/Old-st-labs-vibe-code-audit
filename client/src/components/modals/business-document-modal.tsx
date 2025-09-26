@@ -136,28 +136,28 @@ export default function BusinessDocumentModal() {
   const [userData, setUserData] = useState<any>(null);
   const [isLoadingCompanyData, setIsLoadingCompanyData] = useState(false);
   
-  // TEMPORARILY DISABLED - testing if these API calls cause unmounting
-  // useEffect(() => {
-  //   if (isOpen && !company) {
-  //     setIsLoadingCompanyData(true);
+  // Fetch company and user data when modal opens
+  useEffect(() => {
+    if (isOpen && !company) {
+      setIsLoadingCompanyData(true);
       
-  //     // Fetch company data
-  //     apiRequest("GET", "/api/companies/current")
-  //       .then(response => response.json())
-  //       .then(data => setCompany(data))
-  //       .catch(error => console.error("Failed to fetch company data:", error))
-  //       .finally(() => setIsLoadingCompanyData(false));
+      // Fetch company data
+      apiRequest("GET", "/api/companies/current")
+        .then(response => response.json())
+        .then(data => setCompany(data))
+        .catch(error => console.error("Failed to fetch company data:", error))
+        .finally(() => setIsLoadingCompanyData(false));
       
-  //     // Fetch user data
-  //     apiRequest("GET", "/api/user")
-  //       .then(response => response.json())
-  //       .then(data => setUserData(data))
-  //       .catch(error => {
-  //         console.error("Failed to fetch user data:", error);
-  //         setUserData(null);
-  //       });
-  //   }
-  // }, [isOpen]);
+      // Fetch user data
+      apiRequest("GET", "/api/user")
+        .then(response => response.json())
+        .then(data => setUserData(data))
+        .catch(error => {
+          console.error("Failed to fetch user data:", error);
+          setUserData(null);
+        });
+    }
+  }, [isOpen, company]);
   
   // Reset data when modal closes
   useEffect(() => {
@@ -206,29 +206,31 @@ export default function BusinessDocumentModal() {
   // Manual fetch for company directors to avoid React Query crashes
   const [companyDirectors, setCompanyDirectors] = useState<any[]>([]);
   
-  // TEMPORARILY DISABLED - testing if these API calls cause unmounting  
-  // useEffect(() => {
-  //   if (isOpen && company?.id && companyDirectors.length === 0) {
-  //     apiRequest("GET", "/api/company-directors")
-  //       .then(response => response.json())
-  //       .then(data => setCompanyDirectors(Array.isArray(data) ? data : []))
-  //       .catch(error => {
-  //         console.error("Failed to fetch company directors:", error);
-  //         setCompanyDirectors([]);
-  //       });
-  //   }
-  // }, [isOpen, company?.id, companyDirectors.length]);
+  // Fetch company directors data
+  useEffect(() => {
+    if (isOpen && company?.id && companyDirectors.length === 0) {
+      apiRequest("GET", "/api/company-directors")
+        .then(response => response.json())
+        .then(data => setCompanyDirectors(Array.isArray(data) ? data : []))
+        .catch(error => {
+          console.error("Failed to fetch company directors:", error);
+          setCompanyDirectors([]);
+        });
+    }
+  }, [isOpen, company?.id, companyDirectors.length]);
 
   // Get the first director from the list for approval section
   const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
   
   // Generate document control header HTML - without title for drafts as it will be shown in the metadata
   const generateDocumentControl = () => {
+    // Use the actual document version if editing, otherwise default to 1.0 for new documents
+    const documentVersion = formData?.version || "1.0";
     return `<div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #ccc;">
       <div style="font-size: 12px; color: #555;">
         <p><strong>Document Control Information</strong></p>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <p>Version: 1.0</p>
+          <p>Version: ${documentVersion}</p>
           <p>Date created: ${todayFormatted}</p>
           <p>Review date: ${reviewDateFormatted}</p>
           ${company ? `<p>Company: ${company.name}</p>` : ''}
@@ -455,10 +457,11 @@ export default function BusinessDocumentModal() {
       
       // For draft documents, we'll show a simplified document control that just 
       // includes creator information without duplicating the title
+      const documentVersion = formData?.version || "1.0";
       const documentControl = `<div style="font-size: 12px; color: #555; margin-bottom: 20px;">
         <p><strong>Document Control Information</strong></p>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <p>Version: 1.0</p>
+          <p>Version: ${documentVersion}</p>
           <p>Date created: ${todayFormatted}</p>
           <p>Review date: ${reviewDateFormatted}</p>
           ${company ? `<p>Company: ${company.name}</p>` : ''}
