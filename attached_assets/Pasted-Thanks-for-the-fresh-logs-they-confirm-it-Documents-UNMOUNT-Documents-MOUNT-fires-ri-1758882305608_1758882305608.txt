@@ -1,0 +1,159 @@
+Thanks for the fresh logs — they confirm it:
+
+* **`Documents UNMOUNT` → `Documents MOUNT`** fires right after AI success.
+* You also log **“DOCUMENTS: Modal state changed to false”** from `documents.tsx`.
+  => The **page** is being remounted and your page-level `isBusinessDocModalOpen` is reset to `false`. This is not the modal library; it’s a **parent remount**.
+
+Below is a focused “fix in order” plan. Do 1–3 first; if any one fixes it, you’re done.
+
+# 1) Kill the remount source (most likely `key`/routing/query keys)
+
+Search the documents page + its layout for any volatile keys or route changes:
+
+**Anti-patterns to remove**
+
+* `key={company}` / `key={company?.id}` on wrappers/layouts/pages.
+* `key={location.pathname}` or `key={JSON.stringify(filters)}` used for transitions.
+* A `navigate/replace` or `setSearchParams` in an effect that runs after generation success.
+* React Query keys like `useQuery(['company', company])` (object!) or options/filters built as **new objects** each render.
+
+**Replace with stable primitives**
+
+```ts
+// ✅ Stable
+useQuery(['company', companyId], fetchCompany)
+
+// if you truly need a key:
+const stableKey = String(companyId ?? 'none');
+<div key={stableKey}> … </div> // but preferably remove the key entirely
+```
+
+If you find a wrapper like `<Route element={<Documents key={…} />}>` or a layout keyed by company, remove the key. This alone often stops the unmount.
+
+# 2) Decouple the modal from the page (quick, robust)
+
+Even if (1) is fixed, this makes you future-proof.
+
+**Hoist the modal** to a stable root and control it via a tiny store (Zustand/Context). Then a page remount can’t close it.
+
+```ts
+// store/docModal.ts
+import { create } from 'zustand';
+type Payload = { discipline?: string; docType?: string; content?: string } | null;
+
+export const useDocModal = create<{
+  open: boolean;
+  payload: Payload;
+  openWith: (p: Payload) => void;
+  close: () => void;
+}>(set => ({
+  open: false,
+  payload: null,
+  openWith: (p) => set({ open: true, payload: p }),
+  close: () => set({ open: false, payload: null }),
+}));
+```
+
+```tsx
+// AppRoot (next to your <Toaster/>)
+function AppChrome() {
+  return (
+    <>
+      <BusinessDocumentModal />  {/* subscribes to useDocModal */}
+      <Toaster />
+      <Outlet />
+    </>
+  );
+}
+```
+
+```tsx
+// BusinessDocumentModal.tsx
+export function BusinessDocumentModal() {
+  const { open, close, payload } = useDocModal();
+  // guard dialog close during editor mount
+  const lockRef = useRef(false);
+  const onOpenChange = (next: boolean) => {
+    if (!next && lockRef.current) return;
+    if (!next) close();
+  };
+
+  const onAISuccess = (content: string) => {
+    lockRef.current = true;
+    setTimeout(() => (lockRef.current = false), 500);
+    // set editor content, etc.
+    setTimeout(() => toast.success('Document generated'), 0); // avoid focus race
+  };
+
+  return <Dialog open={open} onOpenChange={onOpenChange}>{/* editor */}</Dialog>;
+}
+```
+
+**Page usage:**
+
+```ts
+const { openWith } = useDocModal();
+<button onClick={() => openWith({ discipline, docType })}>Create</button>
+```
+
+This change alone eliminates the remount → close coupling.
+
+# 3) Harden `onOpenChange` and focus races
+
+Even after (1)/(2), keep these guards:
+
+* **Never** pass a raw `setState` to `onOpenChange`. Wrap it and decide when close is allowed.
+* Defer toasts and any `focus()` calls:
+
+  ```ts
+  setTimeout(() => toast.success('Document generated'), 0);
+  ```
+* If using Radix/shadcn, block incidental closes during mount:
+
+  ```tsx
+  <Dialog
+    open={open}
+    onOpenChange={onOpenChange}
+    // optional extra guards during generation:
+    onEscapeKeyDown={(e) => lockRef.current && e.preventDefault()}
+    onPointerDownOutside={(e) => lockRef.current && e.preventDefault()}
+    onInteractOutside={(e) => lockRef.current && e.preventDefault()}
+  >
+  ```
+
+# 4) Audit effects that reset `isOpen`
+
+Look for anything like:
+
+```ts
+useEffect(() => {
+  setIsBusinessDocModalOpen(false); // ❌ runs on refetch, tab change, etc.
+}, [company, filters, pathname, queryResult]);
+```
+
+Remove it or gate it behind explicit user actions.
+
+# 5) If you must keep the modal inside the page
+
+* Persist open state + draft in a ref/store so a remount restores it:
+
+  ```ts
+  const openRef = useRef(false);
+  useEffect(() => { if (openRef.current) setOpen(true); }, []);
+  useEffect(() => { openRef.current = open; }, [open]);
+  ```
+* Or keep the modal subtree outside the keyed section:
+
+  ```tsx
+  <DocumentsHeader />
+  <BusinessDocumentModal />      {/* not inside keyed <div> */}
+  <DocumentsBody key={stableKey} />
+  ```
+
+---
+
+### Why I’m confident this will fix it
+
+Your new screenshot shows **page** unmount/mount around the moment you set the generated content. That only happens if something above the modal is **re-keyed or re-routed**. Hoisting the modal (Step 2) breaks the coupling immediately; removing the volatile key or route churn (Step 1) addresses the root cause. The guards (Step 3) prevent focus/ESC races that can also close the dialog without hitting your explicit close handler.
+
+Run 1→2→3 in that order. If you want a single tactical fix first, **hoist the modal** — you’ll get a stable UX today while you track down the key/route culprit.

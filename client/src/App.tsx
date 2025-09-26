@@ -34,8 +34,9 @@ function Router() {
     switchOrganization 
   } = useOrganizations();
 
-  // Show loading while auth or orgs are checking
-  if (authLoading || (user && orgsLoading)) {
+  // Show loading only during initial auth/org loading, not during refetches
+  // This prevents the entire app from unmounting during routine data refetches
+  if (authLoading || (user && orgsLoading && !userOrganizations?.length)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#00BA5A]"></div>
