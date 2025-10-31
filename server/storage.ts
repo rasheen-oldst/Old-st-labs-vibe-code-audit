@@ -178,7 +178,7 @@ export interface IStorage {
   revertToDraft(id: number, userId: number): Promise<BusinessDocument | undefined>;
   createNewVersion(id: number, userId: number): Promise<BusinessDocument | undefined>;
   deleteBusinessDocument(id: number): Promise<boolean>;
-  generateUniqueDocumentId(type: string): Promise<string>;
+  generateUniqueDocumentId(type: string, companyId: number): Promise<string>;
   
   // Customer Connection methods
   getCustomerConnection(id: number): Promise<CustomerConnection | undefined>;
@@ -1099,7 +1099,8 @@ export class MemStorage implements IStorage {
   }
   
   // For interface compatibility
-  async generateUniqueDocumentId(type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other"): Promise<string> {
+  async generateUniqueDocumentId(type: "Strategy" | "Policy" | "Procedure" | "Checklist" | "Form" | "Manual" | "Plan" | "Report" | "Template" | "Other", companyId: number): Promise<string> {
+    // MemStorage doesn't need company-specific IDs since it's for testing
     return this.generateDocumentId(type);
   }
   
@@ -1708,7 +1709,7 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
-  async generateUniqueDocumentId(documentType: string): Promise<string> {
+  async generateUniqueDocumentId(documentType: string, companyId: number): Promise<string> {
     // Create a prefix based on document type
     let prefix = "DOC";
     
@@ -1744,10 +1745,13 @@ export class DatabaseStorage implements IStorage {
         prefix = "DOC";
     }
     
-    // Find the highest current number for this prefix
+    // Find the highest current number for this prefix AND this company
     const existingDocs = await db.select()
       .from(businessDocuments)
-      .where(like(businessDocuments.documentId, `${prefix}-%`));
+      .where(and(
+        eq(businessDocuments.companyId, companyId),
+        like(businessDocuments.documentId, `${prefix}-%`)
+      ));
     
     let maxNumber = 0;
     
@@ -1761,7 +1765,7 @@ export class DatabaseStorage implements IStorage {
       }
     }
     
-    // Generate new ID with incremented number
+    // Generate new ID with incremented number (starts at 001 for each company)
     return `${prefix}-${String(maxNumber + 1).padStart(3, '0')}`;
   }
   
@@ -1911,9 +1915,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBusinessDocument(insertDoc: InsertBusinessDocument): Promise<BusinessDocument> {
-    if (!insertDoc.documentId) {
-      // Generate a document ID if one isn't provided
-      insertDoc.documentId = await this.generateUniqueDocumentId(insertDoc.type);
+    if (!insertDoc.documentId && insertDoc.companyId) {
+      // Generate a company-specific document ID if one isn't provided
+      insertDoc.documentId = await this.generateUniqueDocumentId(insertDoc.type, insertDoc.companyId);
     }
     
     const now = new Date();

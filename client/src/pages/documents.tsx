@@ -114,6 +114,17 @@ export default function Documents() {
     refetchOnReconnect: false,
   });
   
+  // Fetch company data to check if user is a director
+  const { data: currentCompany } = useQuery({
+    queryKey: ["/api/companies/current-org"],
+    staleTime: 10 * 60 * 1000,
+  });
+  
+  // Check if current user is a director
+  const isDirector = currentCompany?.directors?.some((director: any) => 
+    director.email && user?.email && director.email.toLowerCase() === user.email.toLowerCase()
+  ) ?? false;
+  
   // Delete document mutation
   const deleteDocument = useMutation({
     mutationFn: async (id: number) => {
@@ -161,7 +172,12 @@ export default function Documents() {
   // Publish business document mutation 
   const publishBusinessDocument = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("POST", `/api/business-documents/${id}/publish`);
+      const response = await apiRequest("POST", `/api/business-documents/${id}/publish`);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to publish document");
+      }
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
@@ -171,10 +187,14 @@ export default function Documents() {
       });
       setDocumentToPublish(null);
     },
-    onError: (error) => {
+    onError: (error: Error) => {
+      const isDirectorError = error.message?.includes("Only directors can publish");
+      
       toast({
-        title: "Publish failed",
-        description: error.message,
+        title: isDirectorError ? "Director Approval Required" : "Publish failed",
+        description: isDirectorError 
+          ? "Only directors can publish documents. Please contact a director listed in the Organisation Profile to approve and publish this document."
+          : error.message,
         variant: "destructive",
       });
     },
@@ -917,7 +937,7 @@ export default function Documents() {
                                       Edit document
                                     </DropdownMenuItem>
                                     
-                                    {doc.status === "Draft" && (
+                                    {doc.status === "Draft" && isDirector && (
                                       <AlertDialog open={documentToPublish === doc.id} onOpenChange={(open) => {
                                         if (!open) setDocumentToPublish(null);
                                       }}>
@@ -952,6 +972,16 @@ export default function Documents() {
                                           </AlertDialogFooter>
                                         </AlertDialogContent>
                                       </AlertDialog>
+                                    )}
+                                    
+                                    {doc.status === "Draft" && !isDirector && (
+                                      <DropdownMenuItem 
+                                        disabled
+                                        className="text-muted-foreground"
+                                      >
+                                        <Play className="mr-2 h-4 w-4" />
+                                        Publish (Directors Only)
+                                      </DropdownMenuItem>
                                     )}
                                     
                                     {doc.status === "Published" && (

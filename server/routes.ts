@@ -56,6 +56,26 @@ import {
 } from "@shared/schema";
 
 /**
+ * Helper function to check if a user is a director of a company
+ * Directors are identified by matching the user's email with the emails in the company's directors array
+ */
+async function isUserDirector(userId: number, companyId: number): Promise<boolean> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user) return false;
+  
+  const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
+  if (!company || !company.directors) return false;
+  
+  // Check if user's email matches any director's email in the company
+  const directors = Array.isArray(company.directors) ? company.directors : [];
+  const userEmail = user.email.toLowerCase();
+  
+  return directors.some((director: any) => 
+    director.email && director.email.toLowerCase() === userEmail
+  );
+}
+
+/**
  * Helper function to safely convert a string to a Date object
  * @param dateString The date string to convert
  * @param fieldName Name of the field for error reporting
@@ -4339,6 +4359,15 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Check if user has permission to publish this document
       if (document.companyId !== req.user.companyId) {
         return res.status(403).json({ message: "Forbidden: You don't have access to publish this document" });
+      }
+      
+      // Check if user is a director - only directors can publish documents
+      const userIsDirector = await isUserDirector(req.user.id, document.companyId);
+      if (!userIsDirector) {
+        return res.status(403).json({ 
+          message: "Only directors can publish documents. Please contact a director listed in the Organisation Profile to approve and publish this document.",
+          requiresDirector: true
+        });
       }
       
       // Allow publishing of draft documents and republishing of published documents
