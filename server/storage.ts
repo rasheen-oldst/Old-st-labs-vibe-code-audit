@@ -2042,9 +2042,17 @@ export class DatabaseStorage implements IStorage {
     let updatedContent = doc.content;
     if (updatedContent && !updatedContent.includes("Document Approval")) {
       const approverName = user ? `${user.firstName} ${user.lastName}` : 'Authorized User';
-      const directorPosition = company?.directors && Array.isArray(company.directors) && company.directors.length > 0 
-        ? (company.directors[0] as any)?.position || 'Director'
-        : 'Director';
+      
+      // Find the director's position based on the current user's email
+      let directorPosition = 'Director';
+      if (company?.directors && Array.isArray(company.directors) && user?.email) {
+        const directorMatch = company.directors.find((director: any) => 
+          director.email && director.email.toLowerCase() === user.email.toLowerCase()
+        );
+        if (directorMatch && (directorMatch as any).position) {
+          directorPosition = (directorMatch as any).position;
+        }
+      }
       
       const todayFormatted = now.toISOString().split('T')[0];
       
