@@ -107,7 +107,7 @@ export default function NewSidebar({ isMobileOpen, onMobileClose }: { isMobileOp
     },
     {
       path: "/documents",
-      label: "Documents",
+      label: "Compliance Documents",
       icon: <FileText className="h-5 w-5" />,
     },
     {
