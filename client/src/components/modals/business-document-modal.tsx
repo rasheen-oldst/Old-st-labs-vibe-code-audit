@@ -28,6 +28,12 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { 
   Loader2, 
   FileEdit,
@@ -230,6 +236,11 @@ export default function BusinessDocumentModal() {
 
   // Get the first director from the list for approval section
   const firstDirector = companyDirectors && companyDirectors.length > 0 ? companyDirectors[0] : null;
+  
+  // Check if current user is a director
+  const isUserDirector = userData?.email && companyDirectors.some((director: any) => 
+    director.email && director.email.toLowerCase() === userData.email.toLowerCase()
+  );
   
   // Generate document control header HTML - without title for drafts as it will be shown in the metadata
   const generateDocumentControl = () => {
@@ -877,19 +888,33 @@ export default function BusinessDocumentModal() {
                     "Save Draft"
                   )}
                 </Button>
-                <Button 
-                  type="submit" 
-                  disabled={isDraftSaving || isPublishSaving || isGenerating}
-                >
-                  {isPublishSaving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Creating & publishing...
-                    </>
-                  ) : (
-                    "Create & Publish Document"
-                  )}
-                </Button>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span>
+                        <Button 
+                          type="submit" 
+                          disabled={!isUserDirector || isDraftSaving || isPublishSaving || isGenerating}
+                          data-testid="button-create-publish"
+                        >
+                          {isPublishSaving ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                              Creating & publishing...
+                            </>
+                          ) : (
+                            "Create & Publish Document"
+                          )}
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    {!isUserDirector && (
+                      <TooltipContent>
+                        <p className="max-w-xs">Only directors can publish documents. Save as draft and contact a director listed in the Organisation Profile to approve and publish.</p>
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
               </DialogFooter>
             </form>
           </Form>

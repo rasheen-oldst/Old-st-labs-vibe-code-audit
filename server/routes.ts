@@ -4209,9 +4209,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ message: "No organization selected" });
       }
       
-      // Auto-generate document ID based on document type
+      // Auto-generate document ID based on document type and company
       const documentType = req.body.type;
-      const documentId = await storage.generateUniqueDocumentId(documentType);
+      const documentId = await storage.generateUniqueDocumentId(documentType, companyId);
       
       // Set isoStandard to "None" if it's empty
       const isoStandard = req.body.isoStandard === "" ? "None" : req.body.isoStandard;
