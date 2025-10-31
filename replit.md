@@ -138,6 +138,8 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- October 31, 2025. Fixed director permissions check - /api/company-directors now returns directors for current organization, not user's home company (publish button now correctly disabled for non-directors)
+- October 31, 2025. Fixed Documents page refresh - newly created drafts now appear immediately in document list
 - October 31, 2025. Fixed document title generation to use currently selected organization name instead of hardcoded "Buybill" 
 - October 31, 2025. Fixed critical multi-organization bug - AI document generation and usage tracking now correctly use currently selected organization instead of user's home company
 - July 7, 2025. Fixed contract analysis formatting reliability - resolved inconsistent AI prompt instructions and duplicate table headers for consistently formatted reports
