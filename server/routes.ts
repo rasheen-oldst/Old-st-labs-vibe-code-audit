@@ -4096,6 +4096,12 @@ IMPORTANT: Format the output as HTML with proper formatting:
 
   app.post("/api/business-documents", isUser, async (req, res) => {
     try {
+      // Get current organization ID (not user's home company)
+      const companyId = getCurrentOrgId(req);
+      if (!companyId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      
       // Auto-generate document ID based on document type
       const documentType = req.body.type;
       const documentId = await storage.generateUniqueDocumentId(documentType);
@@ -4108,7 +4114,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
         ...req.body,
         documentId,
         isoStandard,
-        companyId: req.user.companyId,
+        companyId: companyId,
         createdBy: req.user.id,
         updatedBy: req.user.id
       };
@@ -4400,8 +4406,14 @@ IMPORTANT: Format the output as HTML with proper formatting:
         });
       }
       
+      // Get current organization ID (not user's home company)
+      const companyId = getCurrentOrgId(req);
+      if (!companyId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      
       // Get company info for context
-      const company = await storage.getCompany(req.user.companyId);
+      const company = await storage.getCompany(companyId);
       
       if (!company) {
         return res.status(404).json({ message: "Company information not found" });
@@ -4470,8 +4482,8 @@ Do not include version numbers, dates, or author information as I will handle th
       
       const generatedContent = response.choices[0].message.content;
       
-      // Increment the AI usage counter for document generation
-      await incrementAiUsageCounter(req.user.companyId);
+      // Increment the AI usage counter for the current organization
+      await incrementAiUsageCounter(companyId);
       
       res.json({ content: generatedContent });
     } catch (error) {

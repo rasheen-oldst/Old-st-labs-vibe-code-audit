@@ -138,6 +138,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- October 31, 2025. Fixed critical multi-organization bug - AI document generation and usage tracking now correctly use currently selected organization instead of user's home company
 - July 7, 2025. Fixed contract analysis formatting reliability - resolved inconsistent AI prompt instructions and duplicate table headers for consistently formatted reports
 - June 25, 2025. Added Business Contacts section to Central Plexus admin area with company info, Buybill IDs, and key contact details
 - June 25, 2025. Fixed Stripe checkout configuration - resolved email validation errors and price ID mismatches
