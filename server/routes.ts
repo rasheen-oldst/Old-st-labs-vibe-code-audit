@@ -406,6 +406,12 @@ IMPORTANT: Format the output as HTML with proper formatting:
 
       const generatedContext = response.choices[0].message.content;
 
+      // Increment AI usage counter for ISO context generation
+      const currentOrgId = getCurrentOrgId(req);
+      if (currentOrgId) {
+        await incrementAiUsageCounter(currentOrgId);
+      }
+
       res.json({ 
         context: generatedContext,
         generated_at: new Date().toISOString()
