@@ -141,9 +141,9 @@ export default function BusinessDocumentModal() {
     if (isOpen) {
       setIsLoadingCompanyData(true);
       
-      // Always fetch company data when modal opens
+      // Always fetch company data for currently selected organization
       if (!company) {
-        apiRequest("GET", "/api/companies/current")
+        apiRequest("GET", "/api/companies/current-org")
           .then(response => response.json())
           .then(data => setCompany(data))
           .catch(error => console.error("Failed to fetch company data:", error))
