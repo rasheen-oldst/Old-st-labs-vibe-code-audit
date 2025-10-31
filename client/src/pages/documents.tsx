@@ -110,7 +110,7 @@ export default function Documents() {
     queryKey: ["/api/business-documents"],
     staleTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: true, // Allow refetch on mount to see new documents
     refetchOnReconnect: false,
   });
   

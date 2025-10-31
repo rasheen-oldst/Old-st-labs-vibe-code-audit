@@ -4142,11 +4142,13 @@ IMPORTANT: Format the output as HTML with proper formatting:
   // Get company directors for current user's company
   app.get("/api/company-directors", isAuthenticated, async (req, res) => {
     try {
-      if (!req.user || !req.user.companyId) {
-        return res.status(401).json({ message: "Unauthorized: User does not have a company" });
+      // Use current organization instead of user's home company
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
       }
       
-      const company = await storage.getCompany(req.user.companyId);
+      const company = await storage.getCompany(currentOrgId);
       
       if (!company) {
         return res.status(404).json({ message: "Company not found" });
