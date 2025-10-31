@@ -452,6 +452,12 @@ export default function BusinessDocumentModal() {
       
       console.log("Generating content with prompt:", promptData);
       const response = await apiRequest("POST", "/api/ai/generate-document", promptData);
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to generate document");
+      }
+      
       const data = await response.json();
       
       // Process the content - remove any duplicate headers or document control sections
@@ -499,11 +505,22 @@ export default function BusinessDocumentModal() {
         description: "AI has generated a draft document for you to review.",
       });
     } catch (error: any) {
+      const isLimitError = error.message?.includes("free AI interactions") || error.message?.includes("upgrade to Boost");
+      
       toast({
-        title: "Failed to generate content",
-        description: error.message || "Please check if xAI API key is configured",
+        title: isLimitError ? "Usage Limit Reached" : "Failed to generate content",
+        description: isLimitError 
+          ? "You've used all 10 free AI interactions. Go to Settings > Upgrade to get Boost for unlimited access."
+          : error.message || "Please check if xAI API key is configured",
         variant: "destructive"
       });
+      
+      // If limit error, navigate after showing toast
+      if (isLimitError) {
+        setTimeout(() => {
+          window.location.href = "/upgrade";
+        }, 2000);
+      }
     } finally {
       setBusinessDocModalGenerating(false);
     }

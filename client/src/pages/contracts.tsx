@@ -1284,11 +1284,22 @@ export default function Contracts() {
     },
     onError: (error: Error) => {
       setIsAnalyzing(false);
+      const isLimitError = error.message?.includes("free AI interactions") || error.message?.includes("upgrade to Boost");
+      
       toast({
-        title: "Contract review failed",
-        description: error.message,
-        variant: "destructive",
+        title: isLimitError ? "Usage Limit Reached" : "Contract review failed",
+        description: isLimitError 
+          ? "You've used all 10 free AI interactions. Go to Settings > Upgrade to get Boost for unlimited access."
+          : error.message,
+        variant: "destructive"
       });
+      
+      // If limit error, navigate after showing toast
+      if (isLimitError) {
+        setTimeout(() => {
+          window.location.href = "/upgrade";
+        }, 2000);
+      }
     },
   });
 
@@ -1334,11 +1345,22 @@ export default function Contracts() {
     },
     onError: (error: Error) => {
       setIsAnalyzing(false);
+      const isLimitError = error.message?.includes("free AI interactions") || error.message?.includes("upgrade to Boost");
+      
       toast({
-        title: "Contract review failed",
-        description: error.message,
-        variant: "destructive",
+        title: isLimitError ? "Usage Limit Reached" : "Contract review failed",
+        description: isLimitError 
+          ? "You've used all 10 free AI interactions. Go to Settings > Upgrade to get Boost for unlimited access."
+          : error.message,
+        variant: "destructive"
       });
+      
+      // If limit error, navigate after showing toast
+      if (isLimitError) {
+        setTimeout(() => {
+          window.location.href = "/upgrade";
+        }, 2000);
+      }
     },
   });
 
@@ -1380,11 +1402,22 @@ export default function Contracts() {
     },
     onError: (error: Error) => {
       setIsRewriting(false);
+      const isLimitError = error.message?.includes("free AI interactions") || error.message?.includes("upgrade to Boost");
+      
       toast({
-        title: "Contract rewrite failed",
-        description: error.message,
-        variant: "destructive",
+        title: isLimitError ? "Usage Limit Reached" : "Contract rewrite failed",
+        description: isLimitError 
+          ? "You've used all 10 free AI interactions. Go to Settings > Upgrade to get Boost for unlimited access."
+          : error.message,
+        variant: "destructive"
       });
+      
+      // If limit error, navigate after showing toast
+      if (isLimitError) {
+        setTimeout(() => {
+          window.location.href = "/upgrade";
+        }, 2000);
+      }
     },
   });
   

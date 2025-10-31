@@ -346,6 +346,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Company data is required" });
       }
 
+      // Get current organization ID for usage tracking
+      const companyId = getCurrentOrgId(req);
+      if (!companyId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      // Check if organization has reached their AI usage limit (unless they have Boost subscription)
+      const company = await storage.getCompany(companyId);
+      if (company && !company.stripeSubscriptionId) {
+        const totalUsageResult = await db
+          .select({
+            totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+          })
+          .from(aiChatUsage)
+          .where(eq(aiChatUsage.companyId, companyId));
+        
+        const totalUsage = totalUsageResult[0]?.totalCount || 0;
+        const freeLimit = 10;
+        
+        if (totalUsage >= freeLimit) {
+          return res.status(403).json({ 
+            message: "You have used all 10 free AI interactions. Please upgrade to Boost for unlimited AI access.",
+            limitReached: true,
+            upgradeUrl: "/upgrade"
+          });
+        }
+      }
+
       // Use xAI to generate ISO 14001 compliant organizational context
       const prompt = `You are an ISO 14001:2015 expert consultant. Generate a comprehensive organizational context section that fully complies with ISO 14001:2015 requirements for clause 4.1 (Understanding the organization and its context) and clause 4.2 (Understanding the needs and expectations of interested parties).
 
@@ -407,9 +435,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
       const generatedContext = response.choices[0].message.content;
 
       // Increment AI usage counter for ISO context generation
-      const currentOrgId = getCurrentOrgId(req);
-      if (currentOrgId) {
-        await incrementAiUsageCounter(currentOrgId);
+      if (companyId) {
+        await incrementAiUsageCounter(companyId);
       }
 
       res.json({ 
@@ -2702,6 +2729,34 @@ IMPORTANT: Format the output as HTML with proper formatting:
         provider
       } = validation.data;
 
+      // Get current organization ID for usage tracking
+      const companyId = getCurrentOrgId(req);
+      if (!companyId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      // Check if organization has reached their AI usage limit (unless they have Boost subscription)
+      const company = await storage.getCompany(companyId);
+      if (company && !company.stripeSubscriptionId) {
+        const totalUsageResult = await db
+          .select({
+            totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+          })
+          .from(aiChatUsage)
+          .where(eq(aiChatUsage.companyId, companyId));
+        
+        const totalUsage = totalUsageResult[0]?.totalCount || 0;
+        const freeLimit = 10;
+        
+        if (totalUsage >= freeLimit) {
+          return res.status(403).json({ 
+            message: "You have used all 10 free AI interactions. Please upgrade to Boost for unlimited AI access.",
+            limitReached: true,
+            upgradeUrl: "/upgrade"
+          });
+        }
+      }
+
       // Import the rewrite function and enum
       const { rewriteContract, ContractAnalysisProvider } = await import('./contract-analysis-service');
 
@@ -2717,10 +2772,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
       );
 
       // Increment AI usage counter
-      const currentOrgId = getCurrentOrgId(req);
-      if (currentOrgId) {
+      if (companyId) {
         const { incrementRequestCounter } = await import('./contract-analysis-service');
-        await incrementRequestCounter(currentOrgId);
+        await incrementRequestCounter(companyId);
       }
 
       res.json({
@@ -2747,6 +2801,34 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ 
           message: "Contract content is required" 
         });
+      }
+
+      // Get current organization ID for usage tracking
+      const companyId = getCurrentOrgId(req);
+      if (!companyId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      // Check if organization has reached their AI usage limit (unless they have Boost subscription)
+      const company = await storage.getCompany(companyId);
+      if (company && !company.stripeSubscriptionId) {
+        const totalUsageResult = await db
+          .select({
+            totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+          })
+          .from(aiChatUsage)
+          .where(eq(aiChatUsage.companyId, companyId));
+        
+        const totalUsage = totalUsageResult[0]?.totalCount || 0;
+        const freeLimit = 10;
+        
+        if (totalUsage >= freeLimit) {
+          return res.status(403).json({ 
+            message: "You have used all 10 free AI interactions. Please upgrade to Boost for unlimited AI access.",
+            limitReached: true,
+            upgradeUrl: "/upgrade"
+          });
+        }
       }
 
       // Import the analysis function and enum
@@ -2840,10 +2922,9 @@ IMPORTANT: Format the output as HTML with proper formatting:
       }
 
       // Increment AI usage counter
-      const currentOrgId = getCurrentOrgId(req);
-      if (currentOrgId) {
+      if (companyId) {
         const { incrementRequestCounter } = await import('./contract-analysis-service');
-        await incrementRequestCounter(currentOrgId);
+        await incrementRequestCounter(companyId);
       }
 
       res.json(analysisResult);
@@ -4423,6 +4504,27 @@ IMPORTANT: Format the output as HTML with proper formatting:
       
       if (!company) {
         return res.status(404).json({ message: "Company information not found" });
+      }
+      
+      // Check if organization has reached their AI usage limit (unless they have Boost subscription)
+      if (!company.stripeSubscriptionId) {
+        const totalUsageResult = await db
+          .select({
+            totalCount: sql<number>`COALESCE(SUM(${aiChatUsage.requestCount}), 0)`
+          })
+          .from(aiChatUsage)
+          .where(eq(aiChatUsage.companyId, companyId));
+        
+        const totalUsage = totalUsageResult[0]?.totalCount || 0;
+        const freeLimit = 10;
+        
+        if (totalUsage >= freeLimit) {
+          return res.status(403).json({ 
+            message: "You have used all 10 free AI interactions. Please upgrade to Boost for unlimited AI access.",
+            limitReached: true,
+            upgradeUrl: "/upgrade"
+          });
+        }
       }
       
       // Import OpenAI dynamically
