@@ -211,6 +211,7 @@ export interface IStorage {
   getUserOrganizations(userId: number): Promise<UserOrganization[]>;
   createUserOrganization(userOrg: InsertUserOrganization): Promise<UserOrganization>;
   deleteUserOrganization(userId: number, companyId: number): Promise<boolean>;
+  updateUserOrganizationRole(companyId: number, userId: number, newRole: string): Promise<UserOrganization | undefined>;
   
   // Session store
   sessionStore: any; // Using any for session store type
@@ -1508,6 +1509,39 @@ export class MemStorage implements IStorage {
     }
     
     return false;
+  }
+
+  async updateUserOrganizationRole(companyId: number, userId: number, newRole: string): Promise<UserOrganization | undefined> {
+    // 1. Find the target membership
+    const membershipEntry = Array.from(this.userOrganizations.entries())
+      .find(([_, userOrg]) => userOrg.userId === userId && userOrg.companyId === companyId);
+    
+    if (!membershipEntry) {
+      return undefined;
+    }
+    
+    const [id, currentMembership] = membershipEntry;
+    
+    // 2. When demoting from administrator, ensure at least one admin remains
+    if (currentMembership.role === 'administrator' && newRole !== 'administrator') {
+      const adminCount = Array.from(this.userOrganizations.values())
+        .filter(userOrg => userOrg.companyId === companyId && userOrg.role === 'administrator')
+        .length;
+      
+      if (adminCount <= 1) {
+        throw new Error('Cannot demote the last administrator in this organization');
+      }
+    }
+    
+    // 3. Update the role
+    const updated = {
+      ...currentMembership,
+      role: newRole as any,
+      updatedAt: new Date()
+    };
+    
+    this.userOrganizations.set(id, updated);
+    return updated;
   }
 }
 
@@ -3179,6 +3213,52 @@ export class DatabaseStorage implements IStorage {
       .returning({ deletedId: userOrganizations.id });
     
     return result.length > 0;
+  }
+
+  async updateUserOrganizationRole(companyId: number, userId: number, newRole: string): Promise<UserOrganization | undefined> {
+    // 1. Fetch the target membership
+    const [currentMembership] = await db
+      .select()
+      .from(userOrganizations)
+      .where(and(
+        eq(userOrganizations.companyId, companyId),
+        eq(userOrganizations.userId, userId)
+      ))
+      .limit(1);
+    
+    if (!currentMembership) {
+      return undefined;
+    }
+    
+    // 2. When demoting from administrator, ensure at least one admin remains
+    if (currentMembership.role === 'administrator' && newRole !== 'administrator') {
+      const adminCount = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(userOrganizations)
+        .where(and(
+          eq(userOrganizations.companyId, companyId),
+          eq(userOrganizations.role, 'administrator')
+        ));
+      
+      if (adminCount[0].count <= 1) {
+        throw new Error('Cannot demote the last administrator in this organization');
+      }
+    }
+    
+    // 3. Update the role
+    const [updated] = await db
+      .update(userOrganizations)
+      .set({ 
+        role: newRole as any,
+        updatedAt: new Date()
+      })
+      .where(and(
+        eq(userOrganizations.companyId, companyId),
+        eq(userOrganizations.userId, userId)
+      ))
+      .returning();
+    
+    return updated;
   }
 }
 
