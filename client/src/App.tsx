@@ -88,7 +88,9 @@ function Router() {
       <ProtectedRoute path="/upgrade" component={() => <Layout><UpgradePage /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
       <ProtectedRoute path="/admin/organizations/:id" component={() => <Layout><AdminOrganizationEdit /></Layout>} />
+      <ProtectedRoute path="/admin/organization/:id" component={() => <Layout><AdminOrganizationEdit /></Layout>} />
       <ProtectedRoute path="/admin-portal" component={() => <Layout><CentralPlexus /></Layout>} />
+      <ProtectedRoute path="/admin" component={() => <Layout><CentralPlexus /></Layout>} />
       <Route component={NotFound} />
     </Switch>
   );
