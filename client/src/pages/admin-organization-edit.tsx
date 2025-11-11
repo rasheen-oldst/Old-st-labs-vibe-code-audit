@@ -906,10 +906,12 @@ function UserEditModal({ user, organizationId, onClose }: { user: any; organizat
 
   const updateMutation = useMutation({
     mutationFn: async (updateData: any) => {
-      return await apiRequest('PATCH', `/api/admin/users/${user.id}`, updateData);
+      return await apiRequest('PATCH', `/api/admin/organizations/${organizationId}/users/${user.id}`, updateData);
     },
     onSuccess: () => {
+      // Invalidate both global and organization-specific caches
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/organizations/${organizationId}/users`] });
       toast({
         title: 'User updated',
         description: 'User details have been updated successfully.',
