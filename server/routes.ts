@@ -4199,7 +4199,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       await storage.createActivity({
         userId: req.user.id,
         action: "updated",
-        entity: "company",
+        entityType: "company",
         entityId: companyId,
         details: `Admin updated organization: ${updatedCompany.name}`,
       });
@@ -4295,7 +4295,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
       await storage.createActivity({
         userId: req.user.id,
         action: "updated",
-        entity: "user",
+        entityType: "user",
         entityId: userId,
         details: `Admin updated user ${existingUser.username}: ${changes}`,
       });
