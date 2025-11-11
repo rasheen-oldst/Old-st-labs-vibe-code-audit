@@ -15,7 +15,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Building2, Mail, Phone, User, Copy, Trash2, AlertTriangle } from "lucide-react";
+import { Building2, Mail, Phone, User, Copy, Trash2, AlertTriangle, Edit } from "lucide-react";
+import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Company } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -220,6 +221,17 @@ export default function BusinessContactsCard({ className }: BusinessContactsCard
                             </Button>
                           </>
                         )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild
+                          className="h-8 px-2"
+                          data-testid={`button-edit-organization-${company.id}`}
+                        >
+                          <Link href={`/admin/organizations/${company.id}`}>
+                            <Edit className="h-3 w-3" />
+                          </Link>
+                        </Button>
                         <Button
                           variant="outline"
                           size="sm"

@@ -15,6 +15,7 @@ import SupplyChain from "@/pages/supply-chain";
 import Customers from "@/pages/customers";
 import Settings from "@/pages/settings";
 import CentralPlexus from "@/pages/admin-portal";
+import AdminOrganizationEdit from "@/pages/admin-organization-edit";
 import AskSusan from "@/pages/ask-susan";
 import CarbonEmissions from "@/pages/carbon-emissions";
 import UpgradePage from "@/pages/upgrade";
@@ -86,6 +87,7 @@ function Router() {
       <ProtectedRoute path="/ask-susan" component={() => <Layout><AskSusan /></Layout>} />
       <ProtectedRoute path="/upgrade" component={() => <Layout><UpgradePage /></Layout>} />
       <ProtectedRoute path="/settings" component={() => <Layout><Settings /></Layout>} />
+      <ProtectedRoute path="/admin/organizations/:id" component={() => <Layout><AdminOrganizationEdit /></Layout>} />
       <ProtectedRoute path="/admin-portal" component={() => <Layout><CentralPlexus /></Layout>} />
       <Route component={NotFound} />
     </Switch>
