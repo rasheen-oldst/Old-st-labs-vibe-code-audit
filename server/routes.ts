@@ -4309,6 +4309,132 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.status(500).json({ message: "Failed to update user" });
     }
   });
+
+  // Create new user in organization - admin only
+  app.post("/api/admin/organizations/:id/users", isAdmin, async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.id);
+      
+      // Verify company exists
+      const company = await storage.getCompany(companyId);
+      if (!company) {
+        return res.status(404).json({ message: "Organization not found" });
+      }
+      
+      // Validate required fields
+      const { username, email, password, role, jobTitle } = req.body;
+      
+      if (!username || !email || !password) {
+        return res.status(400).json({ message: "Username, email, and password are required" });
+      }
+      
+      // Check if username already exists
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
+        return res.status(400).json({ message: "Username already exists" });
+      }
+      
+      // Check if email already exists
+      const existingEmails = await storage.getUsersByEmail(email);
+      if (existingEmails.length > 0) {
+        return res.status(400).json({ message: "Email already exists" });
+      }
+      
+      // Hash password
+      const hashedPassword = await hashPassword(password);
+      
+      // Create user
+      const newUser = await storage.createUser({
+        username,
+        email,
+        password: hashedPassword,
+        role: role || "user",
+        companyId: companyId,
+        jobTitle: jobTitle || null,
+        firstName: "",
+        lastName: "",
+        isLocked: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastPasswordReset: new Date(),
+        emailNotificationFrequency: "daily",
+        systemNotificationsEnabled: true,
+        educationalEmailsEnabled: true,
+        marketingEmailsEnabled: false,
+      });
+      
+      // Add user to organization via userOrganizations table
+      await db.insert(userOrganizations).values({
+        userId: newUser.id,
+        companyId: companyId,
+        role: role || "user",
+      });
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "created",
+        entityType: "user",
+        entityId: newUser.id,
+        details: `Admin created new user ${username} for organization ${company.name}`,
+      });
+      
+      res.status(201).json(newUser);
+    } catch (error: any) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  // Delete user - admin only
+  app.delete("/api/admin/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      // Get the user to be deleted
+      const userToDelete = await storage.getUser(userId);
+      if (!userToDelete) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Prevent deleting yourself
+      if (userId === req.user.id) {
+        return res.status(400).json({ message: "You cannot delete your own account" });
+      }
+      
+      // Security: Prevent deleting the last administrator
+      if (userToDelete.role === "administrator") {
+        const allUsers = await storage.getAllUsers();
+        const adminCount = allUsers.filter(u => u.role === "administrator").length;
+        
+        if (adminCount <= 1) {
+          return res.status(400).json({ 
+            message: "Cannot delete the last administrator. Please assign another administrator first." 
+          });
+        }
+      }
+      
+      // Delete user from userOrganizations table
+      await db.delete(userOrganizations).where(eq(userOrganizations.userId, userId));
+      
+      // Delete the user
+      await storage.deleteUser(userId);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "deleted",
+        entityType: "user",
+        entityId: userId,
+        details: `Admin deleted user ${userToDelete.username}`,
+      });
+      
+      res.json({ success: true, message: "User deleted successfully" });
+    } catch (error: any) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
   
   // Get company directors for current user's company
   app.get("/api/company-directors", isAuthenticated, async (req, res) => {
