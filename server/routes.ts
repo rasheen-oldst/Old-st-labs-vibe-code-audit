@@ -4079,11 +4079,47 @@ IMPORTANT: Format the output as HTML with proper formatting:
 
   // Admin routes for analytics
 
-  // Get all users - admin only
+  // Get all users with expanded details - admin only
   app.get("/api/admin/users", isAdmin, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
-      res.json(users);
+      
+      // Enrich user data with company info and membership count
+      const enrichedUsers = await Promise.all(users.map(async (user) => {
+        let companyName = "Unassigned";
+        if (user.companyId) {
+          const company = await storage.getCompany(user.companyId);
+          companyName = company?.name || "Unknown";
+        }
+        
+        // Get user's organization memberships
+        const memberships = await storage.getUserOrganizations(user.id);
+        
+        // Determine lock status
+        const isCurrentlyLocked = user.isLocked || (
+          user.lockedUntil ? new Date(user.lockedUntil) > new Date() : false
+        );
+        
+        return {
+          id: user.id,
+          username: user.username,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          jobTitle: user.jobTitle,
+          role: user.role,
+          companyId: user.companyId,
+          companyName,
+          membershipCount: memberships.length,
+          lastActive: user.lastActive,
+          isLocked: isCurrentlyLocked,
+          failedLoginAttempts: user.failedLoginAttempts || 0,
+          lockedUntil: user.lockedUntil,
+          createdAt: user.createdAt,
+        };
+      }));
+      
+      res.json(enrichedUsers);
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
@@ -4175,6 +4211,102 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(400).json({ message: "Invalid data format", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to update organization" });
+    }
+  });
+
+  // Update user details - admin only
+  app.patch("/api/admin/users/:id", isAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      // Get the existing user
+      const existingUser = await storage.getUser(userId);
+      if (!existingUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Parse allowed fields for admin updates
+      const updateData: Partial<User> = {};
+      
+      if (req.body.role !== undefined) {
+        // Security: Prevent demoting the last administrator
+        if (existingUser.role === "administrator" && req.body.role !== "administrator") {
+          // Count total administrators
+          const allUsers = await storage.getAllUsers();
+          const adminCount = allUsers.filter(u => u.role === "administrator").length;
+          
+          if (adminCount <= 1) {
+            return res.status(400).json({ 
+              message: "Cannot demote the last administrator. Please assign another administrator first." 
+            });
+          }
+        }
+        updateData.role = req.body.role;
+      }
+      
+      if (req.body.companyId !== undefined) {
+        // Verify company exists
+        if (req.body.companyId !== null) {
+          const company = await storage.getCompany(req.body.companyId);
+          if (!company) {
+            return res.status(400).json({ message: "Invalid company ID" });
+          }
+        }
+        updateData.companyId = req.body.companyId;
+      }
+      
+      if (req.body.jobTitle !== undefined) {
+        updateData.jobTitle = req.body.jobTitle;
+      }
+      
+      if (req.body.firstName !== undefined) {
+        updateData.firstName = req.body.firstName;
+      }
+      
+      if (req.body.lastName !== undefined) {
+        updateData.lastName = req.body.lastName;
+      }
+      
+      // Unlock account if requested
+      if (req.body.unlock === true) {
+        updateData.isLocked = false;
+        updateData.failedLoginAttempts = 0;
+        updateData.lockedUntil = null;
+      }
+      
+      // Update notification preferences if provided
+      if (req.body.emailNotificationFrequency !== undefined) {
+        updateData.emailNotificationFrequency = req.body.emailNotificationFrequency;
+      }
+      if (req.body.systemNotificationsEnabled !== undefined) {
+        updateData.systemNotificationsEnabled = req.body.systemNotificationsEnabled;
+      }
+      if (req.body.educationalEmailsEnabled !== undefined) {
+        updateData.educationalEmailsEnabled = req.body.educationalEmailsEnabled;
+      }
+      if (req.body.marketingEmailsEnabled !== undefined) {
+        updateData.marketingEmailsEnabled = req.body.marketingEmailsEnabled;
+      }
+      
+      const updatedUser = await storage.updateUser(userId, updateData);
+      
+      // Log activity
+      const changes = Object.keys(updateData).join(", ");
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        entity: "user",
+        entityId: userId,
+        details: `Admin updated user ${existingUser.username}: ${changes}`,
+      });
+      
+      res.json(updatedUser);
+    } catch (error: any) {
+      console.error("Error updating user:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ message: "Invalid data format", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update user" });
     }
   });
   
