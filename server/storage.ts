@@ -75,6 +75,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUsersByCompany(companyId: number): Promise<User[]>;
+  getUsersByOrganization(orgId: number): Promise<any[]>;
   getUsersByEmail(email: string): Promise<User[]>;
   getUsersByResetToken(token: string): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
@@ -355,6 +356,39 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).filter(
       (user) => user.companyId === companyId
     );
+  }
+
+  async getUsersByOrganization(orgId: number): Promise<any[]> {
+    // Get users through userOrganizations associations
+    const orgUsers = Array.from(this.userOrganizations.values())
+      .filter(userOrg => userOrg.companyId === orgId);
+    
+    return orgUsers.map(userOrg => {
+      const user = this.users.get(userOrg.userId);
+      if (!user) return null;
+      
+      const company = user.companyId ? this.companies.get(user.companyId) : null;
+      const membershipCount = Array.from(this.userOrganizations.values())
+        .filter(uo => uo.userId === user.id).length;
+      
+      return {
+        id: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        jobTitle: user.jobTitle,
+        role: userOrg.role, // Organization-specific role
+        companyId: user.companyId,
+        companyName: company?.name || "Unassigned",
+        membershipCount: membershipCount,
+        lastActive: user.lastActive,
+        isLocked: user.isLocked || (user.lockedUntil ? new Date(user.lockedUntil) > new Date() : false),
+        failedLoginAttempts: user.failedLoginAttempts || 0,
+        lockedUntil: user.lockedUntil,
+        createdAt: user.createdAt,
+      };
+    }).filter(Boolean);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
@@ -1503,6 +1537,46 @@ export class DatabaseStorage implements IStorage {
     // This ensures we only return users that haven't been deleted from the database
     // Since we're using SQL DELETE to remove users, they won't appear in the results
     return await db.select().from(users).where(eq(users.companyId, companyId));
+  }
+
+  async getUsersByOrganization(orgId: number): Promise<any[]> {
+    // Query users through the userOrganizations join table
+    const result = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+        jobTitle: users.jobTitle,
+        role: userOrganizations.role, // Organization-specific role
+        companyId: users.companyId,
+        companyName: companies.name,
+        lastActive: users.lastActive,
+        isLocked: users.isLocked,
+        failedLoginAttempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+        createdAt: users.createdAt,
+      })
+      .from(userOrganizations)
+      .innerJoin(users, eq(userOrganizations.userId, users.id))
+      .leftJoin(companies, eq(users.companyId, companies.id))
+      .where(eq(userOrganizations.companyId, orgId))
+      .orderBy(users.lastName, users.firstName);
+
+    // Enrich with membership count
+    const enrichedUsers = await Promise.all(result.map(async (user) => {
+      const memberships = await this.getUserOrganizations(user.id);
+      return {
+        ...user,
+        companyName: user.companyName || "Unassigned",
+        membershipCount: memberships.length,
+        isLocked: user.isLocked || (user.lockedUntil ? new Date(user.lockedUntil) > new Date() : false),
+        failedLoginAttempts: user.failedLoginAttempts || 0,
+      };
+    }));
+
+    return enrichedUsers;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
