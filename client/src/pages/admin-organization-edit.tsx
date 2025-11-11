@@ -99,7 +99,7 @@ export default function AdminOrganizationEdit() {
     onSuccess: () => {
       // Invalidate both global and organization-specific caches
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations', id, 'users'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/organizations/${id}/users`] });
       toast({
         title: 'User deleted',
         description: 'User has been deleted successfully.',
@@ -154,7 +154,7 @@ export default function AdminOrganizationEdit() {
     data: organizationUsers,
     isLoading: usersLoading,
   } = useQuery<EnrichedUser[]>({
-    queryKey: ['/api/admin/organizations', id, 'users'],
+    queryKey: [`/api/admin/organizations/${id}/users`],
     enabled: !!id,
     staleTime: 30 * 1000,
   });
@@ -760,7 +760,7 @@ export default function AdminOrganizationEdit() {
                   <Skeleton className="h-12 w-full" />
                   <Skeleton className="h-12 w-full" />
                 </div>
-              ) : organizationUsers.length === 0 ? (
+              ) : !organizationUsers || organizationUsers.length === 0 ? (
                 <div className="text-center py-12">
                   <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">
@@ -848,7 +848,7 @@ export default function AdminOrganizationEdit() {
                     </tbody>
                   </table>
                   <p className="text-sm text-muted-foreground mt-4">
-                    Showing {organizationUsers.length} user{organizationUsers.length !== 1 ? 's' : ''}
+                    Showing {organizationUsers?.length || 0} user{organizationUsers?.length !== 1 ? 's' : ''}
                   </p>
                 </div>
               )}
@@ -1098,7 +1098,7 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
     onSuccess: (data) => {
       // Invalidate both global and organization-specific caches
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations', organizationId, 'users'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/organizations/${organizationId}/users`] });
       
       if (data.invitationSent) {
         toast({
