@@ -822,11 +822,7 @@ function UserEditModal({ user, organizationId, onClose }: { user: any; organizat
 
   const updateMutation = useMutation({
     mutationFn: async (updateData: any) => {
-      return await apiRequest(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updateData),
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return await apiRequest('PATCH', `/api/admin/users/${user.id}`, updateData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
@@ -847,11 +843,7 @@ function UserEditModal({ user, organizationId, onClose }: { user: any; organizat
 
   const unlockMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ unlock: true }),
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return await apiRequest('PATCH', `/api/admin/users/${user.id}`, { unlock: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
