@@ -36,7 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Building2, Save, Trash2, Plus, Edit, Unlock, ShieldAlert, Users } from "lucide-react";
+import { ArrowLeft, Building2, Save, Trash2, Plus, Edit, Unlock, ShieldAlert, Users, UserPlus } from "lucide-react";
 import { Company } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -988,6 +988,179 @@ function UserEditModal({ user, organizationId, onClose }: { user: any; organizat
             data-testid="button-save"
           >
             {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Add User Modal Component
+function AddUserModal({ organizationId, onClose }: { organizationId: number; onClose: () => void }) {
+  const { toast } = useToast();
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"administrator" | "user" | "viewer">("user");
+  const [jobTitle, setJobTitle] = useState("");
+
+  const createMutation = useMutation({
+    mutationFn: async (userData: any) => {
+      return await apiRequest('POST', `/api/admin/organizations/${organizationId}/users`, userData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({
+        title: 'User created',
+        description: 'New user has been created successfully.',
+      });
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Creation failed',
+        description: error.message || 'Failed to create user.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleCreate = () => {
+    if (!username.trim()) {
+      toast({
+        title: 'Validation error',
+        description: 'Username is required.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!email.trim()) {
+      toast({
+        title: 'Validation error',
+        description: 'Email is required.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!password.trim()) {
+      toast({
+        title: 'Validation error',
+        description: 'Password is required.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      toast({
+        title: 'Validation error',
+        description: 'Password must be at least 8 characters long.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    createMutation.mutate({
+      username: username.trim(),
+      email: email.trim(),
+      password,
+      role,
+      jobTitle: jobTitle.trim() || null,
+    });
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <UserPlus className="h-5 w-5" />
+            Add New User
+          </DialogTitle>
+          <DialogDescription>
+            Create a new user account for this organization
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="username">Username *</Label>
+            <Input
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="e.g., john.doe"
+              data-testid="input-username"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Email *</Label>
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="e.g., john.doe@example.com"
+              data-testid="input-email"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password">Password *</Label>
+            <Input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Min 8 characters"
+              data-testid="input-password"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="role">Role</Label>
+            <Select value={role} onValueChange={(value: any) => setRole(value)}>
+              <SelectTrigger id="role" data-testid="select-role">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="administrator">Administrator</SelectItem>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="viewer">Viewer</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="jobTitle">Job Title</Label>
+            <Input
+              id="jobTitle"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              placeholder="e.g., Software Engineer"
+              data-testid="input-job-title"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={createMutation.isPending}
+            data-testid="button-cancel"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleCreate}
+            disabled={createMutation.isPending}
+            data-testid="button-create"
+          >
+            {createMutation.isPending ? 'Creating...' : 'Create User'}
           </Button>
         </DialogFooter>
       </DialogContent>
