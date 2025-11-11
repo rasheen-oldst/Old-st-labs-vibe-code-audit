@@ -4503,6 +4503,89 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // Update user role in organization - admin only
+  app.patch("/api/admin/organizations/:orgId/users/:userId", isAdmin, async (req, res) => {
+    try {
+      const orgId = parseInt(req.params.orgId);
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(orgId) || isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid organization or user ID" });
+      }
+      
+      // Verify organization exists
+      const organization = await storage.getCompany(orgId);
+      if (!organization) {
+        return res.status(404).json({ message: "Organization not found" });
+      }
+      
+      // Verify user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Parse and validate update data
+      const updateSchema = z.object({
+        role: z.enum(["administrator", "user", "viewer"]).optional(),
+        firstName: z.string().min(2).optional(),
+        lastName: z.string().min(2).optional(),
+        jobTitle: z.string().optional(),
+      });
+      
+      const updateData = updateSchema.parse(req.body);
+      
+      // Update organization-specific role if provided
+      if (updateData.role) {
+        try {
+          await storage.updateUserOrganizationRole(orgId, userId, updateData.role);
+        } catch (error: any) {
+          if (error.message.includes('last administrator')) {
+            return res.status(400).json({ 
+              message: "Cannot demote the last administrator in this organization" 
+            });
+          }
+          throw error;
+        }
+      }
+      
+      // Update user fields (firstName, lastName, jobTitle) in users table
+      const userUpdateData: Partial<User> = {};
+      if (updateData.firstName) userUpdateData.firstName = updateData.firstName;
+      if (updateData.lastName) userUpdateData.lastName = updateData.lastName;
+      if (updateData.jobTitle !== undefined) userUpdateData.jobTitle = updateData.jobTitle;
+      
+      if (Object.keys(userUpdateData).length > 0) {
+        await storage.updateUser(userId, userUpdateData);
+      }
+      
+      // Log activity
+      const changes = [];
+      if (updateData.role) changes.push(`role to ${updateData.role}`);
+      if (updateData.firstName) changes.push(`first name to ${updateData.firstName}`);
+      if (updateData.lastName) changes.push(`last name to ${updateData.lastName}`);
+      if (updateData.jobTitle !== undefined) changes.push(`job title to ${updateData.jobTitle || 'empty'}`);
+      
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        entityType: "user",
+        entityId: userId,
+        details: `Admin updated ${user.firstName} ${user.lastName} in ${organization.name}: changed ${changes.join(', ')}`,
+      });
+      
+      // Return updated user
+      const updatedUser = await storage.getUser(userId);
+      res.json(updatedUser);
+    } catch (error: any) {
+      console.error("Error updating user in organization:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
   // Delete user - admin only
   app.delete("/api/admin/users/:id", isAdmin, async (req, res) => {
     try {
