@@ -4138,6 +4138,45 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.status(500).json({ message: "Failed to fetch login statistics" });
     }
   });
+
+  // Update organization details - admin only
+  app.patch("/api/admin/organizations/:id", isAdmin, async (req, res) => {
+    try {
+      const companyId = parseInt(req.params.id);
+      
+      // Parse request body but exclude uniqueId to prevent it from being overwritten
+      const requestData = insertCompanySchema.partial().parse(req.body);
+      
+      // Remove uniqueId from the data to be updated (admins shouldn't change uniqueId)
+      const { uniqueId, ...companyData } = requestData;
+      
+      // Get the existing company to verify it exists
+      const existingCompany = await storage.getCompany(companyId);
+      
+      if (!existingCompany) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      const updatedCompany = await storage.updateCompany(companyId, companyData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: "updated",
+        entity: "company",
+        entityId: companyId,
+        details: `Admin updated organization: ${updatedCompany.name}`,
+      });
+      
+      res.json(updatedCompany);
+    } catch (error: any) {
+      console.error("Error updating organization:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ message: "Invalid data format", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update organization" });
+    }
+  });
   
   // Get company directors for current user's company
   app.get("/api/company-directors", isAuthenticated, async (req, res) => {
