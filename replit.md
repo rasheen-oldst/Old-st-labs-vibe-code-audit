@@ -138,6 +138,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- November 11, 2025. Added user management to Central Plexus - admins can now edit user roles, reassign home organizations, unlock accounts, and manage user details with security guardrails preventing last admin demotion
 - November 11, 2025. Added organization editor to Central Plexus - admins can now view and edit any organization's details including contact info, directors, and social media from Business Contacts section
 - October 31, 2025. Fixed director permissions check - /api/company-directors now returns directors for current organization, not user's home company (publish button now correctly disabled for non-directors)
 - October 31, 2025. Fixed Documents page refresh - newly created drafts now appear immediately in document list
