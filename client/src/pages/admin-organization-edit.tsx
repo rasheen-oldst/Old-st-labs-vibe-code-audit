@@ -97,7 +97,9 @@ export default function AdminOrganizationEdit() {
       return await apiRequest('DELETE', `/api/admin/users/${userId}`, {});
     },
     onSuccess: () => {
+      // Invalidate both global and organization-specific caches
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations', id, 'users'] });
       toast({
         title: 'User deleted',
         description: 'User has been deleted successfully.',
@@ -149,15 +151,13 @@ export default function AdminOrganizationEdit() {
   }
 
   const {
-    data: allUsers,
+    data: organizationUsers,
     isLoading: usersLoading,
   } = useQuery<EnrichedUser[]>({
-    queryKey: ['/api/admin/users'],
+    queryKey: ['/api/admin/organizations', id, 'users'],
+    enabled: !!id,
     staleTime: 30 * 1000,
   });
-
-  // Filter users for this organization
-  const organizationUsers = allUsers?.filter(u => u.companyId === parseInt(id || '0')) || [];
 
   // Initialize form
   const form = useForm<OrganizationFormValues>({
@@ -1096,7 +1096,9 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
       return res.json();
     },
     onSuccess: (data) => {
+      // Invalidate both global and organization-specific caches
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations', organizationId, 'users'] });
       
       if (data.invitationSent) {
         toast({

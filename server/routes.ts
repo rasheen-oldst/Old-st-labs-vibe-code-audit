@@ -4310,6 +4310,23 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
 
+  // Get users for a specific organization - admin only
+  app.get("/api/admin/organizations/:id/users", isAdmin, async (req, res) => {
+    try {
+      const orgId = parseInt(req.params.id);
+      
+      if (isNaN(orgId)) {
+        return res.status(400).json({ message: "Invalid organization ID" });
+      }
+      
+      const users = await storage.getUsersByOrganization(orgId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching organization users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
   // Create new user in organization - admin only
   app.post("/api/admin/organizations/:id/users", isAdmin, async (req, res) => {
     try {
