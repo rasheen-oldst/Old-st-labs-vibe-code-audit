@@ -1079,26 +1079,51 @@ function UserEditModal({ user, organizationId, onClose }: { user: any; organizat
   );
 }
 
-// Add User Modal Component
+// Add User Modal Component - matches Settings & Account pattern
 function AddUserModal({ organizationId, onClose }: { organizationId: number; onClose: () => void }) {
   const { toast } = useToast();
-  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [role, setRole] = useState<"administrator" | "user" | "viewer">("user");
   const [jobTitle, setJobTitle] = useState("");
+  const [setupLink, setSetupLink] = useState("");
+  const [showSetupLink, setShowSetupLink] = useState(false);
 
   const createMutation = useMutation({
     mutationFn: async (userData: any) => {
-      return await apiRequest('POST', `/api/admin/organizations/${organizationId}/users`, userData);
+      const res = await apiRequest('POST', `/api/admin/organizations/${organizationId}/users`, userData);
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({
-        title: 'User created',
-        description: 'New user has been created successfully.',
-      });
-      onClose();
+      
+      if (data.invitationSent) {
+        toast({
+          title: 'User invited successfully',
+          description: 'An invitation email has been sent to the user',
+        });
+        onClose();
+      } else {
+        // Show setup link if email failed
+        const credentials = `Login Details for ${data.firstName} ${data.lastName}
+        
+Email: ${data.email}
+Username: ${data.username}
+Temporary Password: ${data.temporaryPassword}
+Login URL: ${data.loginLink}
+
+Please change your password after logging in.`;
+        
+        setSetupLink(credentials);
+        setShowSetupLink(true);
+        
+        toast({
+          title: 'User created - Email failed',
+          description: 'Copy the login credentials below and send them to the user manually',
+          variant: 'destructive',
+        });
+      }
     },
     onError: (error: any) => {
       toast({
@@ -1110,15 +1135,6 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
   });
 
   const handleCreate = () => {
-    if (!username.trim()) {
-      toast({
-        title: 'Validation error',
-        description: 'Username is required.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
     if (!email.trim()) {
       toast({
         title: 'Validation error',
@@ -1128,32 +1144,75 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
       return;
     }
 
-    if (!password.trim()) {
+    if (!firstName.trim()) {
       toast({
         title: 'Validation error',
-        description: 'Password is required.',
+        description: 'First name is required.',
         variant: 'destructive',
       });
       return;
     }
 
-    if (password.length < 8) {
+    if (!lastName.trim()) {
       toast({
         title: 'Validation error',
-        description: 'Password must be at least 8 characters long.',
+        description: 'Last name is required.',
         variant: 'destructive',
       });
       return;
     }
 
     createMutation.mutate({
-      username: username.trim(),
       email: email.trim(),
-      password,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       role,
-      jobTitle: jobTitle.trim() || null,
+      jobTitle: jobTitle.trim() || undefined,
     });
   };
+
+  if (showSetupLink) {
+    return (
+      <Dialog open onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Share User Login Credentials</DialogTitle>
+            <DialogDescription>
+              The credentials email failed to send. Please copy the login details below and share them with the new user manually.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-4 bg-muted rounded-lg">
+              <p className="text-sm font-medium mb-2">Login Credentials:</p>
+              <div className="flex items-center gap-2">
+                <textarea
+                  readOnly
+                  value={setupLink}
+                  className="w-full p-3 font-mono text-sm bg-white border rounded resize-none"
+                  rows={8}
+                />
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard.writeText(setupLink);
+                    toast({
+                      title: 'Copied',
+                      description: 'Login credentials copied to clipboard',
+                    });
+                  }}
+                >
+                  Copy
+                </Button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={onClose}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -1164,22 +1223,11 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
             Add New User
           </DialogTitle>
           <DialogDescription>
-            Create a new user account for this organization
+            The user will receive an email invitation to join this organization.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="username">Username *</Label>
-            <Input
-              id="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g., john.doe"
-              data-testid="input-username"
-            />
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="email">Email *</Label>
             <Input
@@ -1187,20 +1235,43 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g., john.doe@example.com"
+              placeholder="user@example.com"
               data-testid="input-email"
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">First Name *</Label>
+              <Input
+                id="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="John"
+                data-testid="input-first-name"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Last Name *</Label>
+              <Input
+                id="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Doe"
+                data-testid="input-last-name"
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
-            <Label htmlFor="password">Password *</Label>
+            <Label htmlFor="jobTitle">Job Title</Label>
             <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Min 8 characters"
-              data-testid="input-password"
+              id="jobTitle"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              placeholder="Operations Manager"
+              data-testid="input-job-title"
             />
           </div>
 
@@ -1211,22 +1282,11 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="administrator">Administrator</SelectItem>
                 <SelectItem value="user">User</SelectItem>
+                <SelectItem value="administrator">Administrator</SelectItem>
                 <SelectItem value="viewer">Viewer</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="jobTitle">Job Title</Label>
-            <Input
-              id="jobTitle"
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
-              placeholder="e.g., Software Engineer"
-              data-testid="input-job-title"
-            />
           </div>
         </div>
 
@@ -1244,7 +1304,7 @@ function AddUserModal({ organizationId, onClose }: { organizationId: number; onC
             disabled={createMutation.isPending}
             data-testid="button-create"
           >
-            {createMutation.isPending ? 'Creating...' : 'Create User'}
+            {createMutation.isPending ? 'Adding...' : 'Add User'}
           </Button>
         </DialogFooter>
       </DialogContent>

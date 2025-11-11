@@ -4321,54 +4321,106 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(404).json({ message: "Organization not found" });
       }
       
-      // Validate required fields
-      const { username, email, password, role, jobTitle } = req.body;
+      // Validate request body (same as POST /api/users)
+      const userData = z.object({
+        email: z.string().email(),
+        firstName: z.string().min(2),
+        lastName: z.string().min(2),
+        role: z.enum(["administrator", "user", "viewer"]),
+        jobTitle: z.string().optional()
+      }).parse(req.body);
       
-      if (!username || !email || !password) {
-        return res.status(400).json({ message: "Username, email, and password are required" });
+      // Check if user already exists and handle multi-org scenario
+      const existingUsers = await storage.getUsersByEmail(userData.email);
+      let newUser;
+      let username;
+      let temporaryPassword = null;
+      
+      if (existingUsers.length > 0) {
+        // User exists - check if already in target organization
+        const existingUser = existingUsers[0];
+        const existingAssociation = await db
+          .select()
+          .from(userOrganizations)
+          .where(
+            and(
+              eq(userOrganizations.userId, existingUser.id),
+              eq(userOrganizations.companyId, companyId)
+            )
+          )
+          .limit(1);
+        
+        if (existingAssociation.length > 0) {
+          return res.status(409).json({ message: "User is already a member of this organization" });
+        }
+        
+        // Add existing user to target organization
+        await db.insert(userOrganizations).values({
+          userId: existingUser.id,
+          companyId: companyId,
+          role: userData.role
+        });
+        
+        // Update lastOrgId to target organization
+        await storage.updateUser(existingUser.id, { lastOrgId: companyId });
+        
+        newUser = existingUser;
+        username = existingUser.username;
+        
+      } else {
+        // New user - generate username and password
+        const baseUsername = `${userData.firstName.toLowerCase()}.${userData.lastName.toLowerCase()}`;
+        username = `${baseUsername}1`;
+        let counter = 1;
+        
+        // Check if username exists and increment until we find a unique one
+        while (true) {
+          const existingUser = await storage.getUserByUsername(username);
+          if (!existingUser) {
+            break;
+          }
+          counter++;
+          username = `${baseUsername}${counter}`;
+        }
+        
+        temporaryPassword = generateSecurePassword(12);
+        const hashedPassword = await hashPassword(temporaryPassword);
+        
+        // Create new user and organization association in transaction
+        newUser = await db.transaction(async (tx) => {
+          // Create the user record
+          const [createdUser] = await tx.insert(users).values({
+            username,
+            password: hashedPassword,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            email: userData.email,
+            role: "user", // Default role, actual role is set in organization association
+            companyId: null, // No longer using single company association
+            jobTitle: userData.jobTitle || null,
+            resetToken: null,
+            resetTokenExpiry: null,
+            failedLoginAttempts: 0,
+            lastLogin: null,
+            lastActive: null,
+            isLocked: false,
+            createdAt: new Date(),
+            lastOrgId: companyId
+          }).returning();
+
+          // Create user-organization association with specified role
+          await tx.insert(userOrganizations).values({
+            userId: createdUser.id,
+            companyId: companyId,
+            role: userData.role
+          });
+
+          return createdUser;
+        });
       }
       
-      // Check if username already exists
-      const existingUsername = await storage.getUserByUsername(username);
-      if (existingUsername) {
-        return res.status(400).json({ message: "Username already exists" });
-      }
-      
-      // Check if email already exists
-      const existingEmails = await storage.getUsersByEmail(email);
-      if (existingEmails.length > 0) {
-        return res.status(400).json({ message: "Email already exists" });
-      }
-      
-      // Hash password
-      const hashedPassword = await hashPassword(password);
-      
-      // Create user
-      const newUser = await storage.createUser({
-        username,
-        email,
-        password: hashedPassword,
-        role: role || "user",
-        companyId: companyId,
-        jobTitle: jobTitle || null,
-        firstName: "",
-        lastName: "",
-        isLocked: false,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        lastPasswordReset: new Date(),
-        emailNotificationFrequency: "daily",
-        systemNotificationsEnabled: true,
-        educationalEmailsEnabled: true,
-        marketingEmailsEnabled: false,
-      });
-      
-      // Add user to organization via userOrganizations table
-      await db.insert(userOrganizations).values({
-        userId: newUser.id,
-        companyId: companyId,
-        role: role || "user",
-      });
+      // Don't return the password in the response
+      const { password, ...userWithoutPassword } = newUser;
       
       // Log activity
       await storage.createActivity({
@@ -4376,11 +4428,59 @@ IMPORTANT: Format the output as HTML with proper formatting:
         action: "created",
         entityType: "user",
         entityId: newUser.id,
-        details: `Admin created new user ${username} for organization ${company.name}`,
+        details: `Admin created user ${newUser.firstName} ${newUser.lastName} with role ${userData.role} for organization ${company.name}`,
       });
       
-      res.status(201).json(newUser);
+      let emailSent = false;
+      
+      // Send invitation email
+      if (process.env.SENDGRID_API_KEY) {
+        // Send credentials email via SendGrid
+        emailSent = await sendUserCredentialsEmail(
+          userData.email,
+          userData.firstName,
+          `${req.user.firstName} ${req.user.lastName}`,
+          company.name || "your organization",
+          userData.role,
+          username,
+          temporaryPassword
+        );
+        
+        if (emailSent) {
+          // Log email sent activity
+          await storage.createActivity({
+            userId: req.user.id,
+            action: "sent credentials",
+            entityType: "user",
+            entityId: newUser.id,
+            details: `Sent user credentials email to ${userData.email}`,
+          });
+          
+          console.log(`Admin sent credentials email to ${userData.email}`);
+        } else {
+          console.error(`Failed to send credentials email to ${userData.email}`);
+        }
+      } else {
+        console.warn("SENDGRID_API_KEY not set, skipping credentials email");
+      }
+      
+      // Use the production login link
+      const loginLink = 'https://app.buybill.co/auth';
+      
+      res.status(201).json({
+        ...userWithoutPassword,
+        invitationSent: emailSent,
+        loginLink: loginLink,
+        username: username,
+        temporaryPassword: emailSent ? null : temporaryPassword, // Only show password if email failed
+        message: emailSent 
+          ? "User created and credentials email sent successfully" 
+          : "User created. Email failed - please share the login credentials manually"
+      });
     } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation failed", errors: error.errors });
+      }
       console.error("Error creating user:", error);
       res.status(500).json({ message: "Failed to create user" });
     }
