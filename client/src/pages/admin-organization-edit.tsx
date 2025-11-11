@@ -11,6 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
   Form,
   FormControl,
@@ -26,7 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Building2, Save, Trash2, Plus } from "lucide-react";
+import { ArrowLeft, Building2, Save, Trash2, Plus, Edit, Unlock, ShieldAlert, Users } from "lucide-react";
 import { Company } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -67,6 +77,7 @@ export default function AdminOrganizationEdit() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [directors, setDirectors] = useState<Director[]>([]);
+  const [editingUser, setEditingUser] = useState<any>(null);
 
   // Redirect if not admin
   if (!user || (user.id !== 1 && user.role !== 'administrator')) {
@@ -83,6 +94,36 @@ export default function AdminOrganizationEdit() {
     queryKey: [`/api/companies/${id}`],
     enabled: !!id,
   });
+
+  // Fetch users for this organization
+  interface EnrichedUser {
+    id: number;
+    username: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    jobTitle: string | null;
+    role: string;
+    companyId: number | null;
+    companyName: string;
+    membershipCount: number;
+    lastActive: string | null;
+    isLocked: boolean;
+    failedLoginAttempts: number;
+    lockedUntil: string | null;
+    createdAt: string;
+  }
+
+  const {
+    data: allUsers,
+    isLoading: usersLoading,
+  } = useQuery<EnrichedUser[]>({
+    queryKey: ['/api/admin/users'],
+    staleTime: 30 * 1000,
+  });
+
+  // Filter users for this organization
+  const organizationUsers = allUsers?.filter(u => u.companyId === parseInt(id || '0')) || [];
 
   // Initialize form
   const form = useForm<OrganizationFormValues>({
@@ -251,8 +292,21 @@ export default function AdminOrganizationEdit() {
         </div>
       </div>
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <Tabs defaultValue="details" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="details" data-testid="tab-details">
+            <Building2 className="h-4 w-4 mr-2" />
+            Organization Details
+          </TabsTrigger>
+          <TabsTrigger value="users" data-testid="tab-users">
+            <Users className="h-4 w-4 mr-2" />
+            User Management
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="details">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           {/* Basic Information */}
           <Card>
             <CardHeader>
@@ -642,8 +696,309 @@ export default function AdminOrganizationEdit() {
               )}
             </Button>
           </div>
-        </form>
-      </Form>
+            </form>
+          </Form>
+        </TabsContent>
+
+        <TabsContent value="users">
+          <Card>
+            <CardHeader>
+              <CardTitle>User Management</CardTitle>
+              <CardDescription>
+                Manage users and their permissions in {organization.name}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {usersLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              ) : organizationUsers.length === 0 ? (
+                <div className="text-center py-12">
+                  <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground">
+                    No users found in this organization
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-3 font-semibold">Name</th>
+                        <th className="text-left p-3 font-semibold">Email</th>
+                        <th className="text-left p-3 font-semibold">Job Title</th>
+                        <th className="text-left p-3 font-semibold">Role</th>
+                        <th className="text-left p-3 font-semibold">Status</th>
+                        <th className="text-left p-3 font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {organizationUsers.map((user) => (
+                        <tr key={user.id} className="border-b hover:bg-muted/50">
+                          <td className="p-3">
+                            <div className="flex items-center gap-3">
+                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                <span className="text-sm font-medium text-primary">
+                                  {user.firstName?.[0]}{user.lastName?.[0]}
+                                </span>
+                              </div>
+                              <div>
+                                <div className="font-medium">{user.firstName} {user.lastName}</div>
+                                <div className="text-sm text-muted-foreground">@{user.username}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-3 text-sm">{user.email}</td>
+                          <td className="p-3 text-sm">{user.jobTitle || '-'}</td>
+                          <td className="p-3">
+                            <span
+                              className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                                user.role === 'administrator'
+                                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100'
+                                  : user.role === 'user'
+                                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100'
+                                  : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-100'
+                              }`}
+                            >
+                              {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                            </span>
+                          </td>
+                          <td className="p-3">
+                            {user.isLocked ? (
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100">
+                                🔒 Locked
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+                                ✓ Active
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setEditingUser(user)}
+                              data-testid={`button-edit-user-${user.id}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="text-sm text-muted-foreground mt-4">
+                    Showing {organizationUsers.length} user{organizationUsers.length !== 1 ? 's' : ''}
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {editingUser && (
+        <UserEditModal
+          user={editingUser}
+          organizationId={parseInt(id || '0')}
+          onClose={() => setEditingUser(null)}
+        />
+      )}
     </div>
+  );
+}
+
+// User Edit Modal Component
+function UserEditModal({ user, organizationId, onClose }: { user: any; organizationId: number; onClose: () => void }) {
+  const { toast } = useToast();
+  const [role, setRole] = useState(user.role);
+  const [jobTitle, setJobTitle] = useState(user.jobTitle || "");
+  const [firstName, setFirstName] = useState(user.firstName);
+  const [lastName, setLastName] = useState(user.lastName);
+
+  const updateMutation = useMutation({
+    mutationFn: async (updateData: any) => {
+      return await apiRequest(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(updateData),
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({
+        title: 'User updated',
+        description: 'User details have been updated successfully.',
+      });
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Update failed',
+        description: error.message || 'Failed to update user.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ unlock: true }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({
+        title: 'Account unlocked',
+        description: 'User account has been unlocked successfully.',
+      });
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Unlock failed',
+        description: error.message || 'Failed to unlock user account.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleSave = () => {
+    const updateData: any = {
+      role,
+      jobTitle: jobTitle || null,
+      firstName,
+      lastName,
+      companyId: organizationId,
+    };
+
+    updateMutation.mutate(updateData);
+  };
+
+  const handleUnlock = () => {
+    unlockMutation.mutate();
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Edit User: @{user.username}</DialogTitle>
+          <DialogDescription>
+            Update user details and role assignments
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">First Name</Label>
+              <Input
+                id="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                data-testid="input-first-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Last Name</Label>
+              <Input
+                id="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                data-testid="input-last-name"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="role">Role</Label>
+            <Select value={role} onValueChange={setRole}>
+              <SelectTrigger id="role" data-testid="select-role">
+                <SelectValue placeholder="Select a role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="administrator">Administrator</SelectItem>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="viewer">Viewer</SelectItem>
+              </SelectContent>
+            </Select>
+            {role === 'administrator' && user.role !== 'administrator' && (
+              <div className="flex items-start gap-2 p-3 bg-yellow-50 dark:bg-yellow-950 rounded-md border border-yellow-200 dark:border-yellow-800">
+                <ShieldAlert className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+                <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                  This will grant full administrator privileges to this user within this organization.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="jobTitle">Job Title</Label>
+            <Input
+              id="jobTitle"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              placeholder="e.g., Software Engineer"
+              data-testid="input-job-title"
+            />
+          </div>
+
+          {user.isLocked && (
+            <div className="space-y-2">
+              <div className="flex items-start gap-2 p-3 bg-red-50 dark:bg-red-950 rounded-md border border-red-200 dark:border-red-800">
+                <ShieldAlert className="h-4 w-4 text-red-600 dark:text-red-400 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-red-800 dark:text-red-200">
+                    Account is locked
+                  </p>
+                  <p className="text-xs text-red-600 dark:text-red-300 mt-1">
+                    Failed login attempts: {user.failedLoginAttempts}
+                    {user.lockedUntil && (
+                      <> • Locked until: {new Date(user.lockedUntil).toLocaleString()}</>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={handleUnlock}
+                disabled={unlockMutation.isPending}
+                className="w-full"
+                data-testid="button-unlock"
+              >
+                <Unlock className="h-4 w-4 mr-2" />
+                {unlockMutation.isPending ? 'Unlocking...' : 'Unlock Account'}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={updateMutation.isPending}
+            data-testid="button-cancel"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={updateMutation.isPending}
+            data-testid="button-save"
+          >
+            {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
