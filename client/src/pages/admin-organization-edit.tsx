@@ -20,6 +20,16 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import {
   Form,
@@ -78,6 +88,30 @@ export default function AdminOrganizationEdit() {
   const { toast } = useToast();
   const [directors, setDirectors] = useState<Director[]>([]);
   const [editingUser, setEditingUser] = useState<any>(null);
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<any>(null);
+
+  // Delete user mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      return await apiRequest('DELETE', `/api/admin/users/${userId}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({
+        title: 'User deleted',
+        description: 'User has been deleted successfully.',
+      });
+      setUserToDelete(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Delete failed',
+        description: error.message || 'Failed to delete user.',
+        variant: 'destructive',
+      });
+    },
+  });
 
   // Redirect if not admin
   if (!user || (user.id !== 1 && user.role !== 'administrator')) {
@@ -703,10 +737,21 @@ export default function AdminOrganizationEdit() {
         <TabsContent value="users">
           <Card>
             <CardHeader>
-              <CardTitle>User Management</CardTitle>
-              <CardDescription>
-                Manage users and their permissions in {organization.name}
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>User Management</CardTitle>
+                  <CardDescription>
+                    Manage users and their permissions in {organization.name}
+                  </CardDescription>
+                </div>
+                <Button
+                  onClick={() => setShowAddUserModal(true)}
+                  data-testid="button-add-user"
+                >
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Add New User
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {usersLoading ? (
@@ -778,14 +823,25 @@ export default function AdminOrganizationEdit() {
                             )}
                           </td>
                           <td className="p-3">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setEditingUser(user)}
-                              data-testid={`button-edit-user-${user.id}`}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setEditingUser(user)}
+                                data-testid={`button-edit-user-${user.id}`}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setUserToDelete(user)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                data-testid={`button-delete-user-${user.id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -808,6 +864,34 @@ export default function AdminOrganizationEdit() {
           onClose={() => setEditingUser(null)}
         />
       )}
+
+      {showAddUserModal && (
+        <AddUserModal
+          organizationId={parseInt(id || '0')}
+          onClose={() => setShowAddUserModal(false)}
+        />
+      )}
+
+      <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete User</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete user <strong>{userToDelete?.username}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => userToDelete && deleteMutation.mutate(userToDelete.id)}
+              className="bg-red-600 hover:bg-red-700"
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
