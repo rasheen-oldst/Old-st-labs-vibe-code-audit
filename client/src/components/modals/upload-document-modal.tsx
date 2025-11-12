@@ -9,9 +9,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { X, Loader2, UploadCloud } from "lucide-react";
 
 // Define file upload schema
@@ -19,6 +20,7 @@ const uploadDocumentSchema = insertDocumentSchema.omit({
   uploadedBy: true,
   companyId: true,
   vendorId: true,
+  publicAccessToken: true,
 }).extend({
   file: z.instanceof(File).optional(),
 });
@@ -44,6 +46,7 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
       status: "active",
       expirationDate: undefined,
       filePath: "",
+      isPublic: false,
     },
   });
 
@@ -237,6 +240,30 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
                     />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="isPublic"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="checkbox-make-public"
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>
+                      Make document public
+                    </FormLabel>
+                    <FormDescription>
+                      Public documents can be viewed by anyone with the link. Private documents are only accessible to your organization members.
+                    </FormDescription>
+                  </div>
                 </FormItem>
               )}
             />

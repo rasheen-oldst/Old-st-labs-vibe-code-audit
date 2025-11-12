@@ -171,6 +171,8 @@ export const documents = pgTable("documents", {
   uploadedBy: integer("uploaded_by").references(() => users.id),
   companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
   vendorId: integer("vendor_id").references(() => vendors.id, { onDelete: "cascade" }),
+  isPublic: boolean("is_public").notNull().default(false),
+  publicAccessToken: text("public_access_token"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow()
 });
 
@@ -183,6 +185,8 @@ export const insertDocumentSchema = createInsertSchema(documents).pick({
   uploadedBy: true,
   companyId: true,
   vendorId: true,
+  isPublic: true,
+  publicAccessToken: true,
 });
 
 // Vendor model
