@@ -8,7 +8,17 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
 // Serve static files from uploads directory
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+// Serve static files from uploads directory with documents blocked
+app.use('/uploads', (req, res, next) => {
+  // Block direct access to general documents - they must go through API endpoints
+  if (req.path.startsWith('/documents/')) {
+    return res.status(403).json({ 
+      message: "Direct access to documents is not allowed. Please use the appropriate API endpoint." 
+    });
+  }
+  // Allow access to other upload directories
+  next();
+}, express.static(path.join(process.cwd(), 'uploads')));
 
 app.use((req, res, next) => {
   const start = Date.now();

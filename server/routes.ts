@@ -6,6 +6,11 @@ import { setupAuth, hashPassword, generateSecurePassword } from "./auth";
 import { z } from "zod";
 import { randomBytes } from "crypto";
 import { sendInvitationEmail, sendUserCredentialsEmail } from "./email";
+
+// Generate secure public access token
+function generatePublicAccessToken(): string {
+  return randomBytes(32).toString('hex');
+}
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -52,7 +57,8 @@ import {
   UserOrganization,
   users,
   userOrganizations,
-  companies
+  companies,
+  documents
 } from "@shared/schema";
 
 /**
@@ -569,6 +575,74 @@ IMPORTANT: Format the output as HTML with proper formatting:
   
   // Secure file access endpoint - removed unsecured static file serving
   // Files are now served through /api/documents/view/:id with proper authentication
+  
+  // Public document view route - token-based access (no authentication required)
+  app.get("/api/public-documents/:token", async (req, res) => {
+    try {
+      const token = req.params.token;
+      
+      // Find document by public access token - use database directly for better performance
+      const [document] = await db.select().from(documents).where(eq(documents.publicAccessToken, token));
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Verify document is actually public
+      if (!document.isPublic || !document.publicAccessToken) {
+        return res.status(403).json({ message: "This document is not publicly accessible" });
+      }
+      
+      // Use the file path from the database
+      const filePath = document.filePath;
+      
+      if (!filePath) {
+        return res.status(400).json({ message: "Document has no file path" });
+      }
+      
+      // Security check - ensure path doesn't contain traversal attempts
+      const normalizedPath = path.normalize(filePath);
+      if (normalizedPath.includes('..')) {
+        console.error("Security violation attempt - directory traversal detected");
+        return res.status(403).json({ message: "Invalid file path" });
+      }
+      
+      // Construct full file path
+      const fullPath = path.join(process.cwd(), normalizedPath);
+      
+      // Check if file exists
+      if (!fs.existsSync(fullPath)) {
+        console.error(`Public document file not found: ${fullPath}`);
+        return res.status(404).json({ message: "Document file not found" });
+      }
+      
+      // Get file stats and determine content type
+      const stats = fs.statSync(fullPath);
+      const ext = path.extname(fullPath).toLowerCase();
+      
+      let contentType = 'application/octet-stream';
+      if (ext === '.pdf') contentType = 'application/pdf';
+      else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
+      else if (ext === '.png') contentType = 'image/png';
+      else if (ext === '.txt') contentType = 'text/plain';
+      else if (ext === '.docx') contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      
+      // Set response headers
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', stats.size);
+      res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
+      
+      // Log public access for audit (optional but recommended)
+      console.log(`Public document accessed: ${document.name} (ID: ${document.id}) via token`);
+      
+      // Stream the file
+      const fileStream = fs.createReadStream(fullPath);
+      fileStream.pipe(res);
+    } catch (error) {
+      console.error("Error viewing public document:", error);
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
   
   // Secure document view route - ID-based access with organization validation
   app.get("/api/documents/:id/view", isOrgUser, async (req, res) => {
@@ -1297,6 +1371,11 @@ IMPORTANT: Format the output as HTML with proper formatting:
         processedBody.expirationDate = new Date(req.body.expirationDate);
       }
       
+      // Generate public access token if document is public
+      if (processedBody.isPublic) {
+        processedBody.publicAccessToken = generatePublicAccessToken();
+      }
+      
       const documentData = insertDocumentSchema.parse({
         ...processedBody,
         uploadedBy: req.user.id,
@@ -1323,6 +1402,56 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
   
+  // Toggle document public status
+  app.patch("/api/documents/:id/toggle-public", isUser, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const currentOrgId = getCurrentOrgId(req);
+      
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+      
+      const document = await storage.getDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Verify document belongs to current organization
+      if (document.companyId !== currentOrgId) {
+        return res.status(403).json({ message: "Forbidden: You don't have access to this document" });
+      }
+      
+      // Toggle public status
+      const newIsPublic = !document.isPublic;
+      const updates: Partial<typeof document> = {
+        isPublic: newIsPublic,
+        publicAccessToken: newIsPublic ? generatePublicAccessToken() : null
+      };
+      
+      const updatedDocument = await storage.updateDocument(documentId, updates);
+      
+      if (!updatedDocument) {
+        return res.status(500).json({ message: "Failed to update document" });
+      }
+      
+      // Log activity
+      await storage.createActivity({
+        userId: req.user.id,
+        action: newIsPublic ? "made_public" : "made_private",
+        details: `${newIsPublic ? 'Made public' : 'Made private'}: ${document.name}`,
+        entityType: "document",
+        entityId: document.id
+      });
+      
+      res.json(updatedDocument);
+    } catch (error) {
+      console.error("Error toggling document public status:", error);
+      res.status(500).json({ message: "Failed to toggle public status" });
+    }
+  });
+  
   app.put("/api/documents/:id", isUser, async (req, res) => {
     try {
       const documentId = parseInt(req.params.id);
@@ -1337,8 +1466,19 @@ IMPORTANT: Format the output as HTML with proper formatting:
         return res.status(403).json({ message: "Forbidden: You don't have access to update this document" });
       }
       
-      // Convert expirationDate string to Date object before parsing
+      // Handle isPublic changes - generate or revoke token
       let processedBody = { ...req.body };
+      if ('isPublic' in processedBody) {
+        if (processedBody.isPublic && !document.isPublic) {
+          // Changing from private to public - generate new token
+          processedBody.publicAccessToken = generatePublicAccessToken();
+        } else if (!processedBody.isPublic && document.isPublic) {
+          // Changing from public to private - revoke token
+          processedBody.publicAccessToken = null;
+        }
+      }
+      
+      // Convert expirationDate string to Date object before parsing
       if (req.body.expirationDate) {
         const expirationDate = safelyConvertToDate(req.body.expirationDate, "expirationDate", res);
         if (expirationDate === null && req.body.expirationDate) {
