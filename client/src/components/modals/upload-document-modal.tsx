@@ -89,6 +89,33 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
     }
   };
 
+  // Handle drag and drop
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    const files = event.dataTransfer.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      // Check if file type is acceptable
+      const acceptedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/jpg', 'image/png'];
+      if (acceptedTypes.includes(file.type)) {
+        setSelectedFile(file);
+      } else {
+        toast({
+          title: "Invalid file type",
+          description: "Please upload a PDF, DOC, DOCX, JPG, or PNG file",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   // Trigger file input click
   const triggerFileInput = () => {
     document.getElementById("file-upload")?.click();
@@ -183,8 +210,12 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
                   <FormControl>
                     <Input
                       type="date"
-                      {...field}
                       value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
+                      onChange={(e) => {
+                        // Convert the string value from the date input to a Date object
+                        const dateValue = e.target.value ? new Date(e.target.value) : undefined;
+                        field.onChange(dateValue);
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -192,7 +223,12 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
               )}
             />
             
-            <div className="border-2 border-dashed border-neutral-300 rounded-md p-6 flex flex-col items-center justify-center bg-neutral-50 cursor-pointer" onClick={triggerFileInput}>
+            <div 
+              className="border-2 border-dashed border-neutral-300 rounded-md p-6 flex flex-col items-center justify-center bg-neutral-50 cursor-pointer" 
+              onClick={triggerFileInput}
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+            >
               <input
                 type="file"
                 id="file-upload"
