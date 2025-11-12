@@ -75,7 +75,10 @@ export default function Documents() {
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [documentToDelete, setDocumentToDelete] = useState<number | null>(null);
-  const [currentTab, setCurrentTab] = useState<string>("business");
+  const [currentTab, setCurrentTab] = useState<string>(() => {
+    // Load last selected tab from localStorage, default to "business" for new users
+    return localStorage.getItem('documents-tab') || "business";
+  });
   const [businessDocFilter, setBusinessDocFilter] = useState<string>("all");
   const [businessStatusFilter, setBusinessStatusFilter] = useState<string>("all");
   const [documentToPublish, setDocumentToPublish] = useState<number | null>(null);
@@ -130,8 +133,9 @@ export default function Documents() {
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/documents/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/documents"] });
       toast({
         title: "Document deleted",
         description: "The document has been successfully deleted.",
@@ -152,8 +156,9 @@ export default function Documents() {
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/business-documents/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
       toast({
         title: "Document deleted",
         description: "The business document has been successfully deleted.",
@@ -179,8 +184,9 @@ export default function Documents() {
       }
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
       toast({
         title: "Document published",
         description: "The document has been published successfully.",
@@ -205,8 +211,9 @@ export default function Documents() {
     mutationFn: async (id: number) => {
       await apiRequest("POST", `/api/business-documents/${id}/archive`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/business-documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/business-documents"] });
       toast({
         title: "Document archived",
         description: "The document has been archived successfully.",
@@ -364,7 +371,10 @@ export default function Documents() {
         </p>
       </div>
       
-      <Tabs defaultValue="business" onValueChange={(val) => setCurrentTab(val)}>
+      <Tabs value={currentTab} onValueChange={(val) => {
+        setCurrentTab(val);
+        localStorage.setItem('documents-tab', val);
+      }}>
         <TabsList className="mb-6">
           <TabsTrigger value="regular">General Documents</TabsTrigger>
           <TabsTrigger value="business">Business Documents</TabsTrigger>
