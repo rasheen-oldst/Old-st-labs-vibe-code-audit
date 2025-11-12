@@ -50,15 +50,33 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
   // Define mutation for uploading document
   const uploadDocument = useMutation({
     mutationFn: async (data: UploadDocumentFormValues) => {
-      // In a real app, we would upload the file to a storage service first
-      // and then save the document with the file path
-      // For this MVP, we'll just simulate the file path
-      const formData = {
+      if (!selectedFile) {
+        throw new Error("No file selected");
+      }
+      
+      // First, upload the file
+      const fileFormData = new FormData();
+      fileFormData.append('file', selectedFile);
+      
+      const uploadRes = await fetch('/api/documents/upload', {
+        method: 'POST',
+        body: fileFormData,
+        credentials: 'include',
+      });
+      
+      if (!uploadRes.ok) {
+        throw new Error('Failed to upload file');
+      }
+      
+      const { filePath } = await uploadRes.json();
+      
+      // Then create the document record
+      const documentData = {
         ...data,
-        filePath: selectedFile ? `/uploads/${selectedFile.name}` : "/uploads/placeholder.pdf",
+        filePath,
       };
       
-      const res = await apiRequest("POST", "/api/documents", formData);
+      const res = await apiRequest("POST", "/api/documents", documentData);
       return await res.json();
     },
     onSuccess: async () => {

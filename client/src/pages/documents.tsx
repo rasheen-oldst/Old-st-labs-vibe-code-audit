@@ -477,7 +477,7 @@ export default function Documents() {
                                 title="View"
                                 onClick={() => {
                                   if (doc.filePath) {
-                                    window.open(`/${doc.filePath}`, '_blank');
+                                    window.open(doc.filePath, '_blank');
                                   }
                                 }}
                               >

@@ -116,6 +116,8 @@ const storage_config = multer.diskStorage({
       baseDestination += 'insurances/';
     } else if (req.path.includes('contracts')) {
       baseDestination += 'contracts/';
+    } else if (req.path.includes('documents')) {
+      baseDestination += 'documents/';
     } else if (req.path.includes('company-images')) {
       baseDestination += 'company-images/';
       
@@ -1263,6 +1265,22 @@ IMPORTANT: Format the output as HTML with proper formatting:
       res.json(document);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+  
+  // File upload endpoint for documents
+  app.post("/api/documents/upload", isOrgUser, uploadMiddleware.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+      
+      // Return the file path relative to the uploads directory
+      const filePath = `/uploads/documents/${req.file.filename}`;
+      res.json({ filePath });
+    } catch (error) {
+      console.error("Error uploading document file:", error);
+      res.status(500).json({ message: "Failed to upload file" });
     }
   });
   
