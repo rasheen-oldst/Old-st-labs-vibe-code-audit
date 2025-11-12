@@ -48,7 +48,11 @@ import {
   FileEdit,
   FileClock,
   Archive,
-  Play
+  Play,
+  Globe,
+  Lock,
+  Copy,
+  Check
 } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -83,6 +87,7 @@ export default function Documents() {
   const [businessStatusFilter, setBusinessStatusFilter] = useState<string>("all");
   const [documentToPublish, setDocumentToPublish] = useState<number | null>(null);
   const [documentToArchive, setDocumentToArchive] = useState<number | null>(null);
+  const [copiedDocId, setCopiedDocId] = useState<number | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [documentToEdit, setDocumentToEdit] = useState<BusinessDocument | null>(null);
   const [isEditDocumentModalOpen, setIsEditDocumentModalOpen] = useState(false);
@@ -246,6 +251,45 @@ export default function Documents() {
   // Handle business document archiving
   const handleArchiveDocument = (id: number) => {
     archiveBusinessDocument.mutate(id);
+  };
+  
+  // Toggle document public status
+  const toggleDocumentPublic = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("PATCH", `/api/documents/${id}/toggle-public`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/documents"] });
+      toast({
+        title: "Document visibility updated",
+        description: "The document's public access has been toggled successfully.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to toggle visibility",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+  
+  // Copy public link to clipboard
+  const handleCopyPublicLink = (doc: Document) => {
+    if (!doc.publicAccessToken) return;
+    
+    const publicUrl = `${window.location.origin}/api/public-documents/${doc.publicAccessToken}`;
+    navigator.clipboard.writeText(publicUrl);
+    setCopiedDocId(doc.id);
+    
+    toast({
+      title: "Link copied",
+      description: "Public link copied to clipboard",
+    });
+    
+    // Reset copied state after 2 seconds
+    setTimeout(() => setCopiedDocId(null), 2000);
   };
   
   // Filter and search regular documents
@@ -474,7 +518,20 @@ export default function Documents() {
                             {formatType(doc.type)}
                           </TableCell>
                           <TableCell>
-                            {formatStatus(doc.status)}
+                            <div className="flex items-center gap-2">
+                              {formatStatus(doc.status)}
+                              {doc.isPublic ? (
+                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                  <Globe className="h-3 w-3 mr-1" />
+                                  Public
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
+                                  <Lock className="h-3 w-3 mr-1" />
+                                  Private
+                                </Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-neutral-600">
                             {doc.expirationDate ? format(new Date(doc.expirationDate), 'MMM dd, yyyy') : 'N/A'}
@@ -512,6 +569,40 @@ export default function Documents() {
                                     >
                                       Edit details
                                     </DropdownMenuItem>
+                                    <DropdownMenuItem 
+                                      onSelect={() => toggleDocumentPublic.mutate(doc.id)}
+                                      data-testid={`button-toggle-public-${doc.id}`}
+                                    >
+                                      {doc.isPublic ? (
+                                        <>
+                                          <Lock className="mr-2 h-4 w-4" />
+                                          Make Private
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Globe className="mr-2 h-4 w-4" />
+                                          Make Public
+                                        </>
+                                      )}
+                                    </DropdownMenuItem>
+                                    {doc.isPublic && doc.publicAccessToken && (
+                                      <DropdownMenuItem 
+                                        onSelect={() => handleCopyPublicLink(doc)}
+                                        data-testid={`button-copy-link-${doc.id}`}
+                                      >
+                                        {copiedDocId === doc.id ? (
+                                          <>
+                                            <Check className="mr-2 h-4 w-4 text-green-600" />
+                                            Copied!
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy className="mr-2 h-4 w-4" />
+                                            Copy Public Link
+                                          </>
+                                        )}
+                                      </DropdownMenuItem>
+                                    )}
                                     <AlertDialog open={documentToDelete === doc.id} onOpenChange={(open) => {
                                       if (!open) setDocumentToDelete(null);
                                     }}>
