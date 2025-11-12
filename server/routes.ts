@@ -1272,8 +1272,15 @@ IMPORTANT: Format the output as HTML with proper formatting:
       if (!currentOrgId) {
         return res.status(400).json({ message: "No organization selected" });
       }
+      
+      // Convert expirationDate string to Date object if present
+      let processedBody = { ...req.body };
+      if (typeof req.body.expirationDate === 'string' && req.body.expirationDate) {
+        processedBody.expirationDate = new Date(req.body.expirationDate);
+      }
+      
       const documentData = insertDocumentSchema.parse({
-        ...req.body,
+        ...processedBody,
         uploadedBy: req.user.id,
         companyId: currentOrgId
       });
