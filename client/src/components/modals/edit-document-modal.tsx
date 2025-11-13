@@ -8,11 +8,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Document } from "@shared/schema";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import { CalendarIcon, Loader2, X } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ const editDocumentSchema = z.object({
   type: z.enum(["insurance", "certification", "contract", "license", "other"]),
   status: z.enum(["active", "expired", "expiring_soon", "for_review"]),
   expirationDate: z.date().optional(),
+  isPublic: z.boolean().default(false),
 });
 
 type EditDocumentFormValues = z.infer<typeof editDocumentSchema>;
@@ -45,6 +47,7 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
       type: (document?.type as any) || "other",
       status: (document?.status as any) || "active",
       expirationDate: document?.expirationDate ? new Date(document.expirationDate) : undefined,
+      isPublic: document?.isPublic || false,
     },
   });
 
@@ -56,6 +59,7 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
         type: (document.type as any),
         status: (document.status as any),
         expirationDate: document.expirationDate ? new Date(document.expirationDate) : undefined,
+        isPublic: document.isPublic || false,
       });
     }
   }, [document, form]);
@@ -71,6 +75,7 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
         status: data.status,
         // Send as YYYY-MM-DD format for date handling
         expirationDate: data.expirationDate ? data.expirationDate.toISOString().split('T')[0] : undefined,
+        isPublic: data.isPublic,
       };
       
       const res = await apiRequest("PUT", `/api/documents/${document.id}`, updateData);
@@ -238,6 +243,29 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Public/Private Access Control */}
+            <FormField
+              control={form.control}
+              name="isPublic"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border border-neutral-200 p-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <FormLabel className="text-sm font-medium">Public Access</FormLabel>
+                    <FormDescription className="text-xs text-neutral-600">
+                      Allow anyone with the link to view this document
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="switch-public-access"
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />
