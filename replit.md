@@ -138,6 +138,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- November 13, 2025. Implemented friendly URL redirect system for public documents - documents can now be shared via clean URLs like /companies/A0000030/documents/policy-document instead of token-based URLs, with server-side 302 redirect to maintain security
 - November 11, 2025. Added organization-scoped user management to Central Plexus - when editing an organization, admins can now view and manage users within that specific organization, including role changes, job titles, and account unlocking
 - November 11, 2025. Added organization editor to Central Plexus - admins can now view and edit any organization's details including contact info, directors, and social media from Business Contacts section
 - October 31, 2025. Fixed director permissions check - /api/company-directors now returns directors for current organization, not user's home company (publish button now correctly disabled for non-directors)

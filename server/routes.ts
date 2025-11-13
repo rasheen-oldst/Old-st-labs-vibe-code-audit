@@ -299,6 +299,30 @@ function isOrgUser(req: Request, res: Response, next: Function) {
   });
 }
 
+// Optional organization middleware: allows requests with no org selected, enforces access when org is present
+function isOptionalOrgUser(req: Request, res: Response, next: Function) {
+  isAuthenticated(req, res, () => {
+    const currentOrgId = getCurrentOrgId(req);
+    
+    // If no org selected, allow the request to proceed
+    if (!currentOrgId) {
+      return next();
+    }
+    
+    // If org is selected, enforce org access and role checks
+    hasOrgAccess(req, res, () => {
+      const userOrgs = req.session.userOrgs || [];
+      const currentOrgRole = userOrgs.find(org => org.id === currentOrgId)?.role;
+      
+      if (currentOrgRole === 'administrator' || currentOrgRole === 'user') {
+        return next();
+      }
+      
+      return res.status(403).json({ message: "Forbidden: User access required for this organization" });
+    });
+  });
+}
+
 // Combined middleware for organization-aware authentication and admin-level access
 function isOrgAdmin(req: Request, res: Response, next: Function) {
   isAuthenticated(req, res, () => {
@@ -1391,7 +1415,7 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Document Routes
-  app.get("/api/documents", isOrgUser, async (req, res) => {
+  app.get("/api/documents", isOptionalOrgUser, async (req, res) => {
     try {
       const currentOrgId = getCurrentOrgId(req);
       
