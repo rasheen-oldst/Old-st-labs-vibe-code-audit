@@ -126,7 +126,7 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
     <div className="space-y-6">
       {/* Supplier Connection Section */}
       <div>
-        <h3 className="text-lg font-medium">Become a supplier</h3>
+        <h3 className="text-lg font-medium">Connect with us</h3>
         <p className="text-sm text-muted-foreground mt-1 mb-3">
           Submit a connection request to join us as a supplier
         </p>
@@ -134,26 +134,33 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
           disabled={isSubmittingSupplier || isSubmittingCustomer}
           className="w-full" 
           onClick={handleSupplierSubmit}
+          data-testid="button-connect-supplier"
         >
-          {isSubmittingSupplier ? "Submitting..." : "Become our supplier"}
+          {isSubmittingSupplier ? "Submitting..." : "Connect with us"}
         </Button>
       </div>
       
       {/* Divider */}
       <div className="border-t border-border"></div>
       
-      {/* Customer Connection Section */}
+      {/* Buybill Promotion Section */}
       <div>
-        <h3 className="text-lg font-medium">Become a customer</h3>
+        <h3 className="text-lg font-medium">Find out more about Buybill</h3>
         <p className="text-sm text-muted-foreground mt-1 mb-3">
-          Submit a connection request to join us as a customer
+          Power your business with Buybill
         </p>
         <Button 
-          disabled={isSubmittingSupplier || isSubmittingCustomer}
           className="w-full" 
-          onClick={handleCustomerSubmit}
+          asChild
         >
-          {isSubmittingCustomer ? "Submitting..." : "Become our customer"}
+          <a 
+            href="https://www.buybill.co" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            data-testid="button-discover-buybill"
+          >
+            Discover Buybill
+          </a>
         </Button>
       </div>
     </div>
