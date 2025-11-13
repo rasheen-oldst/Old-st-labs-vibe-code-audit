@@ -645,6 +645,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
   });
   
   // Secure document view route - ID-based access with organization validation
+  // Note: For public document sharing, use the token-based /api/public-documents/:token endpoint
+  // to prevent enumeration attacks. This endpoint is strictly for authenticated organization members.
   app.get("/api/documents/:id/view", isOrgUser, async (req, res) => {
     try {
       const documentId = parseInt(req.params.id);

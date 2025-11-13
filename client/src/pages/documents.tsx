@@ -543,7 +543,10 @@ export default function Documents() {
                                 size="icon" 
                                 title="View"
                                 onClick={() => {
-                                  window.open(`/api/documents/${doc.id}/view`, '_blank');
+                                  const url = doc.isPublic && doc.publicAccessToken
+                                    ? `/api/public-documents/${doc.publicAccessToken}`
+                                    : `/api/documents/${doc.id}/view`;
+                                  window.open(url, '_blank');
                                 }}
                                 data-testid={`button-view-${doc.id}`}
                               >
@@ -554,7 +557,10 @@ export default function Documents() {
                                 size="icon" 
                                 title="Download"
                                 onClick={() => {
-                                  window.open(`/api/documents/${doc.id}/view`, '_blank');
+                                  const url = doc.isPublic && doc.publicAccessToken
+                                    ? `/api/public-documents/${doc.publicAccessToken}`
+                                    : `/api/documents/${doc.id}/view`;
+                                  window.open(url, '_blank');
                                 }}
                                 data-testid={`button-download-${doc.id}`}
                               >
