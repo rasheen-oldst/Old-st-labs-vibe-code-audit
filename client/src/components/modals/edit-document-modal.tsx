@@ -258,12 +258,23 @@ export default function EditDocumentModal({ isOpen, onClose, document }: EditDoc
                     <FormDescription className="text-xs text-neutral-600">
                       Allow anyone with the link to view this document
                     </FormDescription>
+                    <div className={cn(
+                      "text-xs font-semibold mt-1",
+                      field.value ? "text-green-600" : "text-red-600"
+                    )}>
+                      Currently: {field.value ? "Public" : "Private"}
+                    </div>
                   </div>
                   <FormControl>
                     <Switch
                       checked={field.value}
                       onCheckedChange={field.onChange}
                       data-testid="switch-public-access"
+                      className={cn(
+                        field.value 
+                          ? "data-[state=checked]:bg-green-600" 
+                          : "data-[state=unchecked]:bg-red-600"
+                      )}
                     />
                   </FormControl>
                 </FormItem>
