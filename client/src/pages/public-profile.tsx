@@ -150,7 +150,7 @@ const ConnectionForm = ({ companyId }: { companyId: string }) => {
           Power your business with Buybill
         </p>
         <Button 
-          className="w-full" 
+          className="w-full bg-[#A0F9BE] hover:bg-[#8FE8AD] text-[#1E1E28] font-medium rounded-md" 
           asChild
         >
           <a 
