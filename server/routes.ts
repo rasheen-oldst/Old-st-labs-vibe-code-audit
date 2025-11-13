@@ -685,6 +685,47 @@ IMPORTANT: Format the output as HTML with proper formatting:
     }
   });
   
+  // Friendly URL redirect endpoint for public documents
+  // Maps /companies/:uniqueId/documents/:slug to secure token-based URL
+  app.get("/companies/:uniqueId/documents/:slug", async (req, res) => {
+    try {
+      const { uniqueId, slug } = req.params;
+      
+      // Find company by unique ID
+      const [company] = await db.select().from(companies).where(eq(companies.uniqueId, uniqueId));
+      
+      if (!company) {
+        return res.status(404).json({ message: "Page not found" });
+      }
+      
+      // Find public document by companyId + publicSlug
+      const [document] = await db
+        .select()
+        .from(documents)
+        .where(
+          and(
+            eq(documents.companyId, company.id),
+            eq(documents.publicSlug, slug),
+            eq(documents.isPublic, true)
+          )
+        );
+      
+      // Return 404 for any miss - don't distinguish between private and missing
+      if (!document || !document.publicAccessToken) {
+        return res.status(404).json({ message: "Page not found" });
+      }
+      
+      // Redirect to secure token-based URL
+      const tokenUrl = `/api/public-documents/${document.publicAccessToken}`;
+      console.log(`Redirecting friendly URL to token URL: ${req.path} -> ${tokenUrl}`);
+      
+      return res.redirect(302, tokenUrl);
+    } catch (error) {
+      console.error("Error in friendly URL redirect:", error);
+      return res.status(404).json({ message: "Page not found" });
+    }
+  });
+  
   // Secure document view route - ID-based access with organization validation
   // Note: For public document sharing, use the token-based /api/public-documents/:token endpoint
   // to prevent enumeration attacks. This endpoint is strictly for authenticated organization members.
