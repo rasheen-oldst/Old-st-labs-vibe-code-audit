@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric, date, uuid, smallint } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, unique, jsonb, numeric, date, uuid, smallint, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -173,8 +173,11 @@ export const documents = pgTable("documents", {
   vendorId: integer("vendor_id").references(() => vendors.id, { onDelete: "cascade" }),
   isPublic: boolean("is_public").notNull().default(false),
   publicAccessToken: text("public_access_token"),
+  publicSlug: text("public_slug"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow()
-});
+}, (table) => ({
+  companySlugIdx: uniqueIndex("documents_company_slug_idx").on(table.companyId, table.publicSlug)
+}));
 
 export const insertDocumentSchema = createInsertSchema(documents).pick({
   name: true,
@@ -187,6 +190,7 @@ export const insertDocumentSchema = createInsertSchema(documents).pick({
   vendorId: true,
   isPublic: true,
   publicAccessToken: true,
+  publicSlug: true,
 });
 
 // Vendor model
