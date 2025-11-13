@@ -659,10 +659,15 @@ IMPORTANT: Format the output as HTML with proper formatting:
       }
       
       // Use the file path from the database
-      const filePath = document.filePath;
+      let filePath = document.filePath;
       
       if (!filePath) {
         return res.status(400).json({ message: "Document has no file path" });
+      }
+      
+      // Remove leading slash if present to ensure proper path joining
+      if (filePath.startsWith('/')) {
+        filePath = filePath.substring(1);
       }
       
       // Security check - ensure path doesn't contain traversal attempts
@@ -774,10 +779,15 @@ IMPORTANT: Format the output as HTML with proper formatting:
       }
       
       // Use the file path from the database, not client input
-      const filePath = document.filePath;
+      let filePath = document.filePath;
       
       if (!filePath) {
         return res.status(400).json({ message: "Document has no file path" });
+      }
+      
+      // Remove leading slash if present to ensure proper path joining
+      if (filePath.startsWith('/')) {
+        filePath = filePath.substring(1);
       }
       
       // Security check - ensure path doesn't contain traversal attempts
