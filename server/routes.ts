@@ -1490,6 +1490,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
       const documentData = insertDocumentSchema.partial().parse(processedBody);
       const updatedDocument = await storage.updateDocument(documentId, documentData);
       
+      console.log('Updated document from database:', JSON.stringify(updatedDocument, null, 2));
+      
       // Log activity
       await storage.createActivity({
         userId: req.user.id,
