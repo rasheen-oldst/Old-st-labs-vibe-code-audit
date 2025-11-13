@@ -11,6 +11,47 @@ import { sendInvitationEmail, sendUserCredentialsEmail } from "./email";
 function generatePublicAccessToken(): string {
   return randomBytes(32).toString('hex');
 }
+
+// Generate URL-friendly slug from document name
+function generateSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')  // Replace non-alphanumeric with dashes
+    .replace(/^-+|-+$/g, '')      // Remove leading/trailing dashes
+    .substring(0, 100);            // Limit length
+}
+
+// Generate unique slug for a company's document
+async function generateUniqueSlug(companyId: number, name: string): Promise<string> {
+  const baseSlug = generateSlug(name);
+  let slug = baseSlug;
+  let counter = 1;
+  
+  // Check if slug exists and increment until we find a unique one
+  while (true) {
+    const [existing] = await db
+      .select()
+      .from(documents)
+      .where(and(eq(documents.companyId, companyId), eq(documents.publicSlug, slug)));
+    
+    if (!existing) {
+      return slug;
+    }
+    
+    // Add counter suffix
+    slug = `${baseSlug}-${counter}`;
+    counter++;
+    
+    // Safety limit
+    if (counter > 100) {
+      // Fallback to random suffix
+      slug = `${baseSlug}-${randomBytes(4).toString('hex')}`;
+      break;
+    }
+  }
+  
+  return slug;
+}
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1427,9 +1468,17 @@ IMPORTANT: Format the output as HTML with proper formatting:
       
       // Toggle public status
       const newIsPublic = !document.isPublic;
+      
+      // Generate slug if making public
+      let publicSlug = null;
+      if (newIsPublic) {
+        publicSlug = await generateUniqueSlug(currentOrgId, document.name);
+      }
+      
       const updates: Partial<typeof document> = {
         isPublic: newIsPublic,
-        publicAccessToken: newIsPublic ? generatePublicAccessToken() : null
+        publicAccessToken: newIsPublic ? generatePublicAccessToken() : null,
+        publicSlug: publicSlug
       };
       
       const updatedDocument = await storage.updateDocument(documentId, updates);
