@@ -98,27 +98,27 @@ export default function Documents() {
     openBusinessDocModal();
   }, [openBusinessDocModal]);
   
-  // Fetch regular documents - prevent auto-refetching that causes modal unmounting
+  // Fetch regular documents - allow refetching to show updates immediately
   const { 
     data: documents, 
     isLoading 
   } = useQuery<Document[]>({
     queryKey: ["/api/documents"],
-    staleTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: 0, // Always consider data stale so updates show immediately
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: true, // Refetch when component mounts to see updates
     refetchOnReconnect: false,
   });
   
-  // Fetch business documents - prevent auto-refetching that causes modal unmounting
+  // Fetch business documents - allow refetching to show updates immediately
   const {
     data: businessDocuments,
     isLoading: isLoadingBusinessDocs
   } = useQuery<BusinessDocument[]>({
     queryKey: ["/api/business-documents"],
-    staleTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: 0, // Always consider data stale so updates show immediately
     refetchOnWindowFocus: false,
-    refetchOnMount: true, // Allow refetch on mount to see new documents
+    refetchOnMount: true, // Refetch when component mounts to see updates
     refetchOnReconnect: false,
   });
   
