@@ -279,7 +279,11 @@ export default function Documents() {
   const handleCopyPublicLink = (doc: Document) => {
     if (!doc.publicAccessToken) return;
     
-    const publicUrl = `${window.location.origin}/api/public-documents/${doc.publicAccessToken}`;
+    // Use friendly URL if available, otherwise fall back to token URL
+    const publicUrl = doc.companyUniqueId && doc.publicSlug
+      ? `${window.location.origin}/companies/${doc.companyUniqueId}/documents/${doc.publicSlug}`
+      : `${window.location.origin}/api/public-documents/${doc.publicAccessToken}`;
+    
     navigator.clipboard.writeText(publicUrl);
     setCopiedDocId(doc.id);
     

@@ -1393,13 +1393,36 @@ IMPORTANT: Format the output as HTML with proper formatting:
   // Document Routes
   app.get("/api/documents", isOrgUser, async (req, res) => {
     try {
-      // Users can only see documents for their current organization
       const currentOrgId = getCurrentOrgId(req);
+      
+      // If no org is selected, return empty array (graceful handling)
       if (!currentOrgId) {
-        return res.status(400).json({ message: "No organization selected" });
+        return res.json([]);
       }
-      const documents = await storage.getDocumentsByCompany(currentOrgId);
-      res.json(documents);
+      
+      // Get documents with company uniqueId via database join
+      const documentsWithCompanyInfo = await db
+        .select({
+          id: documents.id,
+          name: documents.name,
+          type: documents.type,
+          status: documents.status,
+          expirationDate: documents.expirationDate,
+          filePath: documents.filePath,
+          uploadedBy: documents.uploadedBy,
+          companyId: documents.companyId,
+          vendorId: documents.vendorId,
+          isPublic: documents.isPublic,
+          publicAccessToken: documents.publicAccessToken,
+          publicSlug: documents.publicSlug,
+          createdAt: documents.createdAt,
+          companyUniqueId: companies.uniqueId
+        })
+        .from(documents)
+        .leftJoin(companies, eq(documents.companyId, companies.id))
+        .where(eq(documents.companyId, currentOrgId));
+      
+      res.json(documentsWithCompanyInfo);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch documents" });
     }
