@@ -543,14 +543,21 @@ export default function Documents() {
                                 size="icon" 
                                 title="View"
                                 onClick={() => {
-                                  if (doc.filePath) {
-                                    window.open(doc.filePath, '_blank');
-                                  }
+                                  window.open(`/api/documents/${doc.id}/view`, '_blank');
                                 }}
+                                data-testid={`button-view-${doc.id}`}
                               >
                                 <Eye className="h-4 w-4 text-primary" />
                               </Button>
-                              <Button variant="ghost" size="icon" title="Download">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                title="Download"
+                                onClick={() => {
+                                  window.open(`/api/documents/${doc.id}/view`, '_blank');
+                                }}
+                                data-testid={`button-download-${doc.id}`}
+                              >
                                 <Download className="h-4 w-4 text-neutral-600" />
                               </Button>
                               {canEdit && (
