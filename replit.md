@@ -33,8 +33,8 @@ Buybill is a comprehensive business operations management platform built with a 
   - ACL-based access control with owner, companyId, and visibility metadata
   - Company-specific file organization: `/companies/{companyId}/{category}/{docId}/{filename}`
   - Lazy migration strategy for existing local files
-  - Presigned URL uploads for stateless backend architecture
-  - **Dev Mode Fallback**: Replit sidecar authentication only works in published environments, not dev preview. When sidecar returns 401, system automatically falls back to local file upload at `/api/storage/dev-upload/:token` while maintaining same `/objects/...` path format. Files uploaded in dev mode auto-migrate to App Storage when accessed in production.
+  - Server-side uploads using `@replit/object-storage` SDK
+  - Token-based upload flow with temporary upload tokens for security
 
 ## Key Components
 
@@ -146,9 +146,9 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
-- November 14, 2025. Implemented development mode fallback for App Storage uploads - added SidecarAuthError handling and local file upload endpoint (/api/storage/dev-upload/:token) that maintains same API contract as production since Replit sidecar authentication only works in published environments
+- November 14, 2025. Switched to server-side uploads using @replit/object-storage SDK - replaced presigned URL approach (which doesn't work via Replit sidecar) with direct server-side uploads using uploadFromBytes method for reliable uploads in both dev and production
 - November 14, 2025. Enhanced contract review to accept PDF, DOC, and DOCX files with drag-and-drop support and specific error messages
-- November 14, 2025. Migrated file storage to Replit App Storage with SOC 2 Type 2 and ISO 27001 compliance - implemented presigned URL upload flow for stateless backend, ACL-based access control with owner/companyId/visibility metadata, lazy migration strategy for legacy local files, and security-hardened path traversal protection
+- November 14, 2025. Migrated file storage to Replit App Storage with SOC 2 Type 2 and ISO 27001 compliance - implemented server-side upload flow, ACL-based access control with owner/companyId/visibility metadata, lazy migration strategy for legacy local files, and security-hardened path traversal protection
 - November 13, 2025. Implemented friendly URL redirect system for public documents - documents can now be shared via clean URLs like /companies/A0000030/documents/policy-document instead of token-based URLs, with server-side 302 redirect to maintain security
 - November 11, 2025. Added organization-scoped user management to Central Plexus - when editing an organization, admins can now view and manage users within that specific organization, including role changes, job titles, and account unlocking
 - November 11, 2025. Added organization editor to Central Plexus - admins can now view and edit any organization's details including contact info, directors, and social media from Business Contacts section

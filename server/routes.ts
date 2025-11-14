@@ -432,51 +432,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up Notification routes
   registerNotificationRoutes(app);
   
-  // Dev mode upload endpoint (fallback for when sidecar isn't available)
-  app.put("/api/storage/dev-upload/:token", async (req, res) => {
+  // Direct upload endpoint using @replit/object-storage
+  app.put("/api/storage/upload/:token", async (req, res) => {
     try {
       const { token } = req.params;
       
-      if (!global.devUploadTokens || !global.devUploadTokens.has(token)) {
+      if (!global.uploadTokens || !global.uploadTokens.has(token)) {
         return res.status(400).json({ message: "Invalid upload token" });
       }
       
-      const metadata = global.devUploadTokens.get(token);
-      const fs = await import('fs');
-      const path = await import('path');
+      const metadata = global.uploadTokens.get(token);
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client();
       
-      // Create upload directory structure
-      const uploadDir = path.join(process.cwd(), 'uploads', metadata.category);
-      fs.mkdirSync(uploadDir, { recursive: true });
-      
-      // Generate unique filename
-      const timestamp = Date.now();
-      const uniqueSuffix = timestamp + '-' + Math.round(Math.random() * 1E6);
-      const finalFilename = `${metadata.filename.split('.').slice(0, -1).join('.')}-${uniqueSuffix}.${metadata.filename.split('.').pop()}`;
-      const filePath = path.join(uploadDir, finalFilename);
-      
-      // Write the file
+      // Collect the file data
       const chunks: any[] = [];
       req.on('data', (chunk) => chunks.push(chunk));
-      req.on('end', () => {
-        const buffer = Buffer.concat(chunks);
-        fs.writeFileSync(filePath, buffer);
-        
-        console.log(`✅ DEV MODE: Saved file to ${filePath}`);
-        console.log(`   File will auto-migrate to App Storage when accessed in production`);
-        
-        // Clean up token
-        global.devUploadTokens.delete(token);
-        
-        res.status(200).send('OK');
+      req.on('end', async () => {
+        try {
+          const buffer = Buffer.concat(chunks);
+          const objectPath = `companies/${metadata.companyId}/${metadata.category}/${metadata.uuid}/${metadata.filename}`;
+          
+          // Upload to App Storage
+          const { ok, error } = await client.uploadFromBytes(objectPath, buffer);
+          
+          if (!ok) {
+            console.error("App Storage upload failed:", error);
+            return res.status(500).json({ message: "Upload failed" });
+          }
+          
+          console.log(`✅ Uploaded file to App Storage: ${objectPath}`);
+          
+          // Clean up token
+          global.uploadTokens.delete(token);
+          
+          res.status(200).send('OK');
+        } catch (uploadError) {
+          console.error("Error uploading to App Storage:", uploadError);
+          res.status(500).json({ message: "Upload failed" });
+        }
       });
     } catch (error) {
-      console.error("Error in dev upload:", error);
+      console.error("Error in upload:", error);
       res.status(500).json({ message: "Upload failed" });
     }
   });
   
-  // App Storage upload endpoints
+  // App Storage upload URL endpoint
   app.post("/api/storage/upload-url", isOrgUser, async (req, res) => {
     try {
       const currentOrgId = getCurrentOrgId(req);
@@ -490,49 +492,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Filename and category are required" });
       }
 
-      const objectStorageService = new ObjectStorageService();
+      const crypto = await import('crypto');
+      const uploadToken = crypto.randomBytes(32).toString('hex');
+      const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
+      const uuid = crypto.randomUUID();
+      const objectPath = `/objects/companies/${currentOrgId}/${category}/${uuid}/${cleanFilename}`;
       
-      try {
-        const { uploadURL, objectPath } = await objectStorageService.getCompanyFileUploadURL({
-          companyId: currentOrgId,
-          category,
-          filename,
-          contentType,
-        });
-        res.json({ uploadURL, objectPath });
-      } catch (storageError: any) {
-        // In development mode, fall back to local file upload
-        if (storageError.name === 'SidecarAuthError' && process.env.NODE_ENV !== 'production') {
-          const crypto = await import('crypto');
-          const uploadToken = crypto.randomBytes(32).toString('hex');
-          const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
-          const uuid = crypto.randomUUID();
-          const objectPath = `/objects/companies/${currentOrgId}/${category}/${uuid}/${cleanFilename}`;
-          
-          // Store upload metadata temporarily (in memory is fine for dev)
-          if (!global.devUploadTokens) {
-            global.devUploadTokens = new Map();
-          }
-          global.devUploadTokens.set(uploadToken, {
-            companyId: currentOrgId,
-            category,
-            filename: cleanFilename,
-            uuid,
-            objectPath,
-            contentType: contentType || 'application/octet-stream',
-            createdAt: Date.now(),
-          });
-          
-          console.log(`⚠️  DEV MODE: Using local file upload fallback for ${filename}`);
-          res.json({
-            uploadURL: `/api/storage/dev-upload/${uploadToken}`,
-            objectPath,
-          });
-        } else {
-          console.error("App Storage error:", storageError.name, storageError.message);
-          throw storageError;
-        }
+      // Store upload metadata temporarily
+      if (!global.uploadTokens) {
+        global.uploadTokens = new Map();
       }
+      global.uploadTokens.set(uploadToken, {
+        companyId: currentOrgId,
+        category,
+        filename: cleanFilename,
+        uuid,
+        objectPath,
+        contentType: contentType || 'application/octet-stream',
+        createdAt: Date.now(),
+      });
+      
+      res.json({
+        uploadURL: `/api/storage/upload/${uploadToken}`,
+        objectPath,
+      });
     } catch (error: any) {
       console.error("Error generating upload URL:", error.name, error.message);
       res.status(500).json({ message: "Failed to generate upload URL" });
