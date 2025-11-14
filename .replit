@@ -55,3 +55,6 @@ externalPort = 3001
 
 [agent]
 integrations = ["javascript_stripe==1.0.0"]
+
+[objectStorage]
+defaultBucketID = "replit-objstore-96039086-53e8-41fb-9d07-f521c283bfc7"
