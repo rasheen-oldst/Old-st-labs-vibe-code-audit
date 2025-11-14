@@ -273,11 +273,15 @@ export class ObjectStorageService {
     companyId,
     category,
     filename,
+    owner,
+    visibility = 'private',
   }: {
     localPath: string;
     companyId: number;
     category: string;
     filename: string;
+    owner: string;
+    visibility?: 'private' | 'public';
   }): Promise<string> {
     const fs = await import("fs");
     const path = await import("path");
@@ -312,6 +316,23 @@ export class ObjectStorageService {
 
     console.log(`Migrated ${fullLocalPath} to App Storage: ${objectPath}`);
 
+    const finalPath = `/objects/${objectPath}`;
+
+    try {
+      const objectFile = await this.getFileByPath(finalPath);
+      if (objectFile) {
+        await setObjectAclPolicy(objectFile, {
+          owner,
+          companyId: companyId.toString(),
+          visibility,
+        });
+        console.log(`Set ACL metadata for migrated file: ${finalPath}`);
+      }
+    } catch (aclErr) {
+      console.error(`Failed to set ACL metadata for ${finalPath}:`, aclErr);
+      throw new Error('Migration failed: Could not set access control metadata');
+    }
+
     try {
       fs.unlinkSync(fullLocalPath);
       console.log(`Deleted local file: ${fullLocalPath}`);
@@ -319,7 +340,7 @@ export class ObjectStorageService {
       console.warn(`Could not delete local file ${fullLocalPath}:`, err);
     }
 
-    return `/objects/${objectPath}`;
+    return finalPath;
   }
 
   async getFileByPath(objectPath: string): Promise<File | null> {

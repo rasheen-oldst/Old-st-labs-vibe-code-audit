@@ -28,7 +28,12 @@ Buybill is a comprehensive business operations management platform built with a 
 - **ORM**: Drizzle ORM with TypeScript-first schema definitions
 - **Connection**: Neon Database serverless PostgreSQL
 - **Migrations**: Drizzle Kit for schema management
-- **File Storage**: Local file system with structured upload directories
+- **File Storage**: Replit App Storage (Google Cloud Storage-backed) with SOC 2 Type 2 and ISO 27001 compliance
+  - Persistent cloud storage for production deployments
+  - ACL-based access control with owner, companyId, and visibility metadata
+  - Company-specific file organization: `/companies/{companyId}/{category}/{docId}/{filename}`
+  - Lazy migration strategy for existing local files
+  - Presigned URL uploads for stateless backend architecture
 
 ## Key Components
 
@@ -89,11 +94,13 @@ Buybill is a comprehensive business operations management platform built with a 
 5. Usage counter increment for billing tracking
 
 ### Document Processing Flow
-1. File upload via Multer with validation
-2. Storage in organized directory structure
-3. Database record creation with metadata
-4. Optional AI analysis for contracts/documents
-5. PDF generation for formatted business documents
+1. Client requests presigned upload URL from backend with file metadata
+2. Backend generates presigned URL and returns App Storage path
+3. Client uploads file directly to App Storage using presigned URL
+4. Backend creates database record with App Storage path and ACL metadata
+5. Optional AI analysis for contracts/documents
+6. PDF generation for formatted business documents
+7. Legacy files automatically migrate to App Storage on first access
 
 ### Business Relationship Flow
 1. Supplier invitation via email with unique tokens
@@ -138,6 +145,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
+- November 14, 2025. Migrated file storage to Replit App Storage with SOC 2 Type 2 and ISO 27001 compliance - implemented presigned URL upload flow for stateless backend, ACL-based access control with owner/companyId/visibility metadata, lazy migration strategy for legacy local files, and security-hardened path traversal protection
 - November 13, 2025. Implemented friendly URL redirect system for public documents - documents can now be shared via clean URLs like /companies/A0000030/documents/policy-document instead of token-based URLs, with server-side 302 redirect to maintain security
 - November 11, 2025. Added organization-scoped user management to Central Plexus - when editing an organization, admins can now view and manage users within that specific organization, including role changes, job titles, and account unlocking
 - November 11, 2025. Added organization editor to Central Plexus - admins can now view and edit any organization's details including contact info, directors, and social media from Business Contacts section

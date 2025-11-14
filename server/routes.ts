@@ -718,6 +718,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
           companyId: document.companyId,
           category: 'documents',
           filename: path.basename(filePath),
+          owner: document.uploadedBy.toString(),
+          visibility: 'public',
         });
 
         // Update database with new path
@@ -865,6 +867,8 @@ IMPORTANT: Format the output as HTML with proper formatting:
           companyId: currentOrgId,
           category: 'documents',
           filename: path.basename(filePath),
+          owner: document.uploadedBy.toString(),
+          visibility: document.isPublic ? 'public' : 'private',
         });
 
         // Update database with new path
