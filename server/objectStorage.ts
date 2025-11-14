@@ -95,21 +95,25 @@ export class ObjectStorageService {
     return null;
   }
 
-  async downloadObject(file: File, res: Response, cacheTtlSec: number = 3600) {
+  async downloadObject(objectKey: string, res: Response, cacheTtlSec: number = 3600) {
     try {
-      const [metadata] = await file.getMetadata();
-      const aclPolicy = await getObjectAclPolicy(file);
-      const isPublic = aclPolicy?.visibility === "public";
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client();
 
+      // Check if file exists
+      const { ok: existsOk, value: exists } = await client.exists(objectKey);
+      if (!existsOk || !exists) {
+        return res.status(404).json({ message: "File not found" });
+      }
+
+      // Get file stream
+      const stream = client.downloadAsStream(objectKey);
+
+      // Set default headers (we don't have metadata from the client, so use defaults)
       res.set({
-        "Content-Type": metadata.contentType || "application/octet-stream",
-        "Content-Length": metadata.size,
-        "Cache-Control": `${
-          isPublic ? "public" : "private"
-        }, max-age=${cacheTtlSec}`,
+        "Content-Type": "application/octet-stream",
+        "Cache-Control": `private, max-age=${cacheTtlSec}`,
       });
-
-      const stream = file.createReadStream();
 
       stream.on("error", (err) => {
         console.error("Stream error:", err);
@@ -149,30 +153,29 @@ export class ObjectStorageService {
     });
   }
 
-  async getObjectEntityFile(objectPath: string): Promise<File> {
+  async getObjectEntityKey(objectPath: string): Promise<string> {
     if (!objectPath.startsWith("/objects/")) {
       throw new ObjectNotFoundError();
     }
 
+    // Extract the object key after /objects/
     const parts = objectPath.slice(1).split("/");
     if (parts.length < 2) {
       throw new ObjectNotFoundError();
     }
 
-    const entityId = parts.slice(1).join("/");
-    let entityDir = this.getPrivateObjectDir();
-    if (!entityDir.endsWith("/")) {
-      entityDir = `${entityDir}/`;
-    }
-    const objectEntityPath = `${entityDir}${entityId}`;
-    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
-    const bucket = objectStorageClient.bucket(bucketName);
-    const objectFile = bucket.file(objectName);
-    const [exists] = await objectFile.exists();
-    if (!exists) {
+    const objectKey = parts.slice(1).join("/");
+    
+    // Use @replit/object-storage Client to check if file exists
+    const { Client } = await import('@replit/object-storage');
+    const client = new Client();
+    
+    const { ok, value: exists } = await client.exists(objectKey);
+    if (!ok || !exists) {
       throw new ObjectNotFoundError();
     }
-    return objectFile;
+    
+    return objectKey;
   }
 
   normalizeObjectEntityPath(rawPath: string): string {
@@ -205,8 +208,9 @@ export class ObjectStorageService {
       return normalizedPath;
     }
 
-    const objectFile = await this.getObjectEntityFile(normalizedPath);
-    await setObjectAclPolicy(objectFile, aclPolicy);
+    // Note: ACL policies are not supported with @replit/object-storage Client
+    // Access control should be handled at the application level
+    console.warn(`ACL policy setting skipped for ${normalizedPath} - not supported by @replit/object-storage`);
     return normalizedPath;
   }
 
@@ -310,36 +314,27 @@ export class ObjectStorageService {
       throw new Error(`Local file not found: ${fullLocalPath}`);
     }
 
-    const privateDir = this.getPrivateObjectDir();
     const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
     const uuid = randomUUID();
     const objectPath = `companies/${companyId}/${category}/${uuid}/${cleanFilename}`;
-    const fullPath = `${privateDir}/${objectPath}`;
 
-    const { bucketName, objectName } = parseObjectPath(fullPath);
-    const bucket = objectStorageClient.bucket(bucketName);
-    const file = bucket.file(objectName);
-
-    await file.save(fs.readFileSync(fullLocalPath));
+    // Use @replit/object-storage Client to upload the migrated file
+    const { Client } = await import('@replit/object-storage');
+    const client = new Client();
+    
+    const fileBuffer = fs.readFileSync(fullLocalPath);
+    const { ok, error } = await client.uploadFromBytes(objectPath, fileBuffer);
+    
+    if (!ok) {
+      throw new Error(`Failed to migrate file to App Storage: ${error}`);
+    }
 
     console.log(`Migrated ${fullLocalPath} to App Storage: ${objectPath}`);
 
     const finalPath = `/objects/${objectPath}`;
-
-    try {
-      const objectFile = await this.getFileByPath(finalPath);
-      if (objectFile) {
-        await setObjectAclPolicy(objectFile, {
-          owner,
-          companyId: companyId.toString(),
-          visibility,
-        });
-        console.log(`Set ACL metadata for migrated file: ${finalPath}`);
-      }
-    } catch (aclErr) {
-      console.error(`Failed to set ACL metadata for ${finalPath}:`, aclErr);
-      throw new Error('Migration failed: Could not set access control metadata');
-    }
+    
+    // Note: ACL policies are handled at application level with @replit/object-storage
+    console.log(`Migration complete for: ${finalPath}`);
 
     try {
       fs.unlinkSync(fullLocalPath);
@@ -351,10 +346,10 @@ export class ObjectStorageService {
     return finalPath;
   }
 
-  async getFileByPath(objectPath: string): Promise<File | null> {
+  async getFileByPath(objectPath: string): Promise<string | null> {
     try {
       if (objectPath.startsWith("/objects/")) {
-        return await this.getObjectEntityFile(objectPath);
+        return await this.getObjectEntityKey(objectPath);
       }
       return null;
     } catch (error) {

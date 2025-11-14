@@ -766,13 +766,13 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Check if this is an App Storage path
       if (filePath.startsWith('/objects/')) {
         // Serve from App Storage with public visibility
-        const objectFile = await objectStorageService.getFileByPath(filePath);
-        if (!objectFile) {
+        const objectKey = await objectStorageService.getFileByPath(filePath);
+        if (!objectKey) {
           return res.status(404).json({ message: "Document file not found in App Storage" });
         }
         
         console.log(`Public document accessed from App Storage: ${document.name} (ID: ${document.id})`);
-        return objectStorageService.downloadObject(objectFile, res);
+        return objectStorageService.downloadObject(objectKey, res);
       }
 
       // Legacy local filesystem path - migrate to App Storage
@@ -916,12 +916,12 @@ IMPORTANT: Format the output as HTML with proper formatting:
       // Check if this is an App Storage path
       if (filePath.startsWith('/objects/')) {
         // Serve from App Storage
-        const objectFile = await objectStorageService.getFileByPath(filePath);
-        if (!objectFile) {
+        const objectKey = await objectStorageService.getFileByPath(filePath);
+        if (!objectKey) {
           return res.status(404).json({ message: "Document file not found in App Storage" });
         }
         
-        return objectStorageService.downloadObject(objectFile, res);
+        return objectStorageService.downloadObject(objectKey, res);
       }
 
       // Legacy local filesystem path - migrate to App Storage

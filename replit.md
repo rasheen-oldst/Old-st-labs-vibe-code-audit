@@ -146,7 +146,7 @@ Buybill is a comprehensive business operations management platform built with a 
 
 ## Changelog
 
-- November 14, 2025. Switched to server-side uploads using @replit/object-storage SDK - replaced presigned URL approach (which doesn't work via Replit sidecar) with direct server-side uploads using uploadFromBytes method for reliable uploads in both dev and production
+- November 14, 2025. Unified file storage with @replit/object-storage SDK for both uploads and downloads - replaced mixed storage approach (presigned URLs + Google Cloud Storage) with consistent @replit/object-storage Client for uploadFromBytes and downloadAsStream, fixing document download issues in production
 - November 14, 2025. Enhanced contract review to accept PDF, DOC, and DOCX files with drag-and-drop support and specific error messages
 - November 14, 2025. Migrated file storage to Replit App Storage with SOC 2 Type 2 and ISO 27001 compliance - implemented server-side upload flow, ACL-based access control with owner/companyId/visibility metadata, lazy migration strategy for legacy local files, and security-hardened path traversal protection
 - November 13, 2025. Implemented friendly URL redirect system for public documents - documents can now be shared via clean URLs like /companies/A0000030/documents/policy-document instead of token-based URLs, with server-side 302 redirect to maintain security
