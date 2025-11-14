@@ -529,11 +529,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             objectPath,
           });
         } else {
+          console.error("App Storage error:", storageError.name, storageError.message);
           throw storageError;
         }
       }
-    } catch (error) {
-      console.error("Error generating upload URL:", error);
+    } catch (error: any) {
+      console.error("Error generating upload URL:", error.name, error.message);
       res.status(500).json({ message: "Failed to generate upload URL" });
     }
   });
