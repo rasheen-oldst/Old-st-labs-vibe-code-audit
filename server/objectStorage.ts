@@ -217,6 +217,124 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+
+  buildCompanyFilePath({
+    companyId,
+    category,
+    filename,
+    docId,
+  }: {
+    companyId: number;
+    category: string;
+    filename: string;
+    docId?: string;
+  }): string {
+    const privateDir = this.getPrivateObjectDir();
+    const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
+    const docPath = docId ? `${docId}/` : '';
+    const objectPath = `companies/${companyId}/${category}/${docPath}${cleanFilename}`;
+    return `/objects/${objectPath}`;
+  }
+
+  async getCompanyFileUploadURL({
+    companyId,
+    category,
+    filename,
+    contentType,
+  }: {
+    companyId: number;
+    category: string;
+    filename: string;
+    contentType?: string;
+  }): Promise<{ uploadURL: string; objectPath: string }> {
+    const privateDir = this.getPrivateObjectDir();
+    const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
+    const uuid = randomUUID();
+    const objectPath = `companies/${companyId}/${category}/${uuid}/${cleanFilename}`;
+    const fullPath = `${privateDir}/${objectPath}`;
+
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+
+    const uploadURL = await signObjectURL({
+      bucketName,
+      objectName,
+      method: "PUT",
+      ttlSec: 900,
+    });
+
+    return {
+      uploadURL,
+      objectPath: `/objects/${objectPath}`,
+    };
+  }
+
+  async migrateLocalFileToAppStorage({
+    localPath,
+    companyId,
+    category,
+    filename,
+  }: {
+    localPath: string;
+    companyId: number;
+    category: string;
+    filename: string;
+  }): Promise<string> {
+    const fs = await import("fs");
+    const path = await import("path");
+
+    const normalizedPath = localPath.startsWith('/') ? localPath.substring(1) : localPath;
+    const fullLocalPath = path.resolve(process.cwd(), normalizedPath);
+    const uploadsDir = path.resolve(process.cwd(), 'uploads');
+
+    if (!fullLocalPath.startsWith(uploadsDir)) {
+      throw new Error(`Security violation: Path must be within uploads directory`);
+    }
+
+    if (fullLocalPath.includes('..')) {
+      throw new Error(`Security violation: Path traversal detected`);
+    }
+
+    if (!fs.existsSync(fullLocalPath)) {
+      throw new Error(`Local file not found: ${fullLocalPath}`);
+    }
+
+    const privateDir = this.getPrivateObjectDir();
+    const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
+    const uuid = randomUUID();
+    const objectPath = `companies/${companyId}/${category}/${uuid}/${cleanFilename}`;
+    const fullPath = `${privateDir}/${objectPath}`;
+
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+
+    await file.save(fs.readFileSync(fullLocalPath));
+
+    console.log(`Migrated ${fullLocalPath} to App Storage: ${objectPath}`);
+
+    try {
+      fs.unlinkSync(fullLocalPath);
+      console.log(`Deleted local file: ${fullLocalPath}`);
+    } catch (err) {
+      console.warn(`Could not delete local file ${fullLocalPath}:`, err);
+    }
+
+    return `/objects/${objectPath}`;
+  }
+
+  async getFileByPath(objectPath: string): Promise<File | null> {
+    try {
+      if (objectPath.startsWith("/objects/")) {
+        return await this.getObjectEntityFile(objectPath);
+      }
+      return null;
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) {
+        return null;
+      }
+      throw error;
+    }
+  }
 }
 
 function parseObjectPath(path: string): {
