@@ -432,6 +432,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up Notification routes
   registerNotificationRoutes(app);
   
+  // Dev mode upload endpoint (fallback for when sidecar isn't available)
+  app.put("/api/storage/dev-upload/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      if (!global.devUploadTokens || !global.devUploadTokens.has(token)) {
+        return res.status(400).json({ message: "Invalid upload token" });
+      }
+      
+      const metadata = global.devUploadTokens.get(token);
+      const fs = await import('fs');
+      const path = await import('path');
+      
+      // Create upload directory structure
+      const uploadDir = path.join(process.cwd(), 'uploads', metadata.category);
+      fs.mkdirSync(uploadDir, { recursive: true });
+      
+      // Generate unique filename
+      const timestamp = Date.now();
+      const uniqueSuffix = timestamp + '-' + Math.round(Math.random() * 1E6);
+      const finalFilename = `${metadata.filename.split('.').slice(0, -1).join('.')}-${uniqueSuffix}.${metadata.filename.split('.').pop()}`;
+      const filePath = path.join(uploadDir, finalFilename);
+      
+      // Write the file
+      const chunks: any[] = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        const buffer = Buffer.concat(chunks);
+        fs.writeFileSync(filePath, buffer);
+        
+        console.log(`✅ DEV MODE: Saved file to ${filePath}`);
+        console.log(`   File will auto-migrate to App Storage when accessed in production`);
+        
+        // Clean up token
+        global.devUploadTokens.delete(token);
+        
+        res.status(200).send('OK');
+      });
+    } catch (error) {
+      console.error("Error in dev upload:", error);
+      res.status(500).json({ message: "Upload failed" });
+    }
+  });
+  
   // App Storage upload endpoints
   app.post("/api/storage/upload-url", isOrgUser, async (req, res) => {
     try {
@@ -447,14 +491,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const objectStorageService = new ObjectStorageService();
-      const { uploadURL, objectPath } = await objectStorageService.getCompanyFileUploadURL({
-        companyId: currentOrgId,
-        category,
-        filename,
-        contentType,
-      });
-
-      res.json({ uploadURL, objectPath });
+      
+      try {
+        const { uploadURL, objectPath } = await objectStorageService.getCompanyFileUploadURL({
+          companyId: currentOrgId,
+          category,
+          filename,
+          contentType,
+        });
+        res.json({ uploadURL, objectPath });
+      } catch (storageError: any) {
+        // In development mode, fall back to local file upload
+        if (storageError.name === 'SidecarAuthError' && process.env.NODE_ENV !== 'production') {
+          const crypto = await import('crypto');
+          const uploadToken = crypto.randomBytes(32).toString('hex');
+          const cleanFilename = filename.replace(/[^a-z0-9._-]/gi, '-');
+          const uuid = crypto.randomUUID();
+          const objectPath = `/objects/companies/${currentOrgId}/${category}/${uuid}/${cleanFilename}`;
+          
+          // Store upload metadata temporarily (in memory is fine for dev)
+          if (!global.devUploadTokens) {
+            global.devUploadTokens = new Map();
+          }
+          global.devUploadTokens.set(uploadToken, {
+            companyId: currentOrgId,
+            category,
+            filename: cleanFilename,
+            uuid,
+            objectPath,
+            contentType: contentType || 'application/octet-stream',
+            createdAt: Date.now(),
+          });
+          
+          console.log(`⚠️  DEV MODE: Using local file upload fallback for ${filename}`);
+          res.json({
+            uploadURL: `/api/storage/dev-upload/${uploadToken}`,
+            objectPath,
+          });
+        } else {
+          throw storageError;
+        }
+      }
     } catch (error) {
       console.error("Error generating upload URL:", error);
       res.status(500).json({ message: "Failed to generate upload URL" });

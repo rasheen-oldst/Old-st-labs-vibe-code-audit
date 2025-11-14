@@ -37,6 +37,14 @@ export class ObjectNotFoundError extends Error {
   }
 }
 
+export class SidecarAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SidecarAuthError";
+    Object.setPrototypeOf(this, SidecarAuthError.prototype);
+  }
+}
+
 export class ObjectStorageService {
   constructor() {}
 
@@ -407,6 +415,12 @@ async function signObjectURL({
     }
   );
   if (!response.ok) {
+    if (response.status === 401) {
+      throw new SidecarAuthError(
+        `Sidecar authentication failed (${response.status}). ` +
+        `This is expected in development mode - App Storage presigned URLs only work in published environments.`
+      );
+    }
     throw new Error(
       `Failed to sign object URL, errorcode: ${response.status}, ` +
         `make sure you're running on Replit`
