@@ -57,26 +57,36 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
         throw new Error("No file selected");
       }
       
-      // First, upload the file
-      const fileFormData = new FormData();
-      fileFormData.append('file', selectedFile);
+      // Step 1: Request presigned upload URL from backend
+      const presignedRes = await apiRequest("POST", "/api/storage/upload-url", {
+        filename: selectedFile.name,
+        category: 'documents',
+        contentType: selectedFile.type,
+      });
       
-      const uploadRes = await fetch('/api/documents/upload', {
-        method: 'POST',
-        body: fileFormData,
-        credentials: 'include',
+      if (!presignedRes.ok) {
+        throw new Error('Failed to get upload URL');
+      }
+      
+      const { uploadURL, objectPath } = await presignedRes.json();
+      
+      // Step 2: Upload file directly to App Storage using presigned URL
+      const uploadRes = await fetch(uploadURL, {
+        method: 'PUT',
+        body: selectedFile,
+        headers: {
+          'Content-Type': selectedFile.type,
+        },
       });
       
       if (!uploadRes.ok) {
-        throw new Error('Failed to upload file');
+        throw new Error('Failed to upload file to storage');
       }
       
-      const { filePath } = await uploadRes.json();
-      
-      // Then create the document record
+      // Step 3: Create the document record with App Storage path
       const documentData = {
         ...data,
-        filePath,
+        filePath: objectPath,
       };
       
       const res = await apiRequest("POST", "/api/documents", documentData);
