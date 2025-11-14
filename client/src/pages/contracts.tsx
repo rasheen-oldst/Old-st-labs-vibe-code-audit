@@ -2961,7 +2961,50 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
               <Label htmlFor="contract-file" className="text-base font-medium">
                 Contract File
               </Label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+              <div 
+                className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.classList.add('border-blue-500', 'bg-blue-50');
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+                  
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    // Check file type
+                    const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+                    if (!allowedTypes.includes(file.type)) {
+                      toast({
+                        title: "Invalid file type",
+                        description: "Please upload a PDF, DOC, or DOCX file.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
+                    
+                    // Check file size
+                    if (file.size > 10 * 1024 * 1024) {
+                      toast({
+                        title: "File too large",
+                        description: "Please upload a file smaller than 10MB.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
+                    
+                    setReviewFile(file);
+                  }
+                }}
+              >
                 <input
                   id="contract-file"
                   type="file"
@@ -2969,7 +3012,19 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+                      // Check file type
+                      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+                      if (!allowedTypes.includes(file.type)) {
+                        toast({
+                          title: "Invalid file type",
+                          description: "Please upload a PDF, DOC, or DOCX file.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
+                      
+                      // Check file size
+                      if (file.size > 10 * 1024 * 1024) {
                         toast({
                           title: "File too large",
                           description: "Please upload a file smaller than 10MB.",
@@ -2977,6 +3032,7 @@ DISCLAIMER: This is a draft review only. No liability is accepted with these res
                         });
                         return;
                       }
+                      
                       setReviewFile(file);
                     }
                   }}

@@ -213,12 +213,17 @@ const uploadMiddleware = multer({
     fileSize: 10 * 1024 * 1024, // Limit file size to 10MB
   },
   fileFilter: function (req, file, cb) {
-    // Accept only PDF files for certifications, insurances, and contracts
+    // Accept PDF, DOC, and DOCX files for certifications, insurances, and contracts
     if (req.path.includes('certifications') || req.path.includes('insurances') || req.path.includes('contracts')) {
-      if (file.mimetype === 'application/pdf') {
+      const allowedMimeTypes = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ];
+      if (allowedMimeTypes.includes(file.mimetype)) {
         return cb(null, true);
       }
-      return cb(new Error('Only PDF files are allowed for certifications, insurances, and contracts'));
+      return cb(new Error('Only PDF, DOC, and DOCX files are allowed for contracts, certifications, and insurances'));
     }
     // Accept only image files for company images
     if (req.path.includes('company-images')) {
