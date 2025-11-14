@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
 import { storage, generateUniqueId } from "./storage";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAuth, hashPassword, generateSecurePassword } from "./auth";
 import { z } from "zod";
 import { randomBytes } from "crypto";
@@ -426,6 +427,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set up Notification routes
   registerNotificationRoutes(app);
   
+  // App Storage upload endpoints
+  app.post("/api/storage/upload-url", isOrgUser, async (req, res) => {
+    try {
+      const currentOrgId = getCurrentOrgId(req);
+      if (!currentOrgId) {
+        return res.status(400).json({ message: "No organization selected" });
+      }
+
+      const { filename, category, contentType } = req.body;
+      
+      if (!filename || !category) {
+        return res.status(400).json({ message: "Filename and category are required" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const { uploadURL, objectPath } = await objectStorageService.getCompanyFileUploadURL({
+        companyId: currentOrgId,
+        category,
+        filename,
+        contentType,
+      });
+
+      res.json({ uploadURL, objectPath });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ message: "Failed to generate upload URL" });
+    }
+  });
+  
   // ISO 14001 Context generation routes
   app.post("/api/generate-iso-context", async (req, res) => {
     try {
@@ -664,50 +694,78 @@ IMPORTANT: Format the output as HTML with proper formatting:
       if (!filePath) {
         return res.status(400).json({ message: "Document has no file path" });
       }
-      
-      // Remove leading slash if present to ensure proper path joining
-      if (filePath.startsWith('/')) {
-        filePath = filePath.substring(1);
+
+      const objectStorageService = new ObjectStorageService();
+
+      // Check if this is an App Storage path
+      if (filePath.startsWith('/objects/')) {
+        // Serve from App Storage with public visibility
+        const objectFile = await objectStorageService.getFileByPath(filePath);
+        if (!objectFile) {
+          return res.status(404).json({ message: "Document file not found in App Storage" });
+        }
+        
+        console.log(`Public document accessed from App Storage: ${document.name} (ID: ${document.id})`);
+        return objectStorageService.downloadObject(objectFile, res);
       }
+
+      // Legacy local filesystem path - migrate to App Storage
+      console.log(`Migrating public document to App Storage: ${filePath}`);
       
-      // Security check - ensure path doesn't contain traversal attempts
-      const normalizedPath = path.normalize(filePath);
-      if (normalizedPath.includes('..')) {
-        console.error("Security violation attempt - directory traversal detected");
-        return res.status(403).json({ message: "Invalid file path" });
+      try {
+        const newObjectPath = await objectStorageService.migrateLocalFileToAppStorage({
+          localPath: filePath,
+          companyId: document.companyId,
+          category: 'documents',
+          filename: path.basename(filePath),
+        });
+
+        // Update database with new path
+        await storage.updateDocument(document.id, { filePath: newObjectPath });
+        console.log(`Updated public document ${document.id} path to: ${newObjectPath}`);
+
+        // Serve the migrated file
+        const objectFile = await objectStorageService.getFileByPath(newObjectPath);
+        if (!objectFile) {
+          return res.status(500).json({ message: "Migration succeeded but file not found" });
+        }
+        
+        console.log(`Public document accessed: ${document.name} (ID: ${document.id}) via token`);
+        return objectStorageService.downloadObject(objectFile, res);
+      } catch (migrationError) {
+        console.error("Migration failed, falling back to local filesystem:", migrationError);
+        
+        // Fallback to local filesystem if migration fails
+        let localPath = filePath.startsWith('/') ? filePath.substring(1) : filePath;
+        const normalizedPath = path.normalize(localPath);
+        
+        if (normalizedPath.includes('..')) {
+          return res.status(403).json({ message: "Invalid file path" });
+        }
+        
+        const fullPath = path.join(process.cwd(), normalizedPath);
+        
+        if (!fs.existsSync(fullPath)) {
+          return res.status(404).json({ message: "Document file not found" });
+        }
+        
+        const stats = fs.statSync(fullPath);
+        const ext = path.extname(fullPath).toLowerCase();
+        
+        let contentType = 'application/octet-stream';
+        if (ext === '.pdf') contentType = 'application/pdf';
+        else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
+        else if (ext === '.png') contentType = 'image/png';
+        
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Length', stats.size);
+        res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
+        
+        console.log(`Public document accessed: ${document.name} (ID: ${document.id}) via token (fallback)`);
+        
+        const fileStream = fs.createReadStream(fullPath);
+        fileStream.pipe(res);
       }
-      
-      // Construct full file path
-      const fullPath = path.join(process.cwd(), normalizedPath);
-      
-      // Check if file exists
-      if (!fs.existsSync(fullPath)) {
-        console.error(`Public document file not found: ${fullPath}`);
-        return res.status(404).json({ message: "Document file not found" });
-      }
-      
-      // Get file stats and determine content type
-      const stats = fs.statSync(fullPath);
-      const ext = path.extname(fullPath).toLowerCase();
-      
-      let contentType = 'application/octet-stream';
-      if (ext === '.pdf') contentType = 'application/pdf';
-      else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
-      else if (ext === '.png') contentType = 'image/png';
-      else if (ext === '.txt') contentType = 'text/plain';
-      else if (ext === '.docx') contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      
-      // Set response headers
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Length', stats.size);
-      res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
-      
-      // Log public access for audit (optional but recommended)
-      console.log(`Public document accessed: ${document.name} (ID: ${document.id}) via token`);
-      
-      // Stream the file
-      const fileStream = fs.createReadStream(fullPath);
-      fileStream.pipe(res);
     } catch (error) {
       console.error("Error viewing public document:", error);
       res.status(500).json({ message: "Failed to fetch document" });
@@ -784,47 +842,74 @@ IMPORTANT: Format the output as HTML with proper formatting:
       if (!filePath) {
         return res.status(400).json({ message: "Document has no file path" });
       }
-      
-      // Remove leading slash if present to ensure proper path joining
-      if (filePath.startsWith('/')) {
-        filePath = filePath.substring(1);
+
+      const objectStorageService = new ObjectStorageService();
+
+      // Check if this is an App Storage path
+      if (filePath.startsWith('/objects/')) {
+        // Serve from App Storage
+        const objectFile = await objectStorageService.getFileByPath(filePath);
+        if (!objectFile) {
+          return res.status(404).json({ message: "Document file not found in App Storage" });
+        }
+        
+        return objectStorageService.downloadObject(objectFile, res);
       }
+
+      // Legacy local filesystem path - migrate to App Storage
+      console.log(`Migrating legacy document to App Storage: ${filePath}`);
       
-      // Security check - ensure path doesn't contain traversal attempts
-      const normalizedPath = path.normalize(filePath);
-      if (normalizedPath.includes('..')) {
-        console.error("Security violation attempt - directory traversal detected");
-        return res.status(403).json({ message: "Invalid file path" });
+      try {
+        const newObjectPath = await objectStorageService.migrateLocalFileToAppStorage({
+          localPath: filePath,
+          companyId: currentOrgId,
+          category: 'documents',
+          filename: path.basename(filePath),
+        });
+
+        // Update database with new path
+        await storage.updateDocument(documentId, { filePath: newObjectPath });
+        console.log(`Updated document ${documentId} path to: ${newObjectPath}`);
+
+        // Serve the migrated file
+        const objectFile = await objectStorageService.getFileByPath(newObjectPath);
+        if (!objectFile) {
+          return res.status(500).json({ message: "Migration succeeded but file not found" });
+        }
+        
+        return objectStorageService.downloadObject(objectFile, res);
+      } catch (migrationError) {
+        console.error("Migration failed, falling back to local filesystem:", migrationError);
+        
+        // Fallback to local filesystem if migration fails
+        let localPath = filePath.startsWith('/') ? filePath.substring(1) : filePath;
+        const normalizedPath = path.normalize(localPath);
+        
+        if (normalizedPath.includes('..')) {
+          return res.status(403).json({ message: "Invalid file path" });
+        }
+        
+        const fullPath = path.join(process.cwd(), normalizedPath);
+        
+        if (!fs.existsSync(fullPath)) {
+          return res.status(404).json({ message: "Document file not found" });
+        }
+        
+        const stats = fs.statSync(fullPath);
+        const ext = path.extname(fullPath).toLowerCase();
+        
+        let contentType = 'application/octet-stream';
+        if (ext === '.pdf') contentType = 'application/pdf';
+        else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
+        else if (ext === '.png') contentType = 'image/png';
+        
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Length', stats.size);
+        res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
+        
+        const fileStream = fs.createReadStream(fullPath);
+        fileStream.pipe(res);
       }
-      
-      // Construct full file path (database should store relative path)
-      const fullPath = path.join(process.cwd(), normalizedPath);
-      
-      // Check if file exists
-      if (!fs.existsSync(fullPath)) {
-        console.error(`Document file not found: ${fullPath}`);
-        return res.status(404).json({ message: "Document file not found" });
-      }
-      
-      // Get file stats and determine content type
-      const stats = fs.statSync(fullPath);
-      const ext = path.extname(fullPath).toLowerCase();
-      
-      let contentType = 'application/octet-stream';
-      if (ext === '.pdf') contentType = 'application/pdf';
-      else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
-      else if (ext === '.png') contentType = 'image/png';
-      else if (ext === '.txt') contentType = 'text/plain';
-      else if (ext === '.docx') contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      
-      // Set response headers
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Length', stats.size);
-      res.setHeader('Content-Disposition', `inline; filename="${path.basename(fullPath)}"`);
-      
-      // Stream the file securely
-      const fileStream = fs.createReadStream(fullPath);
-      fileStream.pipe(res);
     } catch (error) {
       console.error("Error viewing document:", error);
       res.status(500).json({ message: "Failed to fetch document" });
