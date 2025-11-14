@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { X, Loader2, UploadCloud } from "lucide-react";
+import { Loader2, UploadCloud } from "lucide-react";
 
 // Define file upload schema
 const uploadDocumentSchema = insertDocumentSchema.omit({
@@ -182,13 +182,6 @@ export default function UploadDocumentModal({ isOpen, onClose }: UploadDocumentM
           <DialogDescription className="text-neutral-500">
             Add a document to your company's library
           </DialogDescription>
-          <Button
-            className="absolute top-3 right-3 h-7 w-7 p-0"
-            variant="ghost"
-            onClick={handleClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
         </DialogHeader>
         
         <Form {...form}>
